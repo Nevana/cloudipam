@@ -36,8 +36,9 @@ It is a single Go binary with a REST API and a web UI. All it needs is a
 PostgreSQL database.
 
 > [!NOTE]
-> cloudipam is a prototype. Read the
-> [known limitations](docs/explanation/limitations.md) before you rely on it.
+> The current release, `0.1.0-alpha.1`, is an alpha: anything may still change
+> before 0.1.0. Read the [known limitations](docs/explanation/limitations.md)
+> before you rely on it.
 
 ## Quick start
 

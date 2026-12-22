@@ -114,6 +114,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.v.outputs.version }}
         run: |
-          flags=(--generate-notes --verify-tag)
+          flags=(--verify-tag)
+          notes=".github/release-notes/$VERSION.md"
+          if [[ -f $notes ]]; then flags+=(--notes-file "$notes"); else flags+=(--generate-notes); fi
           [[ $VERSION == *-* ]] && flags+=(--prerelease)
           gh release create "$GITHUB_REF_NAME" "${flags[@]}" dist/ipamctl/*

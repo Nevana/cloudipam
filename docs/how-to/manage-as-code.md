@@ -7,10 +7,8 @@ UI. It is for platform engineers who keep infrastructure in Git.
 Both providers cover the same objects: orgs, blocks, stages, subnetworks,
 secondary ranges, hyperscalers, stage and subnet types, custom roles, groups,
 service accounts and their tokens, identity providers and the global settings.
-Both let the server pick a free range when you give a prefix length. Neither
-has a release yet: the install steps below use the names the first release
-will publish under. Until then, build them from source as their READMEs
-describe.
+Both let the server pick a free range when you give a prefix length. Both
+are alphas: anything may still change before 0.1.0.
 
 | | OpenTofu | Crossplane |
 | --- | --- | --- |
@@ -22,7 +20,7 @@ describe.
 
 ## Prerequisites
 
-- A running cloudipam, version 0.1.0 or later.
+- A running cloudipam, version 0.1.0-alpha.1 or later.
 - A service account with a token and the roles for what you manage
   ([Automate with API tokens](automate-with-tokens.md#service-accounts)): for
   example `roles/ipam.allocator` on a stage to allocate subnetworks. Catalogs and
@@ -30,13 +28,14 @@ describe.
 
 ## Use OpenTofu
 
-1. Configure the provider. `url` and `token` can also come from
-   `CLOUD_IPAM_URL` and `CLOUD_IPAM_TOKEN`:
+1. Configure the provider. OpenTofu only installs a pre-release when `version`
+   names it exactly. `url` and `token` can also come from
+   `CLOUDIPAM_URL` and `CLOUDIPAM_TOKEN`:
 
    ```hcl
    terraform {
      required_providers {
-       cloudipam = { source = "nevana/cloudipam" }
+       cloudipam = { source = "nevana/cloudipam", version = "0.1.0-alpha.1" }
      }
    }
 
