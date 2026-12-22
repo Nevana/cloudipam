@@ -1,4 +1,4 @@
-# cloud-ipam Helm values. See docs/how-to/install-on-kubernetes.md and docs/reference/helm-chart.md.
+# cloudipam Helm values. See docs/how-to/install-on-kubernetes.md and docs/reference/helm-chart.md.
 # The chart never renders secret values: it only names Secrets you create
 # (by hand, External Secrets Operator or Sealed Secrets).
 # values.schema.json is generated: edit the `# @schema` annotations here (and schema/*.json for
@@ -10,7 +10,7 @@ fullnameOverride: "" # defaults to the release name
 # @schema required: true
 image:
   # @schema required: true; minLength: 1
-  repository: ghcr.io/nevana/cloud-ipam
+  repository: ghcr.io/nevana/cloudipam
   tag: "" # defaults to .Chart.AppVersion
   # @schema pattern: ^(|sha256:[a-f0-9]{64})$
   digest: "" # sha256:..., preferred in production; wins over tag
@@ -248,7 +248,7 @@ gateway:
   annotations: {}
   timeouts: {} # e.g. {request: 60s}; imports and exports can take a while
   # A Gateway of the chart's own, so no shared Gateway needs a listener or certificate
-  # for cloud-ipam: one listener per hostname, routes from this namespace only. The
+  # for cloudipam: one listener per hostname, routes from this namespace only. The
   # HTTPRoute attaches to it instead of parentRefs.
   # @schema $ref: schema/gateway-create.json
   create:
@@ -284,7 +284,7 @@ extraObjects: []
 #    spec:
 #      secretStoreRef: {name: vault, kind: ClusterSecretStore}
 #      target: {name: ipam-db, creationPolicy: Orphan}
-#      data: [{secretKey: DATABASE_URL, remoteRef: {key: cloud-ipam/db, property: url}}]
+#      data: [{secretKey: DATABASE_URL, remoteRef: {key: cloudipam/db, property: url}}]
 
 mfa:
   keySecret: "" # Secret with key IPAM_MFA_KEY (32 bytes, base64); without it local users cannot set up two-factor sign-in

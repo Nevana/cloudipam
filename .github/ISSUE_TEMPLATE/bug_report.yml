@@ -30,7 +30,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: Release tag or commit, for example v1.4.0.
+      description: Release tag or commit, for example 1.4.0.
     validations:
       required: true
   - type: dropdown

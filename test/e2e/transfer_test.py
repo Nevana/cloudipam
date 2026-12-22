@@ -5,7 +5,7 @@
 import csv, io, json, sys, urllib.error, urllib.parse, urllib.request
 
 BASE, ADMIN_PW = sys.argv[1], sys.argv[2]
-ADMIN = "admin@cloud-ipam.local"
+ADMIN = "admin@cloudipam.local"
 passed = failed = 0
 
 
@@ -192,7 +192,7 @@ check("  unknown role reported", next(i for i in res["items"] if i["kind"] == "b
 # ── export
 s, doc, h = export("format=json")
 check(f"{'export everything as JSON':58s} 200", s == 200 and h["content-type"].startswith("application/json"), doc)
-check("  attachment name", 'filename="cloud-ipam-' in h.get("content-disposition", ""), h)
+check("  attachment name", 'filename="cloudipam-' in h.get("content-disposition", ""), h)
 core = doc["orgs"][0]["blocks"][0]
 check("  nested with all fields, no ids", core["description"] == "Core network (EU)" and "id" not in core
       and core["stages"][0]["subnetworks"][0]["secondary_ranges"][0]["kind"] == "pods", doc)

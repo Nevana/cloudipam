@@ -25,7 +25,7 @@ internal/metrics/              Prometheus registry and DB pool collector
 internal/migrate/              embedded migrations: load, apply, count pending
 internal/reqctx/               request id and actor carried in the context
 web/static/                    vanilla HTML/CSS/JS UI (embedded)
-deploy/helm/cloud-ipam/        the Helm chart (API, worker, jobs, monitoring, network policies)
+deploy/helm/cloudipam/        the Helm chart (API, worker, jobs, monitoring, network policies)
 test/alertmanager/            Alertmanager config for make test-integrations
 scripts/                       e2e runner, demo seed, backup and Helm test scripts
 test/                          SQL invariants, end-to-end suites, Helm test values, fake OIDC provider

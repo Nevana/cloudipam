@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
-	"github.com/Nevana/cloudIPAM/internal/reqctx"
+	"github.com/Nevana/cloudipam/internal/domain"
+	"github.com/Nevana/cloudipam/internal/reqctx"
 )
 
 // Rate is a token bucket: PerSec tokens refill per second up to Burst.

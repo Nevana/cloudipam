@@ -32,7 +32,7 @@ def ctl(*args, stdin=None, env=None):
 
 
 jar = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-api("POST", "/v1/auth/login", {"email": "admin@cloud-ipam.local", "password": ADMIN_PW}, jar)
+api("POST", "/v1/auth/login", {"email": "admin@cloudipam.local", "password": ADMIN_PW}, jar)
 token = api("POST", "/v1/iam/tokens", {"name": "ipamctl"}, jar)["token"]
 
 # ── login

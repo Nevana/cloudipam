@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
-	"github.com/Nevana/cloudIPAM/internal/transfer"
+	"github.com/Nevana/cloudipam/internal/domain"
+	"github.com/Nevana/cloudipam/internal/transfer"
 )
 
 func TestAuditRecordsHierarchyChanges(t *testing.T) {

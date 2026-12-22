@@ -1,26 +1,26 @@
-{{- define "cloud-ipam.fullname" -}}
+{{- define "cloudipam.fullname" -}}
 {{- default .Release.Name .Values.fullnameOverride | trunc 50 | trimSuffix "-" -}}
 {{- end -}}
 
-{{- define "cloud-ipam.name" -}}
+{{- define "cloudipam.name" -}}
 {{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
 {{/* selector labels; call with (dict "root" $ "component" "api") */}}
-{{- define "cloud-ipam.selectorLabels" -}}
-app.kubernetes.io/name: {{ include "cloud-ipam.name" .root }}
+{{- define "cloudipam.selectorLabels" -}}
+app.kubernetes.io/name: {{ include "cloudipam.name" .root }}
 app.kubernetes.io/instance: {{ .root.Release.Name }}
 app.kubernetes.io/component: {{ .component }}
 {{- end -}}
 
-{{- define "cloud-ipam.labels" -}}
-{{ include "cloud-ipam.selectorLabels" . }}
+{{- define "cloudipam.labels" -}}
+{{ include "cloudipam.selectorLabels" . }}
 app.kubernetes.io/version: {{ .root.Chart.AppVersion | quote }}
 app.kubernetes.io/managed-by: {{ .root.Release.Service }}
 helm.sh/chart: {{ printf "%s-%s" .root.Chart.Name .root.Chart.Version | replace "+" "_" }}
 {{- end -}}
 
-{{- define "cloud-ipam.image" -}}
+{{- define "cloudipam.image" -}}
 {{- if .Values.image.digest -}}
 {{ .Values.image.repository }}@{{ .Values.image.digest }}
 {{- else -}}
@@ -29,32 +29,32 @@ helm.sh/chart: {{ printf "%s-%s" .root.Chart.Name .root.Chart.Version | replace 
 {{- end -}}
 
 {{/* pod securityContext; call with (dict "root" $ "uid" 65532) */}}
-{{- define "cloud-ipam.podSecurityContext" -}}
+{{- define "cloudipam.podSecurityContext" -}}
 {{- $base := dict "runAsNonRoot" true "runAsUser" .uid "runAsGroup" .uid "fsGroup" .uid "seccompProfile" (dict "type" "RuntimeDefault") -}}
 {{- toYaml (mergeOverwrite $base (deepCopy .root.Values.podSecurityContext)) -}}
 {{- end -}}
 
-{{- define "cloud-ipam.containerSecurityContext" -}}
+{{- define "cloudipam.containerSecurityContext" -}}
 {{- $base := dict "allowPrivilegeEscalation" false "readOnlyRootFilesystem" true "capabilities" (dict "drop" (list "ALL")) -}}
 {{- toYaml (mergeOverwrite $base (deepCopy .Values.containerSecurityContext)) -}}
 {{- end -}}
 
 {{/* IPAM_MANAGED_SETTINGS as JSON: the typed settings (camelCase to the API's
 snake_case), then managedSettings, which wins on a clash */}}
-{{- define "cloud-ipam.managedSettings" -}}
+{{- define "cloudipam.managedSettings" -}}
 {{- $out := dict -}}
 {{- range $k, $val := .Values.settings }}{{ $_ := set $out (snakecase $k) $val }}{{ end -}}
 {{- toJson (mergeOverwrite $out (deepCopy (default dict .Values.managedSettings))) -}}
 {{- end -}}
 
 {{/* IPAM_MANAGED_IAM as JSON, or "" when nothing is declared */}}
-{{- define "cloud-ipam.managedIAM" -}}
+{{- define "cloudipam.managedIAM" -}}
 {{- $i := .Values.iam -}}
 {{- if or $i.identityProviders $i.groups $i.serviceAccounts -}}
 {{- $sas := list -}}
 {{- range $i.serviceAccounts }}
 {{- $sa := dict "name" .name "roles" (default list .roles) -}}
-{{- if .tokenSecret }}{{ $_ := set $sa "token_env" (include "cloud-ipam.saTokenEnv" .name) }}{{ end -}}
+{{- if .tokenSecret }}{{ $_ := set $sa "token_env" (include "cloudipam.saTokenEnv" .name) }}{{ end -}}
 {{- $sas = append $sas $sa -}}
 {{- end -}}
 {{- toJson (dict "identity_providers" (default list $i.identityProviders) "groups" (default list $i.groups) "service_accounts" $sas) -}}
@@ -62,12 +62,12 @@ snake_case), then managedSettings, which wins on a clash */}}
 {{- end -}}
 
 {{/* the variable holding a managed service account's token: sa-backup -> IPAM_SA_TOKEN_SA_BACKUP */}}
-{{- define "cloud-ipam.saTokenEnv" -}}
+{{- define "cloudipam.saTokenEnv" -}}
 IPAM_SA_TOKEN_{{ . | upper | replace "-" "_" }}
 {{- end -}}
 
 {{/* env shared by every ipamd container; call with (dict "root" $ "role" "web") */}}
-{{- define "cloud-ipam.env" -}}
+{{- define "cloudipam.env" -}}
 {{- $v := .root.Values -}}
 - name: IPAM_DATABASE_URL
   valueFrom: {secretKeyRef: {name: {{ $v.database.existingSecret }}, key: DATABASE_URL}}
@@ -80,7 +80,7 @@ IPAM_SA_TOKEN_{{ . | upper | replace "-" "_" }}
 - {name: IPAM_LOG_LEVEL, value: {{ $v.logLevel | quote }}}
 - {name: IPAM_AUTO_MIGRATE, value: "false"}
 - {name: IPAM_ROLE, value: {{ .role | quote }}}
-- {name: IPAM_MANAGED_SETTINGS, value: {{ include "cloud-ipam.managedSettings" .root | quote }}}
+- {name: IPAM_MANAGED_SETTINGS, value: {{ include "cloudipam.managedSettings" .root | quote }}}
 {{- if $v.metrics.tokenSecret }}
 - name: IPAM_METRICS_TOKEN
   valueFrom: {secretKeyRef: {name: {{ $v.metrics.tokenSecret }}, key: IPAM_METRICS_TOKEN}}
@@ -95,12 +95,12 @@ IPAM_SA_TOKEN_{{ . | upper | replace "-" "_" }}
 - name: IPAM_BOOTSTRAP_ADMIN_PASSWORD
   valueFrom: {secretKeyRef: {name: {{ . }}, key: IPAM_BOOTSTRAP_ADMIN_PASSWORD}}
 {{- end }}
-{{- with include "cloud-ipam.managedIAM" .root }}
+{{- with include "cloudipam.managedIAM" .root }}
 - {name: IPAM_MANAGED_IAM, value: {{ . | quote }}}
 {{- end }}
 {{- range $sa := $v.iam.serviceAccounts }}
 {{- with $sa.tokenSecret }}
-- name: {{ include "cloud-ipam.saTokenEnv" $sa.name }}
+- name: {{ include "cloudipam.saTokenEnv" $sa.name }}
   valueFrom: {secretKeyRef: {name: {{ .secret }}, key: {{ .key }}}}
 {{- end }}
 {{- end }}
@@ -116,7 +116,7 @@ IPAM_SA_TOKEN_{{ . | upper | replace "-" "_" }}
 {{- end -}}
 
 {{/* pod spec fields shared by api and worker; call with (dict "root" $ "c" .Values.api "component" "api") */}}
-{{- define "cloud-ipam.podScheduling" -}}
+{{- define "cloudipam.podScheduling" -}}
 {{- $sel := dict "root" .root "component" .component -}}
 {{- with .c.priorityClassName }}
 priorityClassName: {{ . }}
@@ -125,7 +125,7 @@ terminationGracePeriodSeconds: {{ .c.terminationGracePeriodSeconds }}
 {{- if kindIs "slice" .c.topologySpread }}
 topologySpreadConstraints:
 {{- range .c.topologySpread }}
-- {{ toYaml (merge (deepCopy .) (dict "labelSelector" (dict "matchLabels" (include "cloud-ipam.selectorLabels" $sel | fromYaml)))) | nindent 2 | trim }}
+- {{ toYaml (merge (deepCopy .) (dict "labelSelector" (dict "matchLabels" (include "cloudipam.selectorLabels" $sel | fromYaml)))) | nindent 2 | trim }}
 {{- end }}
 {{- else if .c.topologySpread }}
 topologySpreadConstraints:
@@ -134,7 +134,7 @@ topologySpreadConstraints:
     topologyKey: {{ . }}
     whenUnsatisfiable: ScheduleAnyway
     labelSelector:
-      matchLabels: {{- include "cloud-ipam.selectorLabels" $sel | nindent 8 }}
+      matchLabels: {{- include "cloudipam.selectorLabels" $sel | nindent 8 }}
 {{- end }}
 {{- end }}
 {{- with .root.Values.scheduling.nodeSelector }}
@@ -152,7 +152,7 @@ volumes: {{- toYaml . | nindent 2 }}
 {{- end -}}
 
 {{/* the ipamd probes, on the named port http */}}
-{{- define "cloud-ipam.probes" -}}
+{{- define "cloudipam.probes" -}}
 readinessProbe:
   httpGet: {path: /readyz, port: http}
   periodSeconds: 10
@@ -165,19 +165,19 @@ livenessProbe:
 {{- end -}}
 
 {{/* object storage client for backup.target.type: image and env */}}
-{{- define "cloud-ipam.storageImage" -}}
+{{- define "cloudipam.storageImage" -}}
 {{- $t := .Values.backup.target.type -}}
 {{- index .Values.backup.images $t -}}
 {{- end -}}
 
 {{/* envFrom of the storage containers */}}
-{{- define "cloud-ipam.storageEnvFrom" -}}
+{{- define "cloudipam.storageEnvFrom" -}}
 {{- with .Values.backup.target.credentialsSecret }}
 envFrom: [{secretRef: {name: {{ . }}}}]
 {{- end }}
 {{- end -}}
 
-{{- define "cloud-ipam.storageEnv" -}}
+{{- define "cloudipam.storageEnv" -}}
 {{- $t := .Values.backup.target -}}
 - {name: BUCKET, value: {{ $t.bucket | quote }}}
 - {name: PREFIX, value: {{ $t.prefix | quote }}}
@@ -199,7 +199,7 @@ envFrom: [{secretRef: {name: {{ . }}}}]
 {{- end -}}
 
 {{/* shell command that uploads /backup/* to $BUCKET/$PREFIX<dir>; call with (dict "root" $ "dir" "db/") */}}
-{{- define "cloud-ipam.upload" -}}
+{{- define "cloudipam.upload" -}}
 {{- $t := .root.Values.backup.target.type -}}
 {{- if eq $t "s3" -}}
 aws s3 cp /backup/ "s3://$BUCKET/${PREFIX}{{ .dir }}" --recursive
@@ -211,7 +211,7 @@ rclone copy /backup "target:$BUCKET/${PREFIX}{{ .dir }}"
 {{- end -}}
 
 {{/* shell command that downloads the newest dump to /backup/ under its own name */}}
-{{- define "cloud-ipam.fetchLatest" -}}
+{{- define "cloudipam.fetchLatest" -}}
 {{- $t := .Values.backup.target.type -}}
 {{- if eq $t "s3" -}}
 k=$(aws s3 ls "s3://$BUCKET/${PREFIX}db/" | awk '/-m[0-9]+\.dump$/ {print $4}' | sort | tail -n1) && [ -n "$k" ] && aws s3 cp "s3://$BUCKET/${PREFIX}db/$k" "/backup/$k"
@@ -223,11 +223,11 @@ f=$(rclone lsf "target:$BUCKET/${PREFIX}db/" --include '*-m*.dump' | sort | tail
 {{- end -}}
 
 {{/* the DNS egress rule every NetworkPolicy needs */}}
-{{- define "cloud-ipam.dnsEgress" -}}
+{{- define "cloudipam.dnsEgress" -}}
 - ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
 {{- end -}}
 
-{{- define "cloud-ipam.databaseEgress" -}}
+{{- define "cloudipam.databaseEgress" -}}
 - ports: [{port: {{ .Values.networkPolicy.database.port }}, protocol: TCP}]
   {{- with .Values.networkPolicy.database.to }}
   to: {{ toYaml . | nindent 4 }}
@@ -235,7 +235,7 @@ f=$(rclone lsf "target:$BUCKET/${PREFIX}db/" --include '*-m*.dump' | sort | tail
 {{- end -}}
 
 {{/* render-time checks; included once, from the api Deployment */}}
-{{- define "cloud-ipam.checks" -}}
+{{- define "cloudipam.checks" -}}
 {{- $v := .Values -}}
 {{- if $v.strict }}
 {{- $missing := list -}}
@@ -250,7 +250,7 @@ f=$(rclone lsf "target:$BUCKET/${PREFIX}db/" --include '*-m*.dump' | sort | tail
 {{- end }}
 {{- /* a managed URL on a port the worker's NetworkPolicy blocks fails quietly at runtime: fail here */ -}}
 {{- if $v.networkPolicy.enabled }}
-{{- $ms := include "cloud-ipam.managedSettings" . | fromJson -}}
+{{- $ms := include "cloudipam.managedSettings" . | fromJson -}}
 {{- range $key := list "alertmanager_url" "elastic_url" "splunk_hec_url" }}
 {{- with get $ms $key }}
 {{- $u := urlParse . -}}

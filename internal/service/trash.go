@@ -3,8 +3,8 @@ package service
 import (
 	"context"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
-	"github.com/Nevana/cloudIPAM/internal/repository/postgres"
+	"github.com/Nevana/cloudipam/internal/domain"
+	"github.com/Nevana/cloudipam/internal/repository/postgres"
 )
 
 // restorePerm is what the caller needs on the parent to bring an entry back,

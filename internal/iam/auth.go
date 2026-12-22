@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Nevana/cloudIPAM/internal/auth"
-	"github.com/Nevana/cloudIPAM/internal/domain"
-	"github.com/Nevana/cloudIPAM/internal/repository/postgres"
+	"github.com/Nevana/cloudipam/internal/auth"
+	"github.com/Nevana/cloudipam/internal/domain"
+	"github.com/Nevana/cloudipam/internal/repository/postgres"
 )
 
 // ─── Authentication ─────────────────────────────────────────────────────────

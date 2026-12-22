@@ -3,7 +3,7 @@ package iam
 import (
 	"context"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
+	"github.com/Nevana/cloudipam/internal/domain"
 )
 
 // LoginLocal signs in without a second factor; it refuses users who have one.

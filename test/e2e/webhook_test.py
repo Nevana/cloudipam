@@ -8,7 +8,7 @@ A stub on that port records every delivery; /fail always answers 500.
 import hashlib, hmac, http.cookiejar, http.server, json, sys, threading, time, urllib.error, urllib.request
 
 BASE, ADMIN_PW, STUB_PORT = sys.argv[1], sys.argv[2], int(sys.argv[3])
-ADMIN = "admin@cloud-ipam.local"
+ADMIN = "admin@cloudipam.local"
 SECRET = "whsec-e2e"  # IPAM_WEBHOOK_E2E_SECRET
 passed = failed = 0
 
@@ -126,7 +126,7 @@ patch_settings(admin, "allow private targets", {"webhook_allow_private_targets":
 b = expect(admin, "test again", "POST", "/v1/settings/integrations/webhook:slack/test")
 check("  delivered", b["ok"] is True and "200" in b["message"], b)
 msg = events("/slack")[0]
-check("  slack payload", "cloud-ipam webhook test" in msg["text"] and msg["blocks"][0]["type"] == "section", msg)
+check("  slack payload", "cloudipam webhook test" in msg["text"] and msg["blocks"][0]["type"] == "section", msg)
 
 # ── every kind, with filters
 patch_settings(admin, "log_export_interval_seconds", {"log_export_interval_seconds": 1})

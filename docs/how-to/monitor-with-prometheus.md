@@ -21,7 +21,7 @@ render, all off by default:
   `instanceSelector` naming your Grafana).
 
 Elsewhere, point your own Prometheus at the API's `/metrics` and load
-`deploy/helm/cloud-ipam/files/dashboard.json` into Grafana. Set
+`deploy/helm/cloudipam/files/dashboard.json` into Grafana. Set
 `settings.alertmanager_url` (Admin → Integrations) to push alerts to your
 Alertmanager.
 

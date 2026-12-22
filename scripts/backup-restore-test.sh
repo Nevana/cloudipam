@@ -29,7 +29,7 @@ pids=()
 
 psql_pg() { $COMPOSE exec -T db psql -v ON_ERROR_STOP=1 -U ipam -d postgres -q "$@"; }
 # The CronJob's upload container, pointed at the test bucket. Same image and command as the chart
-# (deploy/helm/cloud-ipam, backup.target.type=s3); `make test-helm` runs the chart's own.
+# (deploy/helm/cloudipam, backup.target.type=s3); `make test-helm` runs the chart's own.
 aws() { $CONTAINER run --rm -i --network "$NET" -v "$NAME-vol:/backup" -e HOME=/tmp -e BUCKET=$BUCKET \
   -e AWS_ENDPOINT_URL="http://$NAME-s3:9000" -e AWS_ACCESS_KEY_ID=$S3_USER -e AWS_SECRET_ACCESS_KEY=$S3_PASS \
   -e AWS_DEFAULT_REGION=us-east-1 --entrypoint "$1" amazon/aws-cli "${@:2}"; }
@@ -47,7 +47,7 @@ trap cleanup EXIT
 start_ipamd() { # start_ipamd <db> <port>
   IPAM_DATABASE_URL="postgres://ipam:$DB_PASSWORD@127.0.0.1:$DB_PORT/$1?sslmode=disable" \
   IPAM_LISTEN_ADDR="127.0.0.1:$2" IPAM_PUBLIC_URL="http://127.0.0.1:$2" \
-  IPAM_BOOTSTRAP_ADMIN_EMAIL=admin@cloud-ipam.local IPAM_BOOTSTRAP_ADMIN_PASSWORD="$ADMIN_PW" \
+  IPAM_BOOTSTRAP_ADMIN_EMAIL=admin@cloudipam.local IPAM_BOOTSTRAP_ADMIN_PASSWORD="$ADMIN_PW" \
     bin/ipamd >"$LOGS/ipamd-$1.log" 2>&1 &
   pids+=($!)
   for _ in $(seq 60); do curl -fsS "http://127.0.0.1:$2/readyz" >/dev/null 2>&1 && return 0; sleep 0.5; done
@@ -56,7 +56,7 @@ start_ipamd() { # start_ipamd <db> <port>
 
 snapshot() { # snapshot <port> <name> → $LOGS/<name>.export, $LOGS/<name>.audit (events, without the sign-ins this script makes)
   local jar=$LOGS/$2.jar base=http://127.0.0.1:$1
-  jq -n --arg p "$ADMIN_PW" '{email: "admin@cloud-ipam.local", password: $p}' |
+  jq -n --arg p "$ADMIN_PW" '{email: "admin@cloudipam.local", password: $p}' |
     curl -fsS -c "$jar" -X POST "$base/v1/auth/login" -H 'Content-Type: application/json' -d @- >/dev/null
   curl -fsS -b "$jar" "$base/v1/export?include_iam=true" >"$LOGS/$2.export"
   # shortcut: one page of 500; the demo seed makes ~45 events, follow the cursor if that grows.

@@ -538,7 +538,7 @@ docker compose up --build -d</pre></div></div>
 kubectl -n ipam create secret generic ipam-db \
   --from-literal=DATABASE_URL="$DATABASE_URL"
 helm upgrade --install ipam \
-  oci://ghcr.io/nevana/charts/cloud-ipam \
+  oci://ghcr.io/nevana/charts/cloudipam \
   --version &lt;version&gt; -n ipam \
   --set publicURL=https://ipam.example.com \
   --set backup.target.bucket=acme-ipam-backups</pre></div></div></div>

@@ -1,11 +1,11 @@
-{{- include "cloud-ipam.checks" . -}}
-{{- $name := include "cloud-ipam.fullname" . -}}
+{{- include "cloudipam.checks" . -}}
+{{- $name := include "cloudipam.fullname" . -}}
 {{- $sel := dict "root" $ "component" "api" -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: {{ $name }}-api
-  labels: {{- include "cloud-ipam.labels" $sel | nindent 4 }}
+  labels: {{- include "cloudipam.labels" $sel | nindent 4 }}
 spec:
   {{- if not .Values.api.autoscaling.enabled }}
   replicas: {{ .Values.api.replicas }}
@@ -14,11 +14,11 @@ spec:
   strategy: {{- toYaml . | nindent 4 }}
   {{- end }}
   selector:
-    matchLabels: {{- include "cloud-ipam.selectorLabels" $sel | nindent 6 }}
+    matchLabels: {{- include "cloudipam.selectorLabels" $sel | nindent 6 }}
   template:
     metadata:
       labels:
-        {{- include "cloud-ipam.labels" $sel | nindent 8 }}
+        {{- include "cloudipam.labels" $sel | nindent 8 }}
         {{- with .Values.api.podLabels }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
@@ -28,20 +28,20 @@ spec:
     spec:
       serviceAccountName: {{ $name }}-api
       automountServiceAccountToken: false
-      securityContext: {{- include "cloud-ipam.podSecurityContext" (dict "root" $ "uid" 65532) | nindent 8 }}
+      securityContext: {{- include "cloudipam.podSecurityContext" (dict "root" $ "uid" 65532) | nindent 8 }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets: {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- include "cloud-ipam.podScheduling" (dict "root" $ "c" .Values.api "component" "api") | nindent 6 }}
+      {{- include "cloudipam.podScheduling" (dict "root" $ "c" .Values.api "component" "api") | nindent 6 }}
       containers:
         - name: ipamd
-          image: {{ include "cloud-ipam.image" . }}
+          image: {{ include "cloudipam.image" . }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports: [{name: http, containerPort: 8080}]
-          env: {{- include "cloud-ipam.env" (dict "root" $ "role" (ternary "web" "all" .Values.worker.enabled)) | nindent 12 }}
-          {{- include "cloud-ipam.probes" . | nindent 10 }}
+          env: {{- include "cloudipam.env" (dict "root" $ "role" (ternary "web" "all" .Values.worker.enabled)) | nindent 12 }}
+          {{- include "cloudipam.probes" . | nindent 10 }}
           resources: {{- toYaml .Values.api.resources | nindent 12 }}
-          securityContext: {{- include "cloud-ipam.containerSecurityContext" . | nindent 12 }}
+          securityContext: {{- include "cloudipam.containerSecurityContext" . | nindent 12 }}
           {{- with .Values.extraVolumeMounts }}
           volumeMounts: {{- toYaml . | nindent 12 }}
           {{- end }}

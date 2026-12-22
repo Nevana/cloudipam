@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
+	"github.com/Nevana/cloudipam/internal/domain"
 )
 
 const anotherOrg = "another org"

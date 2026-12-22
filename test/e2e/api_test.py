@@ -6,7 +6,7 @@ import json, sys, urllib.request, urllib.error
 
 BASE = sys.argv[1]
 ADMIN_PW = sys.argv[2]
-ADMIN_EMAIL = sys.argv[3] if len(sys.argv) > 3 else "admin@cloud-ipam.local"
+ADMIN_EMAIL = sys.argv[3] if len(sys.argv) > 3 else "admin@cloudipam.local"
 TOKEN = None
 passed = failed = 0
 

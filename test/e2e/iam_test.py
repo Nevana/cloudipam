@@ -1,7 +1,7 @@
 """End-to-end IAM test: local and OIDC sign-in, inherited bindings, admin invariants.
 
 Needs an empty database, ipamd started with
-    IPAM_BOOTSTRAP_ADMIN_EMAIL=admin@cloud-ipam.local IPAM_BOOTSTRAP_ADMIN_PASSWORD=<pw>
+    IPAM_BOOTSTRAP_ADMIN_EMAIL=admin@cloudipam.local IPAM_BOOTSTRAP_ADMIN_PASSWORD=<pw>
     IPAM_PUBLIC_URL=<base url>  FAKE_IDP_SECRET=s3cret
 and the fake IdP running (go run ./test/fakeidp -addr 127.0.0.1:9999).
 
@@ -10,7 +10,7 @@ and the fake IdP running (go run ./test/fakeidp -addr 127.0.0.1:9999).
 import base64, hashlib, hmac, http.cookiejar, json, struct, sys, time, urllib.error, urllib.parse, urllib.request
 
 BASE, ADMIN_PW, IDP = sys.argv[1], sys.argv[2], sys.argv[3]
-ADMIN = "admin@cloud-ipam.local"
+ADMIN = "admin@cloudipam.local"
 passed = failed = 0
 
 

@@ -5,9 +5,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Nevana/cloudIPAM/internal/auth"
-	"github.com/Nevana/cloudIPAM/internal/domain"
-	"github.com/Nevana/cloudIPAM/internal/repository/postgres"
+	"github.com/Nevana/cloudipam/internal/auth"
+	"github.com/Nevana/cloudipam/internal/domain"
+	"github.com/Nevana/cloudipam/internal/repository/postgres"
 )
 
 var errBadCode = domain.Errorf(domain.CodeUnauthenticated, "invalid code")
@@ -76,7 +76,7 @@ func (s *Service) BeginTOTP(ctx context.Context) (*domain.TOTPSetup, error) {
 	if !ok {
 		return nil, domain.Errorf(domain.CodeDuplicate, "two-factor sign-in is already on; ask a super admin to reset it first")
 	}
-	return &domain.TOTPSetup{Secret: auth.TOTPSecretText(secret), URI: auth.TOTPURI("Cloud IPAM", p.Email, secret)}, nil
+	return &domain.TOTPSetup{Secret: auth.TOTPSecretText(secret), URI: auth.TOTPURI("cloudipam", p.Email, secret)}, nil
 }
 
 // ConfirmTOTP turns two-factor sign-in on once the app shows a valid code, and

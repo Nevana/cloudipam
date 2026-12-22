@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
-	"github.com/Nevana/cloudIPAM/internal/transfer"
+	"github.com/Nevana/cloudipam/internal/domain"
+	"github.com/Nevana/cloudipam/internal/transfer"
 )
 
 // maxImport bounds an import file; MaxItems bounds its resources.
@@ -93,7 +93,7 @@ func (a *api) routeTransfer(h func(string, apiFunc)) {
 		if err != nil {
 			return err
 		}
-		name := "cloud-ipam"
+		name := "cloudipam"
 		if kind != domain.LevelRoot {
 			name += "-" + string(kind)
 		}

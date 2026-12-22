@@ -1,11 +1,11 @@
 // UI smoke test against a server seeded with scripts/seed-demo.sh.
 //   ADMIN_PASSWORD=… node test/e2e/ui_test.js http://localhost:8080 /tmp/shots
 // Env: PLAYWRIGHT_MODULE (path to playwright or playwright-core), CHROME_PATH (browser binary),
-//      ADMIN_EMAIL (default admin@cloud-ipam.local), ADMIN_PASSWORD.
+//      ADMIN_EMAIL (default admin@cloudipam.local), ADMIN_PASSWORD.
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const { phoneChecks, apiFirstOpen } = require('./phone_checks');
 const [, , BASE, OUT] = process.argv;
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'admin@cloud-ipam.local';
+const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'admin@cloudipam.local';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
 
 let passed = 0, failed = 0;
@@ -553,7 +553,7 @@ async function openStatus(p) {
   check('utilization by org lists orgs', (await page.locator('.status-panel[data-panel="Utilization by org"] .status-row').count()) >= 1);
   check('utilization by hyperscaler lists hyperscalers', (await page.locator('.status-panel[data-panel="Utilization by hyperscaler"] .status-row').count()) >= 1);
   check('busiest stages lists stages with subnetworks', (await page.locator('.status-panel[data-panel="Busiest stages"] .status-row').count()) >= 1);
-  check('most active people lists the admin', await page.locator('.status-panel[data-panel="Most active people"] .status-row:has-text("admin@cloud-ipam.local")').isVisible());
+  check('most active people lists the admin', await page.locator('.status-panel[data-panel="Most active people"] .status-row:has-text("admin@cloudipam.local")').isVisible());
   await page.setViewportSize({ width: 1440, height: 3000 });
   await page.screenshot({ path: `${OUT}/07c-status-custom.png` });
   await page.setViewportSize({ width: 1440, height: 860 });
@@ -711,7 +711,7 @@ async function openStatus(p) {
   await page.screenshot({ path: `${OUT}/11-export.png` });
   const [exp] = await Promise.all([page.waitForEvent('download'), page.click('dialog button:has-text("Download")')]);
   const expText = fs.readFileSync(await exp.path(), 'utf8');
-  check('export downloads the org as CSV', /^cloud-ipam-org-\d{8}\.csv$/.test(exp.suggestedFilename())
+  check('export downloads the org as CSV', /^cloudipam-org-\d{8}\.csv$/.test(exp.suggestedFilename())
     && expText.includes('org,,import.lab.test') && expText.includes('subnetwork,import.lab.test/lab-net/dev,app,10.200.0.0/24'), expText);
 
   // ── explorer filter

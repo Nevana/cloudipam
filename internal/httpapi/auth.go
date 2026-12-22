@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
-	"github.com/Nevana/cloudIPAM/internal/iam"
-	"github.com/Nevana/cloudIPAM/internal/reqctx"
+	"github.com/Nevana/cloudipam/internal/domain"
+	"github.com/Nevana/cloudipam/internal/iam"
+	"github.com/Nevana/cloudipam/internal/reqctx"
 )
 
 const sessionCookie = "ipam_session"
@@ -114,7 +114,7 @@ func (a *api) sameOrigin(r *http.Request) bool {
 func requireAuth(fn apiFunc) apiFunc {
 	return func(w http.ResponseWriter, r *http.Request) error {
 		if reqctx.Principal(r.Context()) == nil {
-			w.Header().Set("WWW-Authenticate", `Bearer realm="cloud-ipam"`)
+			w.Header().Set("WWW-Authenticate", `Bearer realm="cloudipam"`)
 			return domain.Errorf(domain.CodeUnauthenticated, "sign in or send an API token")
 		}
 		return fn(w, r)

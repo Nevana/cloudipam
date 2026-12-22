@@ -22,10 +22,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
-	"github.com/Nevana/cloudIPAM/internal/logexport"
-	"github.com/Nevana/cloudIPAM/internal/metrics"
-	"github.com/Nevana/cloudIPAM/internal/repository/postgres"
+	"github.com/Nevana/cloudipam/internal/domain"
+	"github.com/Nevana/cloudipam/internal/logexport"
+	"github.com/Nevana/cloudipam/internal/metrics"
+	"github.com/Nevana/cloudipam/internal/repository/postgres"
 )
 
 // Source is the storage the delivery loop needs; *postgres.Store implements it.
@@ -133,7 +133,7 @@ func pathOf(p domain.AuditPath) []PathRef {
 func (ev Event) Text() string {
 	switch {
 	case ev.Type == "test":
-		return "cloud-ipam webhook test"
+		return "cloudipam webhook test"
 	case ev.Alert != nil && ev.Type == domain.EventAlertResolved:
 		return "Resolved: " + firstNonEmpty(ev.Alert.Annotations["summary"], ev.Alert.Labels["alertname"])
 	case ev.Alert != nil && ev.Type == domain.EventAlertSilenced:
@@ -242,7 +242,7 @@ func Deliver(ctx context.Context, c *http.Client, w domain.Webhook, ev Event, no
 		return 0, errors.New("the URL is not valid")
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "cloud-ipam")
+	req.Header.Set("User-Agent", "cloudipam")
 	if w.Kind == domain.WebhookJSON {
 		secret := w.Secret()
 		if secret == "" {

@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Nevana/cloudIPAM/internal/auth"
-	"github.com/Nevana/cloudIPAM/internal/domain"
-	"github.com/Nevana/cloudIPAM/internal/logexport"
-	"github.com/Nevana/cloudIPAM/internal/webhook"
+	"github.com/Nevana/cloudipam/internal/auth"
+	"github.com/Nevana/cloudipam/internal/domain"
+	"github.com/Nevana/cloudipam/internal/logexport"
+	"github.com/Nevana/cloudipam/internal/webhook"
 )
 
 // TestIntegration checks the saved connection to Alertmanager, Elastic or

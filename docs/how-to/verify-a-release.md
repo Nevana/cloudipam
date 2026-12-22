@@ -11,19 +11,19 @@ release before you deploy it. It is for platform and security engineers.
 
 A `vMAJOR.MINOR.PATCH` tag runs `.github/workflows/release.yml`. It tests,
 builds the image for amd64 and arm64, pushes it to
-`ghcr.io/nevana/cloud-ipam:<version>` with an SBOM and provenance, packages the
+`ghcr.io/nevana/cloudipam:<version>` with an SBOM and provenance, packages the
 chart with that version as `version` and `appVersion`, pushes it to
-`oci://ghcr.io/nevana/charts/cloud-ipam`, and signs both with cosign (keyless,
+`oci://ghcr.io/nevana/charts/cloudipam`, and signs both with cosign (keyless,
 through the workflow's GitHub identity). Verify before you deploy:
 
 ```sh
-cosign verify ghcr.io/nevana/cloud-ipam:1.2.0 \
-  --certificate-identity-regexp '^https://github.com/Nevana/cloudipam/.github/workflows/release.yml@refs/tags/v' \
+cosign verify ghcr.io/nevana/cloudipam:1.2.0 \
+  --certificate-identity-regexp '^https://github.com/Nevana/cloudipam/.github/workflows/release.yml@refs/tags/[0-9]' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
-cosign verify ghcr.io/nevana/charts/cloud-ipam:1.2.0 \
-  --certificate-identity-regexp '^https://github.com/Nevana/cloudipam/.github/workflows/release.yml@refs/tags/v' \
+cosign verify ghcr.io/nevana/charts/cloudipam:1.2.0 \
+  --certificate-identity-regexp '^https://github.com/Nevana/cloudipam/.github/workflows/release.yml@refs/tags/[0-9]' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
-helm install ipam oci://ghcr.io/nevana/charts/cloud-ipam --version 1.2.0 ...
+helm install ipam oci://ghcr.io/nevana/charts/cloudipam --version 1.2.0 ...
 ```
 
 An unsigned or tampered tag makes `cosign verify` exit non-zero; do not deploy it.
@@ -31,7 +31,7 @@ An unsigned or tampered tag makes `cosign verify` exit non-zero; do not deploy i
 The image carries an SPDX SBOM for each platform. Read it, or scan it:
 
 ```sh
-docker buildx imagetools inspect ghcr.io/nevana/cloud-ipam:1.2.0 --format '{{ json .SBOM }}' > sbom.json
+docker buildx imagetools inspect ghcr.io/nevana/cloudipam:1.2.0 --format '{{ json .SBOM }}' > sbom.json
 grype sbom:sbom.json   # or: trivy sbom sbom.json
 ```
 

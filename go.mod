@@ -1,6 +1,8 @@
-module github.com/Nevana/cloudIPAM
+module github.com/Nevana/cloudipam
 
 go 1.26.0
+
+toolchain go1.27.5
 
 require (
 	github.com/coreos/go-oidc/v3 v3.22.0

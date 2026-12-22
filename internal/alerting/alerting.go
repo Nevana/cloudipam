@@ -16,8 +16,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
-	"github.com/Nevana/cloudIPAM/internal/metrics"
+	"github.com/Nevana/cloudipam/internal/domain"
+	"github.com/Nevana/cloudipam/internal/metrics"
 )
 
 // Source provides the data an evaluation needs.
@@ -265,7 +265,7 @@ func (e *Evaluator) alertsFor(snap *domain.EvaluationInput, s *domain.Settings) 
 		}
 		out = append(out, domain.Alert{
 			Labels: map[string]string{
-				"alertname": name, "severity": severity, "service": "cloud-ipam",
+				"alertname": name, "severity": severity, "service": "cloudipam",
 				"org": row.Org, "level": string(row.Level), "node": node, "cidr": row.CIDR,
 			},
 			Annotations: map[string]string{
@@ -279,7 +279,7 @@ func (e *Evaluator) alertsFor(snap *domain.EvaluationInput, s *domain.Settings) 
 	for _, o := range snap.CrossOrg {
 		out = append(out, domain.Alert{
 			Labels: map[string]string{
-				"alertname": "IpamCrossOrgOverlap", "severity": "warning", "service": "cloud-ipam",
+				"alertname": "IpamCrossOrgOverlap", "severity": "warning", "service": "cloudipam",
 				"org": o.OrgA, "block": o.BlockA, "cidr": o.CIDRA,
 				"other_org": o.OrgB, "other_block": o.BlockB, "other_cidr": o.CIDRB,
 			},
@@ -313,7 +313,7 @@ func exhaustionAlert(row domain.CapacityRow, days int, now time.Time) (domain.Al
 	}
 	return domain.Alert{
 		Labels: map[string]string{
-			"alertname": "IpamCapacityExhaustionSoon", "severity": "warning", "service": "cloud-ipam",
+			"alertname": "IpamCapacityExhaustionSoon", "severity": "warning", "service": "cloudipam",
 			"org": row.Org, "level": string(row.Level), "node": node, "cidr": row.CIDR,
 		},
 		Annotations: map[string]string{

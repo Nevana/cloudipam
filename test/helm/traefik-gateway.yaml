@@ -7,7 +7,7 @@ kind: HelmChartConfig
 metadata:
   name: traefik
   namespace: kube-system
-  annotations: {cloud-ipam/managed-by: scripts/helm-k3s.sh}
+  annotations: {cloudipam/managed-by: scripts/helm-k3s.sh}
 spec:
   valuesContent: |-
     providers:
