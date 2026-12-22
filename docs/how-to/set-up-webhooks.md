@@ -8,9 +8,8 @@ endpoint. It is for super admins who want chat notifications or automation.
 - A super admin account.
 - Access to the environment variables of the server.
 
-cloud-ipam can notify Slack, Microsoft Teams or any HTTPS endpoint when
-something happens, for teams that have no Alertmanager or want to start
-automation on a change. A super admin sets the targets up under Admin →
+Webhooks suit teams that have no Alertmanager or want to start automation on a
+change. A super admin sets the targets up under Admin →
 Integrations → **Webhooks**, or with `PATCH /v1/settings`. Targets are global.
 
 ## Targets

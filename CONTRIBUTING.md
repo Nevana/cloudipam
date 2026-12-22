@@ -1,7 +1,7 @@
 # Contributing
 
 Thank you for helping to improve cloud-ipam. Please
-[open an issue](https://github.com/Nevana/cloudIPAM/issues/new/choose): it is
+[open an issue](https://github.com/Nevana/cloudipam/issues/new/choose): it is
 the way to report a bug, suggest a feature or ask a question.
 
 The project does not take pull requests from outside. Only collaborators can
@@ -9,7 +9,7 @@ open them.
 
 ## A good issue
 
-- Search the [existing issues](https://github.com/Nevana/cloudIPAM/issues) first.
+- Search the [existing issues](https://github.com/Nevana/cloudipam/issues) first.
 - One topic per issue. The forms ask for what is needed.
 - For a bug: the version, the steps, what you expected and what you got.
 - For a feature: the problem you have, not only the solution you have in mind.

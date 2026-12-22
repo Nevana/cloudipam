@@ -16,7 +16,7 @@ cannot create other tokens (`403`); sign in to do that.
 
 ## Service accounts
 
-A service account is a principal for automation (CI/CD, OpenTofu, Terraform,
+A service account is a principal for automation (CI/CD, OpenTofu,
 Crossplane), so a pipeline does not run with a person's access. Only super
 admins manage them (`/v1/iam/service-accounts`):
 
@@ -35,7 +35,7 @@ and bindings. The audit log shows `serviceAccount:<name>` as the actor.
 
 ## Next steps
 
-- [Manage as code](manage-as-code.md) with OpenTofu, Terraform or Crossplane
+- [Manage as code](manage-as-code.md) with OpenTofu or Crossplane
 - [API reference](../reference/api.md)
 - [Command line reference](../reference/cli.md)
 - [Permissions and roles](../reference/permissions-and-roles.md)

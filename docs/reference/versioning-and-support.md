@@ -3,9 +3,6 @@
 This page explains how versions are numbered, which upgrade paths work, how long
 a version gets fixes and how breaking changes are announced.
 
-How to move between cloud-ipam versions, how long a version gets fixes and how
-breaking changes are announced.
-
 ## Versioning
 
 Versions follow [SemVer](https://semver.org/): `MAJOR.MINOR.PATCH`, tagged

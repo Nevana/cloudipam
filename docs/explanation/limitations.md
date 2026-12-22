@@ -1,8 +1,7 @@
 # Known limitations
 
-This page lists what the prototype does not do yet.
-
-This is a prototype. Known limits:
+cloud-ipam is a prototype. This page lists what it does not do yet and where it
+has limits.
 
 - **IAM scope.** SCIM provisioning is not implemented yet. Entra ID users in too
   many groups get a Graph link instead of a `groups` claim; group sync is then

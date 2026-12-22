@@ -59,7 +59,7 @@ delete or overwrite them. The rest of this page covers the settings and the rest
 
 ## Bucket settings
 
-Set these with Terraform or the console:
+Set these with OpenTofu or the console:
 
 - Object versioning on.
 - A lifecycle rule that deletes objects after 30 days (your number).

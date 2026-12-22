@@ -1,13 +1,12 @@
 # API
 
 This page describes how to authenticate against the cloud-ipam REST API and
-lists its main endpoints. The full contract is
-[`api/openapi.yaml`](../../api/openapi.yaml).
+lists its main endpoints.
 
-The contract is `api/openapi.yaml` (OpenAPI 3.1). The server serves it at
-`/openapi.yaml` and, for tools without a YAML parser, at `/openapi.json`. Every
-API change updates it. Errors are RFC 9457 problems with a stable error code
-(see [Concepts](../explanation/concepts.md#how-the-rules-are-enforced)).
+The full contract is [`api/openapi.yaml`](../../api/openapi.yaml) (OpenAPI 3.1).
+The server serves it at `/openapi.yaml` and, for tools without a YAML parser,
+at `/openapi.json`. Errors are RFC 9457 problems with a stable error code (see
+[Concepts](../explanation/concepts.md#how-the-rules-are-enforced)).
 
 ## Authentication
 

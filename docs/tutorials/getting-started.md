@@ -6,23 +6,37 @@ about five minutes.
 
 ## Prerequisites
 
+- Git.
 - Docker or nerdctl with Compose.
-- `curl` and `jq` for the optional demo data.
+- `curl` and `jq` for the demo data.
 
 ## Start cloud-ipam
 
-```sh
-docker compose up --build -d          # PostgreSQL + ipam on http://localhost:8080
-IPAM_ADMIN_PASSWORD=change-me-on-first-login ./scripts/seed-demo.sh   # optional demo data (curl + jq)
-open http://localhost:8080
-```
+1. Get the code and start PostgreSQL and cloud-ipam. The first start builds the
+   image, so it takes a few minutes:
 
-Sign in as `admin@cloud-ipam.local` with the password from `IPAM_ADMIN_PASSWORD`
-(default `change-me-on-first-login`), then change it under your avatar →
-*Settings* → *Security*. The demo seed also creates `alice@acme.test` (viewer on
-one org) and
-`bob@acme.test` (allocator on one stage via the `netops` group), both with
-password `demo-password-123`.
+   ```sh
+   git clone https://github.com/Nevana/cloudipam.git
+   cd cloudipam
+   docker compose up --build -d
+   ```
+
+2. Load the demo data, which the steps below use:
+
+   ```sh
+   IPAM_ADMIN_PASSWORD=change-me-on-first-login ./scripts/seed-demo.sh
+   ```
+
+3. Open <http://localhost:8080> and sign in as `admin@cloud-ipam.local` with the
+   password `change-me-on-first-login`. Change it under your avatar →
+   *Settings* → *Security*.
+
+To choose the first password yourself, set `IPAM_ADMIN_PASSWORD` before the
+first start and use the same value for the demo data.
+
+The demo data also creates two users to try out access control, both with the
+password `demo-password-123`: `alice@acme.test` can view one org, and
+`bob@acme.test` can allocate in one stage through the group `netops`.
 
 The stack listens on `127.0.0.1` only, because it starts with a well-known admin
 password. To reach it from another machine on purpose, set a strong
@@ -38,6 +52,11 @@ password. To reach it from another machine on purpose, set a strong
    lowest free `/24` in the stage.
 3. Press **Create**. The new subnetwork appears under the stage, and the
    allocation bar of the stage shows the range as used.
+
+## Clean up
+
+`docker compose down` stops cloud-ipam and keeps your data. To delete the data
+too, run `docker compose down --volumes`.
 
 ## Next steps
 

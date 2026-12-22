@@ -1,7 +1,7 @@
 # Manage cloud-ipam as code
 
 This guide manages the address hierarchy, the catalogs and IAM objects from
-OpenTofu or Terraform, or from Kubernetes with Crossplane, instead of the web
+OpenTofu, or from Kubernetes with Crossplane, instead of the web
 UI. It is for platform engineers who keep infrastructure in Git.
 
 Both providers cover the same objects: orgs, blocks, stages, subnetworks,
@@ -9,12 +9,13 @@ secondary ranges, hyperscalers, stage and subnet types, custom roles, groups,
 service accounts and their tokens, identity providers and the global settings.
 Both let the server pick a free range when you give a prefix length. Neither
 has a release yet: the install steps below use the names the first release
-will publish under; until then build from the repositories.
+will publish under. Until then, build them from source as their READMEs
+describe.
 
-| | OpenTofu and Terraform | Crossplane |
+| | OpenTofu | Crossplane |
 | --- | --- | --- |
 | Repository | [terraform-provider-cloudipam](https://github.com/Nevana/terraform-provider-cloudipam) | [provider-cloudipam](https://github.com/Nevana/provider-cloudipam) |
-| Install | `nevana/cloudipam` from the OpenTofu and Terraform registries | Package `ghcr.io/nevana/provider-cloudipam` |
+| Install | `nevana/cloudipam` from the OpenTofu Registry | Package `ghcr.io/nevana/provider-cloudipam` |
 | Runs | When you run `tofu apply` | Continuously in the cluster; corrects drift |
 | Reads existing objects | Data sources | Management policy `Observe` |
 | Token secrets | In the state | In a Kubernetes Secret |
@@ -27,7 +28,7 @@ will publish under; until then build from the repositories.
   example `roles/ipam.allocator` on a stage to allocate subnetworks. Catalogs and
   settings need an admin, IAM objects a super admin.
 
-## Use OpenTofu or Terraform
+## Use OpenTofu
 
 1. Configure the provider. `url` and `token` can also come from
    `CLOUD_IPAM_URL` and `CLOUD_IPAM_TOKEN`:
@@ -65,10 +66,11 @@ will publish under; until then build from the repositories.
    }
    ```
 
-3. Run `tofu init` and `tofu apply` (or `terraform init` and `terraform apply`).
+3. Run `tofu init` and `tofu apply`.
 
-The provider's documentation lists every resource and data source, importing an
-existing hierarchy and the OCI mirror for OpenTofu.
+The [provider documentation](https://github.com/Nevana/terraform-provider-cloudipam/blob/main/docs/index.md)
+lists every resource and data source, and covers importing an existing hierarchy
+and the OCI mirror for OpenTofu.
 
 ## Use Crossplane
 
@@ -139,7 +141,8 @@ end in `cloudipam.dev`.
 To read an object without managing it, set
 `spec.managementPolicies: ["Observe"]` and its ID in the annotation
 `crossplane.io/external-name`. A `ServiceAccountToken` writes its token to the
-Secret named in `spec.writeConnectionSecretToRef`. The provider's README
+Secret named in `spec.writeConnectionSecretToRef`. The
+[provider documentation](https://github.com/Nevana/provider-cloudipam/blob/main/docs/README.md)
 describes every resource, the references between them and a composition that
 offers teams a self-service subnet API.
 

@@ -1,9 +1,7 @@
 # Access model
 
 This page explains how cloud-ipam decides who may do what: inheritance, super
-admins and sign-in throttling.
-
-Modelled on Google Cloud IAM.
+admins and sign-in throttling. The model follows Google Cloud IAM.
 
 ## Bindings and inheritance
 
