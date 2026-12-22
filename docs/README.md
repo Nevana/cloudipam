@@ -82,3 +82,4 @@ pages are for building and changing the code yourself.
 | [Tests](contributing/testing.md) | Test suites and when to run them |
 | [Test the Helm chart locally](contributing/kubernetes-locally.md) | K3s and kind |
 | [Project layout](contributing/project-layout.md) | Which directory holds what |
+| [Publish the website](contributing/website.md) | Deploy `site/` to cloudipam.dev |
