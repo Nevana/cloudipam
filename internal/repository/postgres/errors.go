@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
+	"github.com/Nevana/cloudipam/internal/domain"
 )
 
 // Foreign keys that point at admin catalogs. Violating one on insert/update

@@ -3,11 +3,11 @@
 Notable changes per release. The project follows
 [Semantic Versioning](https://semver.org/); until 1.0 a minor release may
 contain breaking changes. The full notes, with artifacts and checksums, are on
-the [releases page](https://github.com/Nevana/cloudIPAM/releases).
+the [releases page](https://github.com/Nevana/cloudipam/releases).
 
-## v0.1.0 (2026-12-22)
+## 0.1.0-alpha.1 (2026-12-22)
 
-First public release.
+First public release, an alpha: anything may still change before 0.1.0.
 
 - Address rules enforced by PostgreSQL: no overlapping ranges, containment, safe
   under concurrent writers; auto-allocation for IPv4 and IPv6.

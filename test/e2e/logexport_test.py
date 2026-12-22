@@ -9,7 +9,7 @@ A stub on 127.0.0.1 plays both Elastic (POST /_bulk) and Splunk HEC
 import http.cookiejar, http.server, json, sys, threading, time, urllib.error, urllib.request
 
 BASE, ADMIN_PW = sys.argv[1], sys.argv[2]
-ADMIN = "admin@cloud-ipam.local"
+ADMIN = "admin@cloudipam.local"
 passed = failed = 0
 
 
@@ -144,7 +144,7 @@ st = admin.call("GET", "/v1/settings")[1]
 check("defaults: both sinks off", st["elastic_url"] is None and st["splunk_hec_url"] is None, st)
 check("defaults: index, sourcetype, batch, interval",
       (st["elastic_index"], st["splunk_sourcetype"], st["log_export_batch_size"], st["log_export_interval_seconds"])
-      == ("cloud-ipam-audit", "cloud-ipam:audit", 500, 10), st)
+      == ("cloudipam-audit", "cloudipam:audit", 500, 10), st)
 patch_settings(admin, "token env must carry the prefix", {"elastic_api_key_env": "IPAM_DATABASE_URL"}, 422, "VALIDATION_FAILED")
 patch_settings(admin, "HEC URL without token env", {"splunk_hec_url": STUB}, 422, "VALIDATION_FAILED")
 patch_settings(admin, "batch size out of range", {"log_export_batch_size": 0}, 422, "VALIDATION_FAILED")
@@ -170,11 +170,11 @@ with Stub.lock:
     sids = [e["event"]["id"] for e in Stub.splunk]
 check("elastic got every event once, in order", eids == sorted(set(eids)) and eids[-1] >= last, eids)
 check("splunk got the same events", sids == eids, f"{sids} vs {eids}")
-check("documents name the service", all(d["service"] == "cloud-ipam" for _, d in Stub.elastic))
+check("documents name the service", all(d["service"] == "cloudipam" for _, d in Stub.elastic))
 block_doc = next(d for _, d in Stub.elastic if d["resource"]["kind"] == "block" and d["action"] == "create")
 check("documents carry resource, path and snapshot", block_doc["path"]["org_id"] == org["id"] and json.loads(block_doc["after"])["name"] == "b0", block_doc)  # Elastic gets snapshots as text
 hec = Stub.splunk[-1]
-check("HEC events carry index and sourcetype", hec["index"] == "ipam" and hec["sourcetype"] == "cloud-ipam:audit", hec)
+check("HEC events carry index and sourcetype", hec["index"] == "ipam" and hec["sourcetype"] == "cloudipam:audit", hec)
 check("HEC token from the environment", Stub.auth.get("/services/collector/event") == "Splunk e2e-hec-token", Stub.auth)
 check("no Elastic key configured, no Authorization", Stub.auth.get("/_bulk") is None, Stub.auth)
 check("status shows success", sinks(admin)["splunk"]["last_success_at"] and sinks(admin)["splunk"]["pending"] == 0)

@@ -5,8 +5,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
-	"github.com/Nevana/cloudIPAM/internal/repository/postgres"
+	"github.com/Nevana/cloudipam/internal/domain"
+	"github.com/Nevana/cloudipam/internal/repository/postgres"
 )
 
 // A service account is a flagged local user (migration 0016); this file maps

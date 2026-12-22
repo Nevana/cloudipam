@@ -1,6 +1,6 @@
 {
-  "uid": "cloud-ipam",
-  "title": "cloud-ipam",
+  "uid": "cloudipam",
+  "title": "cloudipam",
   "schemaVersion": 39,
   "version": 1,
   "refresh": "1m",
@@ -9,7 +9,7 @@
     "to": "now"
   },
   "tags": [
-    "cloud-ipam"
+    "cloudipam"
   ],
   "panels": [
     {

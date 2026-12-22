@@ -25,7 +25,7 @@ func TestDashboardPanelsMatchTheUI(t *testing.T) {
 	if !slices.Equal(ui, DashboardPanels) {
 		t.Errorf("app.js panels %q\ndomain panels %q", ui, DashboardPanels)
 	}
-	raw, err := os.ReadFile("../../deploy/helm/cloud-ipam/schema/settings.json")
+	raw, err := os.ReadFile("../../deploy/helm/cloudipam/schema/settings.json")
 	if err != nil {
 		t.Fatal(err)
 	}

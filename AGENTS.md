@@ -2,7 +2,7 @@
 
 ## Git
 
-- SemVer, tags `vX.Y.Z`; create or push tags only when asked for a release.
+- SemVer, tags `X.Y.Z` without a `v`; create or push tags only when asked for a release.
 - Conventional Commits (enforced by commitlint); mark breaking changes with `!`.
   One logical change per commit. Run `make lint-commits` before pushing.
 - Do not rewrite pushed shared commits unless asked.
@@ -25,7 +25,7 @@
   exception to the tool's config. `make lint-tools` lists missing linters:
   install them yourself.
 - After changing the Helm chart (`values.yaml`, `# @schema` annotations,
-  `deploy/helm/cloud-ipam/schema/*.json`) run `make helm-schema` and commit the
+  `deploy/helm/cloudipam/schema/*.json`) run `make helm-schema` and commit the
   regenerated `values.schema.json`; never edit it by hand. `make lint` fails
   when it is out of date.
 - Run tests once, at the end: `make check`, plus `make test-godb` (Go with

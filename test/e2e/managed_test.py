@@ -50,7 +50,7 @@ def expect(label, method, path, body=None, status=200, code=None, token=None):
     return b
 
 
-s, b, h = call("POST", "/v1/auth/login", {"email": "admin@cloud-ipam.local", "password": ADMIN_PW})
+s, b, h = call("POST", "/v1/auth/login", {"email": "admin@cloudipam.local", "password": ADMIN_PW})
 cookie = h.get("Set-Cookie", "").split(";")[0]
 check(f"[{PHASE}] admin signs in", s == 200 and cookie, b)
 

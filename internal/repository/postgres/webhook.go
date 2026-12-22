@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
+	"github.com/Nevana/cloudipam/internal/domain"
 )
 
 // Webhooks returns every target with its delivery progress, by name.

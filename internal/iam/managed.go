@@ -10,10 +10,10 @@ import (
 	"slices"
 	"time"
 
-	"github.com/Nevana/cloudIPAM/internal/auth"
-	"github.com/Nevana/cloudIPAM/internal/domain"
-	"github.com/Nevana/cloudIPAM/internal/repository/postgres"
-	"github.com/Nevana/cloudIPAM/internal/reqctx"
+	"github.com/Nevana/cloudipam/internal/auth"
+	"github.com/Nevana/cloudipam/internal/domain"
+	"github.com/Nevana/cloudipam/internal/repository/postgres"
+	"github.com/Nevana/cloudipam/internal/reqctx"
 )
 
 // ManagedIAM is IPAM_MANAGED_IAM: identity providers, groups with their IdP

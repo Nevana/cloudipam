@@ -6,7 +6,7 @@ import (
 	"context"
 	"sync"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
+	"github.com/Nevana/cloudipam/internal/domain"
 )
 
 type key int

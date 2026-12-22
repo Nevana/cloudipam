@@ -5,7 +5,7 @@
 # up for the browser; `down` removes it.
 # Used by `make k3s-up` and `make k3s-down`.
 #   scripts/helm-k3s.sh [up|down]
-# Env: K3S_CONTEXT (rancher-desktop), K3S_NAMESPACE (cloud-ipam), K3S_HOST (ipam.k3s.test),
+# Env: K3S_CONTEXT (rancher-desktop), K3S_NAMESPACE (cloudipam), K3S_HOST (ipam.k3s.test),
 #      K3S_ADMIN_PASSWORD (k3s-admin-password-1), CONTAINER (nerdctl or docker),
 #      K3S_GATEWAY (shared: attach to kube-system/traefik-gateway; own: the chart's own
 #      Gateway, gateway.create, on Traefik's web entrypoint).
@@ -13,15 +13,15 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 CTX=${K3S_CONTEXT:-rancher-desktop}
-NS=${K3S_NAMESPACE:-cloud-ipam}
+NS=${K3S_NAMESPACE:-cloudipam}
 HOST=${K3S_HOST:-ipam.k3s.test}
 GATEWAY=${K3S_GATEWAY:-shared}
 case $GATEWAY in shared | own) ;; *) echo "K3S_GATEWAY must be shared or own" >&2; exit 1 ;; esac
 ADMIN_PW=${K3S_ADMIN_PASSWORD:-k3s-admin-password-1}
 if [ -z "${CONTAINER:-}" ]; then command -v nerdctl >/dev/null 2>&1 && CONTAINER=nerdctl || CONTAINER=docker; fi
-CHART=deploy/helm/cloud-ipam
+CHART=deploy/helm/cloudipam
 RELEASE=ipam
-IMAGE=cloud-ipam:k3s
+IMAGE=cloudipam:k3s
 
 # Rancher Desktop forwards the API server to 127.0.0.1:6443. When that
 # forwarding is broken, talk to the VM directly with a copy of the kubeconfig;
@@ -52,7 +52,7 @@ fi
 
 echo "== Gateway: Traefik's Gateway API provider"
 if kk -n kube-system get helmchartconfig traefik >/dev/null 2>&1 &&
-   [ -z "$(kk -n kube-system get helmchartconfig traefik -o jsonpath='{.metadata.annotations.cloud-ipam/managed-by}')" ]; then
+   [ -z "$(kk -n kube-system get helmchartconfig traefik -o jsonpath='{.metadata.annotations.cloudipam/managed-by}')" ]; then
   # Never overwrite someone's own Traefik configuration.
   if ! grep -q kubernetesGateway <<<"$(kk -n kube-system get helmchartconfig traefik -o jsonpath='{.spec.valuesContent}')"; then
     echo "kube-system/helmchartconfig traefik exists and does not enable kubernetesGateway;" >&2
@@ -95,7 +95,7 @@ build=$(date +%s) # the tag never changes, so roll the pods on every run
 own=() # Traefik maps a listener to the entrypoint with its port: web is 8000.
 [ "$GATEWAY" = own ] && own=(--set gateway.create.enabled=true --set gateway.create.className=traefik --set gateway.create.protocol=HTTP --set gateway.create.port=8000)
 helm --kube-context "$CTX" upgrade --install $RELEASE $CHART -n "$NS" -f $CHART/ci/k3s-values.yaml \
-  --set publicURL="http://$HOST" --set-string "scheduling.podAnnotations.cloud-ipam/build=$build" "${own[@]}" \
+  --set publicURL="http://$HOST" --set-string "scheduling.podAnnotations.cloudipam/build=$build" "${own[@]}" \
   --wait --timeout 5m >/dev/null
 helm --kube-context "$CTX" test $RELEASE -n "$NS" --timeout 2m >/dev/null && echo "PASS helm test"
 
@@ -112,7 +112,7 @@ check "/readyz through the Gateway" '[ "$(gw -o /dev/null -w "%{http_code}" "htt
 check "UI through the Gateway" 'gw "http://$HOST/" | grep -qi "<html"'
 jar=$(mktemp)
 check "sign in through the Gateway" 'gw -c "$jar" -o /dev/null -w "%{http_code}" -X POST "http://$HOST/v1/auth/login" -H "Content-Type: application/json" -H "Origin: http://$HOST" \
-  -d "{\"email\":\"admin@cloud-ipam.local\",\"password\":\"$ADMIN_PW\"}" | grep -qx 200 && gw -b "$jar" "http://$HOST/v1/auth/me" | grep -q admin@cloud-ipam.local'
+  -d "{\"email\":\"admin@cloudipam.local\",\"password\":\"$ADMIN_PW\"}" | grep -qx 200 && gw -b "$jar" "http://$HOST/v1/auth/me" | grep -q admin@cloudipam.local'
 rm -f "$jar"
 leads() { grep -q "leading the background workers" <<<"$(k logs -l app.kubernetes.io/component=worker --tail=-1)"; }
 for _ in $(seq 30); do leads && break; sleep 2; done # election takes a few seconds after start
@@ -136,9 +136,9 @@ hosts="needs: $LB $HOST in /etc/hosts (once: echo '$LB $HOST' | sudo tee -a /etc
 [ "$HOST" != "${HOST%.localhost}" ] && hosts="needs Rancher Desktop to forward port 80 to localhost"
 cat <<EOF
 
-cloud-ipam on K3s: http://$HOST  (Gateway $gwname at $LB)
+cloudipam on K3s: http://$HOST  (Gateway $gwname at $LB)
   $hosts
-  sign in: admin@cloud-ipam.local / $ADMIN_PW
+  sign in: admin@cloudipam.local / $ADMIN_PW
   remove:  make k3s-down
 EOF
 exit $fail

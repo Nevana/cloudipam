@@ -1,6 +1,6 @@
 # Upgrade and roll back
 
-This guide upgrades cloud-ipam to a newer version and rolls back if needed. It
+This guide upgrades cloudipam to a newer version and rolls back if needed. It
 is for operators; the support policy is in [Versioning and
 support](../reference/versioning-and-support.md).
 

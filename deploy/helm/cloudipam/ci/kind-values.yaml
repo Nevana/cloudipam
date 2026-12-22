@@ -1,9 +1,9 @@
 # Values for scripts/helm-kind-test.sh: the locally built image, an in-cluster
 # PostgreSQL and an S3 server (rclone serve s3 on :9000). Every Secret comes from
 # External Secrets Operator's fake provider (ClusterSecretStore "fake").
-image: {repository: cloud-ipam, tag: kind-test, pullPolicy: Never}
+image: {repository: cloudipam, tag: kind-test, pullPolicy: Never}
 publicURL: http://ipam.test
-bootstrapAdmin: {email: admin@cloud-ipam.local, existingSecret: ipam-bootstrap}
+bootstrapAdmin: {email: admin@cloudipam.local, existingSecret: ipam-bootstrap}
 api:
   autoscaling: {enabled: false}
   replicas: 2

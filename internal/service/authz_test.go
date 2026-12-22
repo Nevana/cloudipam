@@ -3,7 +3,7 @@ package service
 import (
 	"testing"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
+	"github.com/Nevana/cloudipam/internal/domain"
 )
 
 // vis is a Visibility that sees only the levels in see and limits those in limited.

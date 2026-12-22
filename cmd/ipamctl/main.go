@@ -1,4 +1,4 @@
-// Command ipamctl is the command-line client of cloud-ipam.
+// Command ipamctl is the command-line client of cloudipam.
 //
 //	ipamctl login --url https://ipam.example.com
 //	ipamctl lookup 10.0.4.17
@@ -23,7 +23,7 @@ import (
 // version is set at build time with -ldflags "-X main.version=...".
 var version = "dev"
 
-const usage = `ipamctl talks to a cloud-ipam server.
+const usage = `ipamctl talks to a cloudipam server.
 
 Usage:
   ipamctl login --url URL [--token TOKEN]     store the URL and an API token (token from stdin if omitted)

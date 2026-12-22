@@ -10,8 +10,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/Nevana/cloudIPAM/internal/cidr"
-	"github.com/Nevana/cloudIPAM/internal/domain"
+	"github.com/Nevana/cloudipam/internal/cidr"
+	"github.com/Nevana/cloudipam/internal/domain"
 )
 
 // scopeArgs turns the page's Scope into the arguments of the visibility

@@ -3,7 +3,7 @@ package service
 import (
 	"context"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
+	"github.com/Nevana/cloudipam/internal/domain"
 )
 
 // Authorizer is the IAM boundary the hierarchy service depends on; package

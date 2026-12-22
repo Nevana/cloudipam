@@ -16,7 +16,7 @@ removes the release.
 
 ## Rancher Desktop (K3s)
 
-Docker Compose stays the way to run cloud-ipam locally and to run the test
+Docker Compose stays the way to run cloudipam locally and to run the test
 suites. To try the Helm chart itself, `make k3s-up` deploys it to the K3s
 cluster that Rancher Desktop ships, and serves it through K3s's bundled Traefik
 as the Gateway API implementation:
@@ -31,7 +31,7 @@ as the Gateway API implementation:
    --namespace k8s.io build`, or `docker build` with dockerd), so nothing is
    pushed.
 3. It starts PostgreSQL and an S3 server from `test/helm/deps.yaml` in the
-   namespace `cloud-ipam` (data in emptyDirs, lost when those pods restart),
+   namespace `cloudipam` (data in emptyDirs, lost when those pods restart),
    creates the Secrets, and installs the chart with `ci/k3s-values.yaml`. The
    HTTPRoute attaches to `traefik-gateway`.
 4. It runs `helm test`, waits until the Gateway accepts the HTTPRoute, then
@@ -40,7 +40,7 @@ as the Gateway API implementation:
 
 The release stays up. Open `http://ipam.k3s.test` after adding the line the
 script prints to `/etc/hosts` (`<Traefik IP> ipam.k3s.test`), and sign in as
-`admin@cloud-ipam.local` / `k3s-admin-password-1`. Run it again after code
+`admin@cloudipam.local` / `k3s-admin-password-1`. Run it again after code
 changes: it rebuilds the image, rolls the pods and, as an upgrade, dumps the
 database to the S3 server first. `make k3s-down` removes the release and the
 namespace; Traefik keeps its Gateway provider (`kubectl -n kube-system delete
@@ -61,7 +61,7 @@ restarting Rancher Desktop fixes the forwarding.
 
 `make helm-lint` lints the chart and validates the rendered manifests with
 kubeconform. `make test-helm` creates a kind cluster (`KIND_CLUSTER`, default
-`cloud-ipam-helm`), builds and loads the image, starts PostgreSQL and an S3
+`cloudipam-helm`), builds and loads the image, starts PostgreSQL and an S3
 server in it, installs External Secrets Operator (fake provider) and the Gateway
 API CRDs, installs the chart with `ci/kind-values.yaml` under the `restricted`
 Pod Security profile, and runs `helm test`. It then checks the Secrets, the

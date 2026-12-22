@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
+	"github.com/Nevana/cloudipam/internal/domain"
 )
 
 // fakeSource serves fixed evaluation input; set the errors to make a step fail.

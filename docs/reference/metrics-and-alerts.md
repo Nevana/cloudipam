@@ -1,7 +1,7 @@
 # Metrics, probes and alerts
 
 This page lists the logs, metrics, probes, alerts and the capacity forecast of
-cloud-ipam.
+cloudipam.
 
 - **Logs:** one JSON line per request (`slog`), with `request_id`, matched
   route, status and duration. `IPAM_LOG_LEVEL=debug` also logs probe and static
@@ -54,7 +54,7 @@ cloud-ipam.
   Metric `ipam_webhook_deliveries_total{target,result}`.
 - **Audit log export** to Elastic and Splunk: see [Ship audit logs](../how-to/ship-audit-logs.md#configure-the-export).
 - **Prometheus rules** (`files/alerts.yml` in the Helm chart, the same rules as
-  `deploy/helm/cloud-ipam/files/alerts.yml`) add: exhaustion forecast (`predict_linear`),
+  `deploy/helm/cloudipam/files/alerts.yml`) add: exhaustion forecast (`predict_linear`),
   conflict spikes, pool saturation, error rate, service down,
   `IpamAlertEvaluatorStale`, `IpamAlertEvaluatorMissing` (no worker reports),
   `IpamAlertmanagerPushFailing` and `IpamLogExportFailing`.

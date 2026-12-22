@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
-	"github.com/Nevana/cloudIPAM/internal/testdb"
+	"github.com/Nevana/cloudipam/internal/domain"
+	"github.com/Nevana/cloudipam/internal/testdb"
 )
 
 func TestListFiltersRunBeforeThePageLimit(t *testing.T) {

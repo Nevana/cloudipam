@@ -10,11 +10,11 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/Nevana/cloudIPAM/internal/auth"
-	"github.com/Nevana/cloudIPAM/internal/domain"
-	"github.com/Nevana/cloudIPAM/internal/repository/postgres"
-	"github.com/Nevana/cloudIPAM/internal/reqctx"
-	"github.com/Nevana/cloudIPAM/internal/testdb"
+	"github.com/Nevana/cloudipam/internal/auth"
+	"github.com/Nevana/cloudipam/internal/domain"
+	"github.com/Nevana/cloudipam/internal/repository/postgres"
+	"github.com/Nevana/cloudipam/internal/reqctx"
+	"github.com/Nevana/cloudipam/internal/testdb"
 )
 
 func newServiceWithPool(t *testing.T) (*Service, *pgxpool.Pool) {

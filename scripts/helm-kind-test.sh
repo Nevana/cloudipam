@@ -5,16 +5,16 @@
 # a backup to an S3 server in the cluster, a restore-check of that backup and
 # the backup hook of helm upgrade.
 # Used by `make test-helm` and CI. Needs kind, kubectl, helm and a container engine.
-# Env: KIND_CLUSTER (cloud-ipam-helm), CONTAINER (docker or nerdctl), KEEP_CLUSTER=1 to keep it.
+# Env: KIND_CLUSTER (cloudipam-helm), CONTAINER (docker or nerdctl), KEEP_CLUSTER=1 to keep it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 if [ -z "${CONTAINER:-}" ]; then command -v nerdctl >/dev/null 2>&1 && CONTAINER=nerdctl || CONTAINER=docker; fi
 [ "$CONTAINER" = nerdctl ] && export KIND_EXPERIMENTAL_PROVIDER=nerdctl
-CLUSTER=${KIND_CLUSTER:-cloud-ipam-helm}
+CLUSTER=${KIND_CLUSTER:-cloudipam-helm}
 NS=ipam
-IMAGE=cloud-ipam:kind-test
-CHART=deploy/helm/cloud-ipam
+IMAGE=cloudipam:kind-test
+CHART=deploy/helm/cloudipam
 GATEWAY_API=https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.3.0/standard-install.yaml
 k() { kubectl --context "kind-$CLUSTER" -n $NS "$@"; }
 psql_db() { k exec deploy/postgres -- psql -U postgres -d "$1" -v ON_ERROR_STOP=1 -Atq -c "$2"; }

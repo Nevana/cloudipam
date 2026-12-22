@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
-	"github.com/Nevana/cloudIPAM/internal/iam"
-	"github.com/Nevana/cloudIPAM/internal/repository/postgres"
+	"github.com/Nevana/cloudipam/internal/domain"
+	"github.com/Nevana/cloudipam/internal/iam"
+	"github.com/Nevana/cloudipam/internal/repository/postgres"
 )
 
 // Org A (acme) is dual-stack: IPv4 block B with stage S1 (half of B), and

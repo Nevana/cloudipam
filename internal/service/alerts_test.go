@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
-	"github.com/Nevana/cloudIPAM/internal/iam"
-	"github.com/Nevana/cloudIPAM/internal/repository/postgres"
+	"github.com/Nevana/cloudipam/internal/domain"
+	"github.com/Nevana/cloudipam/internal/iam"
+	"github.com/Nevana/cloudipam/internal/repository/postgres"
 )
 
 var viewer = []string{"ipam.orgs.get", "ipam.blocks.get", "ipam.stages.get", "ipam.subnetworks.get", "ipam.secondaryRanges.get"}

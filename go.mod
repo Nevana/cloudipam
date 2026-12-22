@@ -1,4 +1,4 @@
-module github.com/Nevana/cloudIPAM
+module github.com/Nevana/cloudipam
 
 go 1.26.0
 

@@ -25,7 +25,7 @@ ARG VERSION=0.0.0-dev
 LABEL org.opencontainers.image.title="ipamd" \
       org.opencontainers.image.description="IP Address Management daemon" \
       org.opencontainers.image.version="${VERSION}" \
-      org.opencontainers.image.source="https://github.com/Nevana/cloudIPAM" \
+      org.opencontainers.image.source="https://github.com/Nevana/cloudipam" \
       org.opencontainers.image.licenses="AGPL-3.0-only"
 
 COPY --from=build --chown=65532:65532 --chmod=0555 /out/ipamd /ipamd

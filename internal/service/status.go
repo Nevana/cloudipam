@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
+	"github.com/Nevana/cloudipam/internal/domain"
 )
 
 const (

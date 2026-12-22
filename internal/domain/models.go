@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Nevana/cloudIPAM/internal/cidr"
+	"github.com/Nevana/cloudipam/internal/cidr"
 )
 
 // Level identifies a node kind in the hierarchy (NodeKind in the spec).

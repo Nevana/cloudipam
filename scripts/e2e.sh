@@ -50,7 +50,7 @@ start_server() { # start_server <suite>; suites run with roomy limits, ratelimit
   IPAM_DATABASE_URL="postgres://ipam:$DB_PASSWORD@127.0.0.1:$DB_PORT/$DB?sslmode=disable" \
   IPAM_LISTEN_ADDR="127.0.0.1:$PORT" \
   IPAM_PUBLIC_URL="$BASE" \
-  IPAM_BOOTSTRAP_ADMIN_EMAIL=admin@cloud-ipam.local \
+  IPAM_BOOTSTRAP_ADMIN_EMAIL=admin@cloudipam.local \
   IPAM_BOOTSTRAP_ADMIN_PASSWORD="$ADMIN_PW" \
   IPAM_RATE_LIMIT_PRINCIPAL="${RL_PRINCIPAL:-1000/s,10000}" \
   IPAM_RATE_LIMIT_IP="${RL_IP:-1000/s,10000}" \

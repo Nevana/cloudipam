@@ -1,8 +1,8 @@
 {{/* the pod of the backup CronJob and of the pre-upgrade backup Job */}}
-{{- define "cloud-ipam.backupPod" -}}
-serviceAccountName: {{ include "cloud-ipam.fullname" . }}-backup
+{{- define "cloudipam.backupPod" -}}
+serviceAccountName: {{ include "cloudipam.fullname" . }}-backup
 restartPolicy: Never
-securityContext: {{- include "cloud-ipam.podSecurityContext" (dict "root" $ "uid" 999) | nindent 2 }}
+securityContext: {{- include "cloudipam.podSecurityContext" (dict "root" $ "uid" 999) | nindent 2 }}
 volumes:
   - {name: backup, emptyDir: {sizeLimit: {{ .Values.backup.scratchSizeLimit }}}}
   - {name: tmp, emptyDir: {}}
@@ -17,15 +17,15 @@ initContainers:
         valueFrom: {secretKeyRef: {name: {{ .Values.backup.databaseSecret }}, key: DATABASE_URL}}
     volumeMounts: [{name: backup, mountPath: /backup}]
     resources: {{- toYaml .Values.backup.resources | nindent 6 }}
-    securityContext: {{- include "cloud-ipam.containerSecurityContext" . | nindent 6 }}
+    securityContext: {{- include "cloudipam.containerSecurityContext" . | nindent 6 }}
 containers:
   - name: upload
-    image: {{ include "cloud-ipam.storageImage" . }}
+    image: {{ include "cloudipam.storageImage" . }}
     command: [sh, -c]
-    args: [{{ include "cloud-ipam.upload" (dict "root" $ "dir" "db/") | quote }}]
-    env: {{- include "cloud-ipam.storageEnv" . | nindent 6 }}
-    {{- include "cloud-ipam.storageEnvFrom" . | nindent 4 }}
+    args: [{{ include "cloudipam.upload" (dict "root" $ "dir" "db/") | quote }}]
+    env: {{- include "cloudipam.storageEnv" . | nindent 6 }}
+    {{- include "cloudipam.storageEnvFrom" . | nindent 4 }}
     volumeMounts: [{name: backup, mountPath: /backup}, {name: tmp, mountPath: /tmp}]
     resources: {{- toYaml .Values.backup.resources | nindent 6 }}
-    securityContext: {{- include "cloud-ipam.containerSecurityContext" . | nindent 6 }}
+    securityContext: {{- include "cloudipam.containerSecurityContext" . | nindent 6 }}
 {{- end -}}

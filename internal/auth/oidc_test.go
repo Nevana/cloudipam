@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
+	"github.com/Nevana/cloudipam/internal/domain"
 )
 
 // fakeIdP serves discovery, JWKS and a token endpoint that returns an ID token

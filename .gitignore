@@ -12,5 +12,5 @@ coverage.*
 __pycache__/
 .claude/worktrees/
 *-E
-deploy/helm/cloud-ipam/values.schema.check
+deploy/helm/cloudipam/values.schema.check
 /site/.wrangler/

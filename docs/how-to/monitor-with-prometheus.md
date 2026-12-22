@@ -1,6 +1,6 @@
 # Monitor with Prometheus and Grafana
 
-This guide connects Prometheus, Alertmanager and Grafana to cloud-ipam. It is
+This guide connects Prometheus, Alertmanager and Grafana to cloudipam. It is
 for platform engineers.
 
 ## Prerequisites
@@ -21,7 +21,7 @@ render, all off by default:
   `instanceSelector` naming your Grafana).
 
 Elsewhere, point your own Prometheus at the API's `/metrics` and load
-`deploy/helm/cloud-ipam/files/dashboard.json` into Grafana. Set
+`deploy/helm/cloudipam/files/dashboard.json` into Grafana. Set
 `settings.alertmanager_url` (Admin → Integrations) to push alerts to your
 Alertmanager.
 
@@ -48,7 +48,7 @@ The API is `/v1/alert-silences`.
 Silence an alert when the state is right for now. When the same alert is noise
 everywhere, raise `utilization_warning_threshold` or
 `utilization_critical_threshold` (Admin → Global settings) instead. Silences in
-Alertmanager itself still work for the alerts cloud-ipam pushes there; a
+Alertmanager itself still work for the alerts cloudipam pushes there; a
 silence here also hides the alert in the UI, in `GET /v1/alerts` and from
 webhooks.
 

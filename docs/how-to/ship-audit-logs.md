@@ -19,11 +19,11 @@ its URL is set, as with Alertmanager; the same fields are in `GET`/`PATCH
 | Setting | Meaning |
 | --- | --- |
 | `elastic_url` | Base URL of Elasticsearch; events go to `POST <url>/_bulk` |
-| `elastic_index` | Index or data stream (default `cloud-ipam-audit`). Each event is created with its audit id as `_id`, so a batch sent twice is stored once |
+| `elastic_index` | Index or data stream (default `cloudipam-audit`). Each event is created with its audit id as `_id`, so a batch sent twice is stored once |
 | `elastic_api_key_env` | Optional: name of the variable holding an API key, sent as `Authorization: ApiKey …` |
 | `splunk_hec_url` | HEC base URL (`https://splunk:8088`); events go to `/services/collector/event` |
 | `splunk_token_env` | Name of the variable holding the HEC token (required with `splunk_hec_url`) |
-| `splunk_index`, `splunk_sourcetype` | Optional index; sourcetype (default `cloud-ipam:audit`) |
+| `splunk_index`, `splunk_sourcetype` | Optional index; sourcetype (default `cloudipam:audit`) |
 | `log_export_batch_size`, `log_export_interval_seconds` | Events per request (500) and seconds between rounds (10) |
 
 Tokens are never stored in the database. Put them in environment variables on
@@ -59,11 +59,11 @@ therefore stops the purge; turning the sink off releases it. Watch
 ## Event format
 
 Each event is the JSON of `GET /v1/audit/{id}` (with `before`, `after` and
-`changes`) plus `@timestamp` and `service: "cloud-ipam"`; Elastic receives
+`changes`) plus `@timestamp` and `service: "cloudipam"`; Elastic receives
 `before`, `after` and the `old`/`new` of each change as JSON text, because the
 same field has different types across resources and Elastic would reject the
 second one; Splunk receives it as the HEC `event`, with `time`, `host` (the
-replica's hostname), `source: cloud-ipam` and the configured sourcetype and
+replica's hostname), `source: cloudipam` and the configured sourcetype and
 index.
 
 ## Next steps

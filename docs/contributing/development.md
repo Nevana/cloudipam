@@ -1,10 +1,7 @@
 # Development
 
-This page explains how to run cloud-ipam on your machine and the conventions for
-changing it. It is for contributors.
-
-How to run cloud-ipam on your machine, test it and change it. For installing it,
-see [Install on Kubernetes](../how-to/install-on-kubernetes.md).
+This page explains how to run cloudipam on your machine, test it and change it.
+For installing it, see [Install on Kubernetes](../how-to/install-on-kubernetes.md).
 
 Use `make` targets rather than invoking the toolchain by hand (`make` lists
 them). Format Go with `make fmt`.
@@ -32,7 +29,7 @@ make up         # the whole stack in containers (db and ipam)
 `make run` again. `make up` rebuilds the image each time, so run it again after
 a change.
 
-Then load the demo estate and users, and sign in as `admin@cloud-ipam.local`
+Then load the demo estate and users, and sign in as `admin@cloudipam.local`
 with `IPAM_ADMIN_PASSWORD` (default `change-me-on-first-login`):
 
 ```sh
@@ -118,8 +115,8 @@ Use the same values for every target in a session (`db-up`, `dev`, `up`, `test-e
 
 Commits follow [Conventional Commits
 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) and releases follow
-[Semantic Versioning 2.0.0](https://semver.org/) with `v`-prefixed git tags. Do
-not commit `bin/`, `dist/`, `shots/`, `.env` files or `.claude/worktrees/`. See
+[Semantic Versioning 2.0.0](https://semver.org/) with git
+tags without a `v` (`0.1.0`). Do not commit `bin/`, `dist/`, `shots/`, `.env` files or `.claude/worktrees/`. See
 `AGENTS.md` for the full rules.
 
 ## Next steps

@@ -1,4 +1,4 @@
-// cloud-ipam UI: vanilla ES module, no build step, no dependencies.
+// cloudipam UI: vanilla ES module, no build step, no dependencies.
 // State lives in `S`; views re-render from it. All data comes from the REST API.
 
 // ─── DOM helpers ────────────────────────────────────────────────────────────
@@ -1600,7 +1600,7 @@ function importTemplates() {
   return {
     csv,
     json: JSON.stringify(doc, null, 2) + '\n',
-    yaml: `# cloud-ipam import. Existing resources are matched by name; nothing is deleted.
+    yaml: `# cloudipam import. Existing resources are matched by name; nothing is deleted.
 # Stages and subnetworks may give prefix_length instead of cidr: the server picks a free range.
 # To grant roles, add an "iam" list to an org, block, stage or subnetwork:
 #   iam:
@@ -1663,7 +1663,7 @@ function openImport() {
       : 'Resources that already exist are left as they are; the preview shows where the file differs.';
   };
 
-  const tpl = (f) => h('a', { href: '#', onclick: (e) => { e.preventDefault(); download(`cloud-ipam-template.${f}`, importTemplates()[f], IMPORT_TYPES[f]); } }, f.toUpperCase());
+  const tpl = (f) => h('a', { href: '#', onclick: (e) => { e.preventDefault(); download(`cloudipam-template.${f}`, importTemplates()[f], IMPORT_TYPES[f]); } }, f.toUpperCase());
   const where = S.selected ? pathTo(S.selected).filter((n) => n.kind !== 'secondary_range').map((n) => n.name).join(' / ') : '';
 
   const run = async (dryRun) => {
@@ -1808,7 +1808,7 @@ function openExport(node) {
         const r = await fetch(`/v1/export?${q}`);
         const text = await r.text();
         if (!r.ok) throw new ApiError((() => { try { return JSON.parse(text); } catch { return { detail: text }; } })(), r.status);
-        const name = /filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || '')?.[1] || `cloud-ipam.${format}`;
+        const name = /filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || '')?.[1] || `cloudipam.${format}`;
         store.set('ipam.export.format', format);
         download(name, text, IMPORT_TYPES[format]);
         modal.close();
@@ -2436,14 +2436,14 @@ const INTEGRATIONS = [
   ] },
   { id: 'elastic', name: 'Elastic', url: 'elastic_url', about: 'Ship the audit log to Elasticsearch.', fields: [
     { key: 'elastic_url', label: 'URL', help: 'base URL; events go to /_bulk. empty = off', placeholder: 'https://elasticsearch:9200' },
-    { key: 'elastic_index', label: 'Index', help: 'index or data stream; the audit id is the document _id; empty uses cloud-ipam-audit', def: 'cloud-ipam-audit' },
+    { key: 'elastic_index', label: 'Index', help: 'index or data stream; the audit id is the document _id; empty uses cloudipam-audit', def: 'cloudipam-audit' },
     { key: 'elastic_api_key_env', label: 'API key variable', help: 'name of the server variable holding the API key (IPAM_LOG_EXPORT_…); empty sends no credentials', placeholder: 'IPAM_LOG_EXPORT_ELASTIC_API_KEY' },
     ...EXPORT_PACE] },
   { id: 'splunk', name: 'Splunk', url: 'splunk_hec_url', about: 'Ship the audit log to the Splunk HTTP Event Collector.', fields: [
     { key: 'splunk_hec_url', label: 'HEC URL', help: 'HTTP Event Collector base URL; events go to /services/collector/event. empty = off', placeholder: 'https://splunk:8088' },
     { key: 'splunk_token_env', label: 'HEC token variable', help: 'name of the server variable holding the HEC token (IPAM_LOG_EXPORT_…); required with a HEC URL', needs: true, placeholder: 'IPAM_LOG_EXPORT_SPLUNK_TOKEN' },
     { key: 'splunk_index', label: 'Index', help: 'empty uses the token\'s default index' },
-    { key: 'splunk_sourcetype', label: 'Sourcetype', help: 'Splunk sourcetype of the events', def: 'cloud-ipam:audit' },
+    { key: 'splunk_sourcetype', label: 'Sourcetype', help: 'Splunk sourcetype of the events', def: 'cloudipam:audit' },
     ...EXPORT_PACE] },
   { id: 'webhooks', name: 'Webhooks', about: 'Notify Slack, Teams or a JSON endpoint of alerts and changes.', fields: [], custom: true },
 ];
@@ -4763,8 +4763,8 @@ function apiOverview() {
     info.summary ? h('p', { class: 'dim api-lead' }, info.summary) : null,
     h('dl', { class: 'api-urls' }, url('Base URL', origin), url('Spec URL', `${origin}/openapi.json`)),
     h('div', { class: 'd-actions' },
-      h('a', { class: 'btn primary', href: '/openapi.yaml', download: 'cloud-ipam-openapi.yaml' }, 'Download openapi.yaml'),
-      h('a', { class: 'btn', href: '/openapi.json', download: 'cloud-ipam-openapi.json' }, 'Download openapi.json')),
+      h('a', { class: 'btn primary', href: '/openapi.yaml', download: 'cloudipam-openapi.yaml' }, 'Download openapi.yaml'),
+      h('a', { class: 'btn', href: '/openapi.json', download: 'cloudipam-openapi.json' }, 'Download openapi.json')),
     h('h2', null, 'Quick start'),
     h('ol', { class: 'api-steps' },
       step('Create an API token', 'Scripts send it as a bearer token. It acts with the roles of the user who created it.',

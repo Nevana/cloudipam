@@ -5,7 +5,7 @@
 import http.cookiejar, json, sys, urllib.error, urllib.parse, urllib.request
 
 BASE, ADMIN_PW = sys.argv[1], sys.argv[2]
-ADMIN = "admin@cloud-ipam.local"
+ADMIN = "admin@cloudipam.local"
 passed = failed = 0
 
 

@@ -1,8 +1,8 @@
 # Values for scripts/helm-k3s.sh: Rancher Desktop's K3s, served through its
 # bundled Traefik as the Gateway API implementation (Gateway traefik-gateway,
 # listener web). publicURL and the image are set by the script.
-image: {repository: cloud-ipam, tag: k3s, pullPolicy: Never}
-bootstrapAdmin: {email: admin@cloud-ipam.local, existingSecret: ipam-bootstrap}
+image: {repository: cloudipam, tag: k3s, pullPolicy: Never}
+bootstrapAdmin: {email: admin@cloudipam.local, existingSecret: ipam-bootstrap}
 api:
   autoscaling: {enabled: false}
   replicas: 2

@@ -1,14 +1,14 @@
 {{- if .Values.backup.enabled -}}
-{{- $name := include "cloud-ipam.fullname" . -}}
+{{- $name := include "cloudipam.fullname" . -}}
 {{- $b := .Values.backup -}}
-{{- $csc := include "cloud-ipam.containerSecurityContext" . -}}
-{{- $storageImage := include "cloud-ipam.storageImage" . -}}
+{{- $csc := include "cloudipam.containerSecurityContext" . -}}
+{{- $storageImage := include "cloudipam.storageImage" . -}}
 # Hourly pg_dump to object storage. See docs/how-to/back-up-and-restore.md.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
   name: {{ $name }}-backup
-  labels: {{- include "cloud-ipam.labels" (dict "root" $ "component" "backup") | nindent 4 }}
+  labels: {{- include "cloudipam.labels" (dict "root" $ "component" "backup") | nindent 4 }}
 spec:
   schedule: {{ $b.schedule | quote }}
   concurrencyPolicy: Forbid
@@ -20,8 +20,8 @@ spec:
       activeDeadlineSeconds: 1800
       template:
         metadata:
-          labels: {{- include "cloud-ipam.labels" (dict "root" $ "component" "backup") | nindent 12 }}
-        spec: {{- include "cloud-ipam.backupPod" . | nindent 10 }}
+          labels: {{- include "cloudipam.labels" (dict "root" $ "component" "backup") | nindent 12 }}
+        spec: {{- include "cloudipam.backupPod" . | nindent 10 }}
 {{- if $b.export.enabled }}
 ---
 # Daily readable snapshot through the API. Not a backup on its own: it lacks
@@ -30,7 +30,7 @@ apiVersion: batch/v1
 kind: CronJob
 metadata:
   name: {{ $name }}-backup-export
-  labels: {{- include "cloud-ipam.labels" (dict "root" $ "component" "backup") | nindent 4 }}
+  labels: {{- include "cloudipam.labels" (dict "root" $ "component" "backup") | nindent 4 }}
 spec:
   schedule: {{ $b.export.schedule | quote }}
   concurrencyPolicy: Forbid
@@ -42,11 +42,11 @@ spec:
       activeDeadlineSeconds: 1800
       template:
         metadata:
-          labels: {{- include "cloud-ipam.labels" (dict "root" $ "component" "backup") | nindent 12 }}
+          labels: {{- include "cloudipam.labels" (dict "root" $ "component" "backup") | nindent 12 }}
         spec:
           serviceAccountName: {{ $name }}-backup
           restartPolicy: Never
-          securityContext: {{- include "cloud-ipam.podSecurityContext" (dict "root" $ "uid" 999) | nindent 12 }}
+          securityContext: {{- include "cloudipam.podSecurityContext" (dict "root" $ "uid" 999) | nindent 12 }}
           volumes:
             - {name: backup, emptyDir: {sizeLimit: {{ $b.scratchSizeLimit }}}}
             - {name: tmp, emptyDir: {}}
@@ -70,9 +70,9 @@ spec:
             - name: upload
               image: {{ $storageImage }}
               command: [sh, -c]
-              args: [{{ include "cloud-ipam.upload" (dict "root" $ "dir" "exports/") | quote }}]
-              env: {{- include "cloud-ipam.storageEnv" . | nindent 16 }}
-              {{- include "cloud-ipam.storageEnvFrom" . | nindent 14 }}
+              args: [{{ include "cloudipam.upload" (dict "root" $ "dir" "exports/") | quote }}]
+              env: {{- include "cloudipam.storageEnv" . | nindent 16 }}
+              {{- include "cloudipam.storageEnvFrom" . | nindent 14 }}
               volumeMounts: [{name: backup, mountPath: /backup}, {name: tmp, mountPath: /tmp}]
               resources: {{- toYaml $b.resources | nindent 16 }}
               securityContext: {{- $csc | nindent 16 }}

@@ -1,6 +1,6 @@
 # Audit model
 
-This page explains what cloud-ipam records for every change, who can see it and
+This page explains what cloudipam records for every change, who can see it and
 how it is stored.
 
 ## Change history

@@ -7,9 +7,9 @@ import (
 	"net/netip"
 	"time"
 
-	"github.com/Nevana/cloudIPAM/internal/cidr"
-	"github.com/Nevana/cloudIPAM/internal/domain"
-	"github.com/Nevana/cloudIPAM/internal/repository/postgres"
+	"github.com/Nevana/cloudipam/internal/cidr"
+	"github.com/Nevana/cloudipam/internal/domain"
+	"github.com/Nevana/cloudipam/internal/repository/postgres"
 )
 
 // ─── Tree ───────────────────────────────────────────────────────────────────

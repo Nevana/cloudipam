@@ -1,7 +1,7 @@
 openapi: 3.1.0
 
 info:
-  title: cloud-ipam
+  title: cloudipam
   version: 0.1.0
   summary: API-first IP Address Management for multi-cloud estates.
   description: |
@@ -185,7 +185,7 @@ tags:
       Capacity gauges refresh on each alert evaluation (`settings.alert_eval_interval_seconds`).
 
       To alert on exhaustion rate, run `predict_linear(ipam_utilization_ratio[6h], 7*86400) > 1`
-      in Prometheus. The rule files are in `deploy/helm/cloud-ipam/files/`.
+      in Prometheus. The rule files are in `deploy/helm/cloudipam/files/`.
 
 paths:
   # ───────────────────────────── Orgs ─────────────────────────────
@@ -788,7 +788,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
               example:
-                type: https://cloud-ipam.dev/problems/cidr-overlap
+                type: https://cloudipam.dev/problems/cidr-overlap
                 title: CIDR overlaps an existing allocation
                 status: 409
                 code: CIDR_OVERLAP
@@ -3132,7 +3132,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
           example:
-            type: https://cloud-ipam.dev/problems/cidr-not-contained
+            type: https://cloudipam.dev/problems/cidr-not-contained
             title: CIDR is not contained in its parent
             status: 422
             code: CIDR_NOT_CONTAINED
@@ -3425,7 +3425,7 @@ components:
         elastic_index:
           type: string
           pattern: '^[a-z0-9][a-z0-9._-]{0,254}$'
-          default: cloud-ipam-audit
+          default: cloudipam-audit
           description: Index or data stream. Each event is created with its audit id as `_id`, so a resent batch is stored once.
         elastic_api_key_env:
           type: [string, 'null']
@@ -3453,7 +3453,7 @@ components:
         splunk_sourcetype:
           type: string
           pattern: '^[A-Za-z0-9_.:-]{1,128}$'
-          default: 'cloud-ipam:audit'
+          default: 'cloudipam:audit'
         log_export_batch_size:
           type: integer
           minimum: 1

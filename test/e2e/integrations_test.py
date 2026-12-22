@@ -74,7 +74,7 @@ def sinks():
 
 
 def splunk_count():
-    q = urllib.parse.urlencode({"search": "search index=main sourcetype=cloud-ipam:audit | stats count", "output_mode": "json"})
+    q = urllib.parse.urlencode({"search": "search index=main sourcetype=cloudipam:audit | stats count", "output_mode": "json"})
     auth = "Basic " + base64.b64encode(f"admin:{SPLUNK_PW}".encode()).decode()
     s, b = fetch("POST", f"{MGMT}/services/search/jobs/export", q.encode(), {"Authorization": auth})
     rows = [json.loads(l) for l in b.decode().splitlines() if l.startswith("{")]
@@ -86,13 +86,13 @@ check("elasticsearch is up", wait(lambda: fetch("GET", ES + "/_cluster/health")[
 check("splunk HEC is up", wait(lambda: fetch("GET", HEC + "/services/collector/health")[0] == 200, 420, "splunk"))
 check("alertmanager is up", wait(lambda: fetch("GET", AM + "/-/ready")[0] == 200, 60, "am"))
 
-s, b = api("POST", "/v1/auth/login", {"email": "admin@cloud-ipam.local", "password": ADMIN_PW})
+s, b = api("POST", "/v1/auth/login", {"email": "admin@cloudipam.local", "password": ADMIN_PW})
 check("login admin", s == 200, b)
 
 # ── connect all three, as the Integrations page does
 s, b = patch({
-    "elastic_url": ES, "elastic_index": "cloud-ipam-audit",
-    "splunk_hec_url": HEC, "splunk_token_env": "IPAM_LOG_EXPORT_E2E_REAL_SPLUNK_TOKEN", "splunk_sourcetype": "cloud-ipam:audit",
+    "elastic_url": ES, "elastic_index": "cloudipam-audit",
+    "splunk_hec_url": HEC, "splunk_token_env": "IPAM_LOG_EXPORT_E2E_REAL_SPLUNK_TOKEN", "splunk_sourcetype": "cloudipam:audit",
     "alertmanager_url": AM, "alert_eval_interval_seconds": 10,
     "log_export_interval_seconds": 1, "log_export_batch_size": 50,
 })
@@ -116,13 +116,13 @@ for n in ("elastic", "splunk", "alertmanager"):
 
 # ── Elastic
 check("elastic caught up", wait(lambda: sinks()["elastic"]["exported_through_id"] >= last, 60, "es"), sinks()["elastic"])
-fetch("POST", ES + "/cloud-ipam-audit/_refresh")
+fetch("POST", ES + "/cloudipam-audit/_refresh")
 total = sinks()["elastic"]["exported_total"]
-s, b = fetch("GET", ES + "/cloud-ipam-audit/_count")
+s, b = fetch("GET", ES + "/cloudipam-audit/_count")
 check("elastic holds every exported event", s == 200 and json.loads(b)["count"] == total, b)
-s, b = fetch("GET", f"{ES}/cloud-ipam-audit/_doc/{last}")
+s, b = fetch("GET", f"{ES}/cloudipam-audit/_doc/{last}")
 doc = json.loads(b).get("_source", {}) if s == 200 else {}
-check("elastic document is the audit event", doc.get("service") == "cloud-ipam", b[:300])
+check("elastic document is the audit event", doc.get("service") == "cloudipam", b[:300])
 check("elastic status is healthy", sinks()["elastic"]["last_error"] is None, sinks()["elastic"])
 
 # ── Splunk
