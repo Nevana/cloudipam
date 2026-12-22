@@ -23,8 +23,10 @@ fi
 
 post() { # post <path> <json> → prints the created resource id
   local out
-  out=$(curl -sS "${AUTH[@]}" -X POST "$URL$1" -H 'Content-Type: application/json' -d "$2")
-  if ! id=$(jq -er '.id' <<<"$out" 2>/dev/null); then
+  # The server's rate limit answers 429 with Retry-After; curl waits and repeats.
+  # A repeat prints a second body, so read the last one.
+  out=$(curl -sS --retry 5 "${AUTH[@]}" -X POST "$URL$1" -H 'Content-Type: application/json' -d "$2")
+  if ! id=$(jq -ers 'last.id' <<<"$out" 2>/dev/null); then
     echo "POST $1 failed: $out" >&2
     exit 1
   fi
@@ -76,9 +78,9 @@ alice=$(post /v1/iam/users '{"email":"alice@acme.test","display_name":"Alice (vi
 bob=$(post /v1/iam/users '{"email":"bob@acme.test","display_name":"Bob (netops)","password":"demo-password-123"}')
 netops=$(post /v1/iam/groups "{\"name\":\"netops\",\"display_name\":\"Network operations\",\"members\":[\"$bob\"]}")
 grant() { # grant <kind> <id> <role> <type> <member id>
-  curl -sS "${AUTH[@]}" -X PUT "$URL/v1/iam/policy" -H 'Content-Type: application/json' \
+  curl -sS --retry 5 "${AUTH[@]}" -X PUT "$URL/v1/iam/policy" -H 'Content-Type: application/json' \
     -d "{\"resource\":{\"kind\":\"$1\",\"id\":\"$2\"},\"bindings\":[{\"role\":\"$3\",\"members\":[{\"type\":\"$4\",\"id\":\"$5\"}]}]}" |
-    jq -e .etag >/dev/null || { echo "grant on $1 $2 failed" >&2; exit 1; }
+    jq -es 'last.etag' >/dev/null || { echo "grant on $1 $2 failed" >&2; exit 1; }
 }
 grant org "$acme" roles/ipam.viewer user "$alice"
 grant stage "$prod" roles/ipam.allocator group "$netops"
