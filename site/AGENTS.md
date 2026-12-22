@@ -31,6 +31,8 @@ site/
   assets/       UI screenshots (light and dark), og.png, fonts
 ```
 
+- `.well-known/security.txt` tells people where to report vulnerabilities. Renew
+  its `Expires` date before it passes, at most one year ahead.
 - The map is stored in `index.html` as `main.js` first draws it on a wide
   screen. After changing the drawing code or the example data, copy the new
   inner HTML of `#map` into `index.html`.
