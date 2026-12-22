@@ -19,6 +19,7 @@
 
 <p align="center">
   <a href="https://cloudipam.dev">Website</a> ·
+  <a href="https://demo.cloudipam.dev">Live demo</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="docs/README.md">Documentation</a> ·
   <a href="#opentofu-and-crossplane">OpenTofu and Crossplane</a> ·
@@ -42,7 +43,10 @@ PostgreSQL database.
 
 ## Quick start
 
-You need Git and Docker with Compose. The first start builds the image from
+To look around first, open the [live demo](https://demo.cloudipam.dev): the real web
+UI with sample networks, only in your browser.
+
+To run it yourself, you need Git and Docker with Compose. The first start builds the image from
 source.
 
 ```sh

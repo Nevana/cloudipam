@@ -60,6 +60,7 @@ jobs:
       - run: make test-godb
       - run: make test-sql
       - run: make test-e2e
+      - run: make demo # fails when demo/demo.js no longer answers like the server
       - if: always()
         run: make down
 
