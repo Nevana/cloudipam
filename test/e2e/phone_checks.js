@@ -53,6 +53,8 @@ async function phoneChecks({ browser, BASE, OUT, check, email, password }) {
     const at = async (what, ready) => {
       if (ready) await p.waitForSelector(ready, { timeout: 8000 });
       await p.waitForTimeout(350);
+      // On a busy machine the slide-in still runs after that, and it moves the page off the screen.
+      await p.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect.getComputedTiming().endTime === Infinity), null, { timeout: 5000 });
       const found = await p.evaluate(measure);
       check(`${label}: ${what}`, found.length === 0, `\n  ${found.join('\n  ')}`);
       await p.screenshot({ path: `${OUT}/phone-${label}-${what.replace(/\W+/g, '-')}.png` });

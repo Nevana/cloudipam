@@ -78,8 +78,13 @@ jobs:
           helm package deploy/helm/cloudipam -d dist \
             --version "${{ steps.v.outputs.version }}" \
             --app-version "${{ steps.v.outputs.version }}"
-          out=$(helm push "dist/cloudipam-${{ steps.v.outputs.version }}.tgz" \
-            "${{ steps.v.outputs.charts }}" 2>&1) || { echo "$out"; exit 1; } # show why a push failed
+          for try in 1 2 3; do # GHCR can answer "not found" for a manifest it has just received
+            out=$(helm push "dist/cloudipam-${{ steps.v.outputs.version }}.tgz" \
+              "${{ steps.v.outputs.charts }}" 2>&1) && break
+            echo "$out"
+            [[ $try == 3 ]] && exit 1
+            sleep 15
+          done
           echo "$out"
           digest=$(sed -n 's/^Digest: //p' <<<"$out")
           charts="${{ steps.v.outputs.charts }}"
