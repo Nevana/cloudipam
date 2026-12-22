@@ -430,6 +430,14 @@ html:not(.js) .js-only {
 #result .error {
   color: var(--error);
 }
+.to-demo {
+  margin: 14px 0 0;
+  font-size: 16px;
+}
+.to-demo a {
+  display: inline-block;
+  padding: 10px 0;
+}
 .reset {
   background: none;
   border: 0;
@@ -984,13 +992,15 @@ footer p {
     left: 0;
   }
 }
-@media (max-width: 760px) {
+@media (max-width: 960px) {
   .nav-links {
     display: none;
   }
   .menu {
     display: block;
   }
+}
+@media (max-width: 760px) {
   .providers,
   .pair,
   .access,

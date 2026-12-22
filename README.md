@@ -43,11 +43,11 @@ PostgreSQL database.
 
 ## Quick start
 
-To look around first, open the [live demo](https://demo.cloudipam.dev): the real web
-UI with sample networks, only in your browser.
+To look around first, open the [live demo](https://demo.cloudipam.dev): the real
+web UI with sample networks, running only in your browser.
 
-To run it yourself, you need Git and Docker with Compose. The first start builds the image from
-source.
+To run it yourself, you need Git and Docker with Compose. The first start builds
+the image from source.
 
 ```sh
 git clone https://github.com/Nevana/cloudipam.git
