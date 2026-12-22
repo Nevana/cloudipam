@@ -1,0 +1,51 @@
+name: site
+
+# Deploys site/ to https://cloudipam.dev. Never runs for pull requests, so code
+# from outside cannot reach the Cloudflare token. Skipped until it is set up:
+# docs/contributing/website.md.
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", ".github/workflows/site.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' && vars.DEPLOY_SITE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Holds the secrets and only accepts deployments from main.
+    environment:
+      name: site
+      url: https://cloudipam.dev
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      # The logs are public and an auth error can print the account name, which
+      # contains an email address by default: cut every address out.
+      - name: Deploy
+        shell: bash # with pipefail, so a failed deploy fails the step
+        working-directory: site
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"
+        run: npx --yes wrangler@4.176.2 deploy 2>&1 | sed -E 's/[^[:space:]]+@[^[:space:]]+/[redacted]/g'
+      # Cloudflare needs about a minute until every location serves the new files.
+      - name: Check that the new page is live
+        run: |
+          for _ in {1..12}; do
+            if curl -fsS https://cloudipam.dev/ | cmp -s - site/index.html; then exit 0; fi
+            sleep 10
+          done
+          echo "::error::https://cloudipam.dev does not serve this version yet"
+          exit 1
