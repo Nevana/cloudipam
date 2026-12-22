@@ -1,7 +1,7 @@
 # Metrics, probes and alerts
 
 This page lists the logs, metrics, probes, alerts and the capacity forecast of
-cloud-ipam.
+cloudipam.
 
 - **Logs:** one JSON line per request (`slog`), with `request_id`, matched
   route, status and duration. `IPAM_LOG_LEVEL=debug` also logs probe and static

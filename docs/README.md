@@ -1,6 +1,6 @@
-# cloud-ipam documentation
+# cloudipam documentation
 
-cloud-ipam is a self-hosted IP address manager for your clouds and your data
+cloudipam is a self-hosted IP address manager for your clouds and your data
 centre.
 
 New here? Start with these three pages:
@@ -21,7 +21,7 @@ Learn by doing, from nothing to a working result.
 
 | Page | What you do |
 | --- | --- |
-| [Get started with Docker Compose](tutorials/getting-started.md) | Start cloud-ipam, load demo data and make your first allocation |
+| [Get started with Docker Compose](tutorials/getting-started.md) | Start cloudipam, load demo data and make your first allocation |
 
 ## How-to guides
 
@@ -30,7 +30,7 @@ Steps for one task. Each page assumes you know the basics.
 | Page | What you do |
 | --- | --- |
 | [Install on Kubernetes](how-to/install-on-kubernetes.md) | Install with Helm, expose it, restrict the network |
-| [Run a single container](how-to/run-a-single-container.md) | Run cloud-ipam without Kubernetes or Compose |
+| [Run a single container](how-to/run-a-single-container.md) | Run cloudipam without Kubernetes or Compose |
 | [Configure sign-in](how-to/configure-sign-in.md) | Connect Google, Entra ID or OIDC, set up two-factor sign-in |
 | [Automate with API tokens](how-to/automate-with-tokens.md) | Create tokens and service accounts |
 | [Manage as code](how-to/manage-as-code.md) | Use the OpenTofu or the Crossplane provider |
@@ -53,7 +53,7 @@ Facts to look up.
 | [Command line](reference/cli.md) | `ipamctl` |
 | [Web UI](reference/web-ui.md) | Dashboard, navigation, shortcuts |
 | [Permissions and roles](reference/permissions-and-roles.md) | Built-in roles, custom roles, every permission |
-| [Metrics, probes and alerts](reference/metrics-and-alerts.md) | What cloud-ipam exposes for monitoring |
+| [Metrics, probes and alerts](reference/metrics-and-alerts.md) | What cloudipam exposes for monitoring |
 | [Import and export formats](reference/import-export-formats.md) | YAML, JSON and CSV, import rules |
 | [Webhook events and payloads](reference/webhook-payloads.md) | Events, signed JSON, delivery |
 | [Helm chart](reference/helm-chart.md) | What the chart deploys |
@@ -69,7 +69,7 @@ Background that helps you understand the design.
 | [Architecture](explanation/architecture.md) | Components, roles, failover |
 | [Access model](explanation/access-model.md) | Inheritance, super admins, sign-in throttling |
 | [Audit model](explanation/audit-model.md) | What is recorded and how it is stored |
-| [Known limitations](explanation/limitations.md) | What cloud-ipam does not do yet |
+| [Known limitations](explanation/limitations.md) | What cloudipam does not do yet |
 
 ## Contributing
 

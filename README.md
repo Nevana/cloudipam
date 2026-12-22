@@ -2,11 +2,11 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.png">
-    <img src="docs/images/hero-light.png" width="640" alt="Four platforms, AWS, Azure, Google Cloud and on-prem, connected to cloud-ipam. In the AWS stage dev the new subnetwork checkout got the free range 10.20.10.0/24.">
+    <img src="docs/images/hero-light.png" width="640" alt="Four platforms, AWS, Azure, Google Cloud and on-prem, connected to cloudipam. In the AWS stage dev the new subnetwork checkout got the free range 10.20.10.0/24.">
   </picture>
 </p>
 
-<h1 align="center">cloud-ipam</h1>
+<h1 align="center">cloudipam</h1>
 
 <p align="center">
   Self-hosted IP address management: ask for a size, get the next free range.
@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/Nevana/cloudipam/actions/workflows/ci.yml"><img src="https://github.com/Nevana/cloudipam/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/Nevana/cloudipam" alt="License: AGPL-3.0"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="License: AGPL-3.0"></a>
 </p>
 
 <p align="center">
@@ -26,7 +26,7 @@
 </p>
 <!-- markdownlint-enable MD013 MD033 MD041 -->
 
-cloud-ipam keeps track of the address ranges you use on AWS, Azure, Google Cloud
+cloudipam keeps track of the address ranges you use on AWS, Azure, Google Cloud
 and on-prem, and hands out new ones. You ask for a `/24` in a stage such as
 `prod`; the server picks the lowest free one and records who took it. PostgreSQL
 itself refuses ranges that overlap, also when two pipelines ask at the same
@@ -36,7 +36,7 @@ It is a single Go binary with a REST API and a web UI. All it needs is a
 PostgreSQL database.
 
 > [!NOTE]
-> cloud-ipam is a prototype. Read the
+> cloudipam is a prototype. Read the
 > [known limitations](docs/explanation/limitations.md) before you rely on it.
 
 ## Quick start

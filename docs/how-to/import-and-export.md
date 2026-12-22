@@ -1,6 +1,6 @@
 # Import and export
 
-This guide loads networks into cloud-ipam from a file and exports them again, in
+This guide loads networks into cloudipam from a file and exports them again, in
 the web UI. It is for engineers who migrate or back up an estate. The file
 formats and the rules are in [Import and export
 formats](../reference/import-export-formats.md).

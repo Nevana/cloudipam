@@ -1,6 +1,6 @@
 # API
 
-This page describes how to authenticate against the cloud-ipam REST API and
+This page describes how to authenticate against the cloudipam REST API and
 lists its main endpoints.
 
 The full contract is [`api/openapi.yaml`](../../api/openapi.yaml) (OpenAPI 3.1).

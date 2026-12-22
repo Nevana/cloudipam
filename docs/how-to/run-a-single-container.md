@@ -1,12 +1,12 @@
 # Run a single container
 
-This guide runs cloud-ipam as one container, without Kubernetes or Compose. It
+This guide runs cloudipam as one container, without Kubernetes or Compose. It
 is for small trials and for hosts that already run PostgreSQL.
 
 ## Prerequisites
 
 - A PostgreSQL 17 database and a container engine.
-- A cloud-ipam image: build it from a checkout of the repository with
+- A cloudipam image: build it from a checkout of the repository with
   `docker build -t cloud-ipam:local .`, or use a release image
   (`ghcr.io/nevana/cloud-ipam:<version>`) from the
   [releases page](https://github.com/Nevana/cloudipam/releases) once there is

@@ -1,6 +1,6 @@
 # Set up webhooks
 
-This guide sends cloud-ipam events to Slack, Microsoft Teams or any HTTPS
+This guide sends cloudipam events to Slack, Microsoft Teams or any HTTPS
 endpoint. It is for super admins who want chat notifications or automation.
 
 ## Prerequisites

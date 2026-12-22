@@ -1,7 +1,7 @@
 # Configuration
 
 This page lists the environment variables, the `ipamd` commands and the Compose
-variables of cloud-ipam.
+variables of cloudipam.
 
 The server reads environment variables. Runtime behaviour (alert thresholds,
 audit retention) is changed under Admin → Global settings, and the Alertmanager,

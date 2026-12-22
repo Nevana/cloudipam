@@ -1,6 +1,6 @@
 # Command line (`ipamctl`)
 
-`ipamctl` is the command-line client of cloud-ipam: look up an address, get the
+`ipamctl` is the command-line client of cloudipam: look up an address, get the
 next free prefix, allocate subnetworks and stages, import and export estates,
 all without hand-written `curl` and `jq`. It is built and released with `ipamd`
 and has the same version.

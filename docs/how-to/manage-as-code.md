@@ -1,4 +1,4 @@
-# Manage cloud-ipam as code
+# Manage cloudipam as code
 
 This guide manages the address hierarchy, the catalogs and IAM objects from
 OpenTofu, or from Kubernetes with Crossplane, instead of the web
@@ -22,7 +22,7 @@ describe.
 
 ## Prerequisites
 
-- A running cloud-ipam, version 0.1.0 or later.
+- A running cloudipam, version 0.1.0 or later.
 - A service account with a token and the roles for what you manage
   ([Automate with API tokens](automate-with-tokens.md#service-accounts)): for
   example `roles/ipam.allocator` on a stage to allocate subnetworks. Catalogs and

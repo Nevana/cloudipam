@@ -1,6 +1,6 @@
 # Install on Kubernetes
 
-This guide installs cloud-ipam on Kubernetes with the Helm chart, from a
+This guide installs cloudipam on Kubernetes with the Helm chart, from a
 database and Secrets to a signed-in admin. It is for platform engineers who run
 the service.
 
@@ -17,7 +17,7 @@ the service.
 ## Quick install
 
 The chart in [`deploy/helm/cloud-ipam`](../../deploy/helm/cloud-ipam) runs
-cloud-ipam from the `ipamd` image. The chart never holds secret values, so
+cloudipam from the `ipamd` image. The chart never holds secret values, so
 put the database URL in a Secret first:
 
 ```sh

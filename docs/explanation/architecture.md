@@ -1,9 +1,9 @@
 # Architecture
 
-This page explains how cloud-ipam is built and how its parts work together. It
+This page explains how cloudipam is built and how its parts work together. It
 is for operators and contributors.
 
-cloud-ipam is a single static Go binary (REST API, embedded UI, Prometheus
+cloudipam is a single static Go binary (REST API, embedded UI, Prometheus
 metrics, alert evaluation) on top of PostgreSQL. PostgreSQL enforces the address
 rules itself, not just the application.
 
@@ -48,10 +48,10 @@ flowchart LR
 
 ### Components
 
-Components are grouped by where they run. The chart deploys the cloud-ipam
+Components are grouped by where they run. The chart deploys the cloudipam
 workloads; the other groups are services you run or already have.
 
-#### cloud-ipam workloads (`ipamd`)
+#### cloudipam workloads (`ipamd`)
 
 One image, two roles, set by `IPAM_ROLE`. See [Roles](#roles).
 
@@ -76,7 +76,7 @@ One image, two roles, set by `IPAM_ROLE`. See [Roles](#roles).
 | Component                 | What it does                                                                                                                 | Kind                                               |
 |---------------------------|------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------|
 | **Browser or API client** | Calls the API and the web UI over HTTPS, through the Gateway.                                                                | External client.                                   |
-| **Identity provider**     | Handles sign-in (Google, Entra ID, generic OIDC). cloud-ipam receives the login callback and never stores the client secret. | External service.                                  |
+| **Identity provider**     | Handles sign-in (Google, Entra ID, generic OIDC). cloudipam receives the login callback and never stores the client secret. | External service.                                  |
 | **Prometheus**            | Scrapes `/metrics` from API and worker pods.                                                                                 | External. The chart ships a ServiceMonitor for it. |
 | **Alertmanager**          | Receives the alerts the worker pushes and routes them to on-call.                                                            | External service.                                  |
 | **Elastic or Splunk**     | Receives the audit events the worker exports.                                                                                | External service.                                  |

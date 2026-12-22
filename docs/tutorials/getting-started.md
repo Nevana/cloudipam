@@ -1,7 +1,7 @@
 # Get started with Docker Compose
 
-This tutorial starts cloud-ipam on your computer, loads demo data and walks you
-through your first allocation. It is for anyone who wants to try cloud-ipam in
+This tutorial starts cloudipam on your computer, loads demo data and walks you
+through your first allocation. It is for anyone who wants to try cloudipam in
 about five minutes.
 
 ## Prerequisites
@@ -10,9 +10,9 @@ about five minutes.
 - Docker or nerdctl with Compose.
 - `curl` and `jq` for the demo data.
 
-## Start cloud-ipam
+## Start cloudipam
 
-1. Get the code and start PostgreSQL and cloud-ipam. The first start builds the
+1. Get the code and start PostgreSQL and cloudipam. The first start builds the
    image, so it takes a few minutes:
 
    ```sh
@@ -48,14 +48,14 @@ password. To reach it from another machine on purpose, set a strong
 1. In the **Explorer**, open the org `eu.region.acme`, then the block
    `core-eu-1`, then the stage `dev`.
 2. Create a subnetwork. Leave the mode on **auto**, type `/24` in the CIDR
-   field, name it `my-first-subnet` and pick a type. cloud-ipam takes the
+   field, name it `my-first-subnet` and pick a type. cloudipam takes the
    lowest free `/24` in the stage.
 3. Press **Create**. The new subnetwork appears under the stage, and the
    allocation bar of the stage shows the range as used.
 
 ## Clean up
 
-`docker compose down` stops cloud-ipam and keeps your data. To delete the data
+`docker compose down` stops cloudipam and keeps your data. To delete the data
 too, run `docker compose down --volumes`.
 
 ## Next steps
@@ -63,4 +63,4 @@ too, run `docker compose down --volumes`.
 - [Concepts: the hierarchy and the rules](../explanation/concepts.md)
 - [Load your existing networks](../how-to/import-and-export.md)
 - [Install on Kubernetes](../how-to/install-on-kubernetes.md)
-- [Develop cloud-ipam](../contributing/development.md)
+- [Develop cloudipam](../contributing/development.md)

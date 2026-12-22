@@ -1,6 +1,6 @@
 # Known limitations
 
-cloud-ipam is a prototype. This page lists what it does not do yet and where it
+cloudipam is a prototype. This page lists what it does not do yet and where it
 has limits.
 
 - **IAM scope.** SCIM provisioning is not implemented yet. Entra ID users in too
@@ -13,7 +13,7 @@ has limits.
   in the database.
 - **Capacity forecast.** A linear fit over the last 90 days of daily points (at
   least 14). It knows nothing about seasons, planned projects or one-off jumps,
-  and history exists only from the time cloud-ipam has recorded it (or the audit
+  and history exists only from the time cloudipam has recorded it (or the audit
   log reaches back). Orgs and subnetworks have none.
 - **Webhooks.** Delivery is at least once. The 24 hour give-up clock restarts
   when the leader changes, and a webhook cannot use an HTTP proxy.

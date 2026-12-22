@@ -1,7 +1,7 @@
 # Automate with API tokens and service accounts
 
 This guide creates API tokens and service accounts so scripts and pipelines do
-not use a person's access. It is for engineers who automate cloud-ipam.
+not use a person's access. It is for engineers who automate cloudipam.
 
 ## Prerequisites
 

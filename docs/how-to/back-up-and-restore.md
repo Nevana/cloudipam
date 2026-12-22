@@ -1,11 +1,11 @@
 # Back up and restore
 
 This guide sets up the backup jobs of the Helm chart, tests them and restores a
-dump. It is for platform engineers who run cloud-ipam on Kubernetes.
+dump. It is for platform engineers who run cloudipam on Kubernetes.
 
 ## Prerequisites
 
-- cloud-ipam installed with the Helm chart ([Install on
+- cloudipam installed with the Helm chart ([Install on
   Kubernetes](install-on-kubernetes.md)).
 - An object storage bucket and a PostgreSQL role with `pg_read_all_data`.
 
