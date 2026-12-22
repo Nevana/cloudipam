@@ -272,3 +272,38 @@ current = Number(new FormData(form).get('env')); // browsers restore form state 
 draw();
 let wasSmall = isSmall();
 new ResizeObserver(() => { if (isSmall() !== wasSmall) { wasSmall = isSmall(); draw(); } }).observe(map);
+
+// ── Effects further down the page ───────────────────────────────────────────
+// The effects themselves are in styles.css and run on hover. For touch screens
+// and keyboards this marks items as active: with a mouse once in turn when the
+// group comes into view, on touch the item in the middle of the screen.
+const EFFECT_GROUPS = [
+  ['.levels', 'li'], ['.rule-list', 'article'], ['.net', '.port-group'], ['.access > div', '.role'], ['.shots', '.phone'],
+];
+const canHover = matchMedia('(hover: hover)').matches;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+function playInTurn(items) {
+  items.forEach((item, i) => {
+    setTimeout(() => item.classList.add('active'), i * 220);
+    setTimeout(() => item.classList.remove('active'), i * 220 + 900);
+  });
+}
+
+for (const [group, item] of EFFECT_GROUPS) {
+  const container = $(group);
+  const items = [...container.querySelectorAll(item)];
+  if (canHover) {
+    const once = new IntersectionObserver((entries) => {
+      if (!entries[0].isIntersecting) return;
+      once.disconnect();
+      if (!reducedMotion.matches) playInTurn(items);
+    }, { rootMargin: '-25% 0px -25% 0px' });
+    once.observe(container);
+  } else {
+    const middle = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => entry.target.classList.toggle('active', entry.isIntersecting));
+    }, { rootMargin: '-45% 0px -45% 0px' });
+    items.forEach((el) => middle.observe(el));
+  }
+}

@@ -52,9 +52,21 @@ faces; the light comes from the upper left.
 - On phones the drawing shows only environment and stage names; tap a block for
   its name and CIDR.
 
+## Effects
+
+| Where | On hover, or `.active` |
+| --- | --- |
+| Five levels | the blocks rise, and the level before lights up the part this one zooms into |
+| Rules | the red request tries to move into the stage and is turned away |
+| Integrations | the line to cloudipam lights up |
+| Roles | the bar grows, the roles it does not include fade |
+| Screenshots | the picture moves up a little |
+
 ## Decisions
 
 - 2026-12-22: New site. Replaces the page with the allocation strip and the
   3D board proposed in #150. The owner asked for a fresh design, dropped a
   first draft that drew the address space as farmland, and chose real
   environments, the colours of a UI theme, and equal care for light and dark.
+- 2026-12-22: Small effects in every section, not only in the first one. The
+  owner wants the page more interactive without overdoing it.

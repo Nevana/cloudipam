@@ -48,8 +48,12 @@ site/
   focus rings.
 - Every control has a hover and a visible `:focus-visible` state and is at
   least 44×44px. Inputs use 16px text or more.
-- Animation only answers an action (a new block rises, the line to it lights
-  up) and is off under `prefers-reduced-motion: reduce`.
+- Animation answers an action (a new block rises, hovering a level lifts its
+  blocks) or plays once when a section comes into view. It shows what the tool
+  does, never hides content and lasts about a second. Under
+  `prefers-reduced-motion: reduce` only colours change.
+- Whatever reacts to hover also reacts on touch: `main.js` marks the item in
+  the middle of the screen as `.active`. No extra tab stops for effects.
 - No sideways scroll at 360px. Code blocks scroll inside themselves. Text never
   runs over a drawing while scrolling.
 - Forbidden: pop-ups, cookie banners, autoplay, countdowns, scroll hijacking.
