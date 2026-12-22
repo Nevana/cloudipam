@@ -404,7 +404,7 @@ spec:
 ipamctl allocate subnetwork --stage "$STAGE" \
   --prefix 24 --name checkout --type internal
 ipamctl import -f estate.yaml --dry-run</pre></div>
-<p><code>ipamctl</code> runs on Linux, macOS and Windows and prints tables, JSON or YAML.</p></div>
+<p><code>ipamctl</code> runs on Linux, macOS and Windows and prints tables, JSON or YAML. Download it from the <a href="https://github.com/Nevana/cloudipam/releases">releases</a>.</p></div>
 <div>
 <h3>Over the API</h3>
 <div class="code-box"><button class="copy js-only" type="button">Copy</button><pre>curl -X POST "$IPAM/v1/stages/$STAGE/subnetworks" \
@@ -533,16 +533,16 @@ cd cloudipam
 docker compose up --build -d</pre></div></div>
 <div>
 <h3>Kubernetes with Helm</h3>
-<p>For the first release: the chart and the image are not published yet. Bring a PostgreSQL 17. The chart adds replicas, migrations and tested backups.</p>
+<p>Bring a PostgreSQL 17. The chart adds replicas, migrations and tested backups.</p>
 <div class="code-box"><button class="copy js-only" type="button">Copy</button><pre>kubectl create namespace ipam
 kubectl -n ipam create secret generic ipam-db \
   --from-literal=DATABASE_URL="$DATABASE_URL"
 helm upgrade --install ipam \
   oci://ghcr.io/nevana/charts/cloudipam \
-  --version &lt;version&gt; -n ipam \
+  --version 0.1.0-alpha.1 -n ipam \
   --set publicURL=https://ipam.example.com \
   --set backup.target.bucket=acme-ipam-backups</pre></div></div></div>
-<p class="status"><strong>Where it stands:</strong> cloudipam is a prototype and has no release yet. Until the first one, build the server and the OpenTofu and Crossplane providers from source. The <a href="https://github.com/Nevana/cloudipam/blob/main/docs/explanation/limitations.md">known limitations</a> are written down.</p>
+<p class="status"><strong>Where it stands:</strong> cloudipam is a prototype. The first version, <a href="https://github.com/Nevana/cloudipam/releases/tag/0.1.0-alpha.1">0.1.0-alpha.1</a>, is an early preview for testing. The OpenTofu and Crossplane providers have no release yet, so build those from source for now. The <a href="https://github.com/Nevana/cloudipam/blob/main/docs/explanation/limitations.md">known limitations</a> are written down.</p>
 <div class="actions"><a class="btn go" href="https://github.com/Nevana/cloudipam/blob/main/docs/tutorials/getting-started.md">Start the tutorial</a><a class="btn alt" href="https://github.com/Nevana/cloudipam/blob/main/docs/how-to/install-on-kubernetes.md">Read the Kubernetes guide</a></div>
 </div></section>
 </main>
