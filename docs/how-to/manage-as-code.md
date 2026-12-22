@@ -13,7 +13,7 @@ are alphas: anything may still change before 0.1.0.
 | | OpenTofu | Crossplane |
 | --- | --- | --- |
 | Repository | [terraform-provider-cloudipam](https://github.com/Nevana/terraform-provider-cloudipam) | [provider-cloudipam](https://github.com/Nevana/provider-cloudipam) |
-| Install | `nevana/cloudipam` from the OpenTofu Registry | Package `ghcr.io/nevana/provider-cloudipam` |
+| Install | OCI package `ghcr.io/nevana/terraform-provider-cloudipam` (OpenTofu 1.10 or newer) | Package `ghcr.io/nevana/provider-cloudipam` |
 | Runs | When you run `tofu apply` | Continuously in the cluster; corrects drift |
 | Reads existing objects | Data sources | Management policy `Observe` |
 | Token secrets | In the state | In a Kubernetes Secret |
@@ -28,7 +28,22 @@ are alphas: anything may still change before 0.1.0.
 
 ## Use OpenTofu
 
-1. Configure the provider. OpenTofu only installs a pre-release when `version`
+1. Tell OpenTofu where to find the provider, in the CLI configuration
+   (`~/.tofurc`, on Windows `%APPDATA%\tofu.rc`):
+
+   ```hcl
+   provider_installation {
+     oci_mirror {
+       repository_template = "ghcr.io/nevana/terraform-provider-cloudipam"
+       include             = ["registry.opentofu.org/nevana/cloudipam"]
+     }
+     direct {
+       exclude = ["registry.opentofu.org/nevana/cloudipam"]
+     }
+   }
+   ```
+
+2. Configure the provider. OpenTofu only installs a pre-release when `version`
    names it exactly. `url` and `token` can also come from
    `CLOUDIPAM_URL` and `CLOUDIPAM_TOKEN`:
 
@@ -45,7 +60,7 @@ are alphas: anything may still change before 0.1.0.
    }
    ```
 
-2. Allocate a subnetwork from an existing stage:
+3. Allocate a subnetwork from an existing stage:
 
    ```hcl
    data "cloudipam_stage" "prod" {
@@ -65,11 +80,11 @@ are alphas: anything may still change before 0.1.0.
    }
    ```
 
-3. Run `tofu init` and `tofu apply`.
+4. Run `tofu init` and `tofu apply`.
 
 The [provider documentation](https://github.com/Nevana/terraform-provider-cloudipam/blob/main/docs/index.md)
 lists every resource and data source, and covers importing an existing hierarchy
-and the OCI mirror for OpenTofu.
+and serving the provider from your own registry.
 
 ## Use Crossplane
 
