@@ -91,7 +91,7 @@ end in `cloudipam.dev`.
 2. Store the token and point the provider at the server:
 
    ```sh
-   kubectl -n crossplane-system create secret generic cloud-ipam-token \
+   kubectl -n crossplane-system create secret generic cloudipam-token \
      --from-literal=token=ipam_t_...
    ```
 
@@ -106,7 +106,7 @@ end in `cloudipam.dev`.
        source: Secret
        secretRef:
          namespace: crossplane-system
-         name: cloud-ipam-token
+         name: cloudipam-token
          key: token
    ```
 
