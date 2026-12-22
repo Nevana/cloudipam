@@ -1,4 +1,4 @@
-# DESIGN.md: cloud-ipam project site
+# DESIGN.md: cloudipam project site
 
 The visual system of `site/` and why it is that way. Rules for building the
 page are in [AGENTS.md](AGENTS.md). The tokens in `styles.css` are the truth for
@@ -7,7 +7,7 @@ what ships; keep this file in sync.
 ## Idea
 
 The address space is a map. Four platforms (AWS, Azure, Google Cloud, on-prem)
-stand around cloud-ipam. Each is one org with one block; it carries the stages
+stand around cloudipam. Each is one org with one block; it carries the stages
 prod and dev, and on them the subnetworks as raised blocks. Dashed cells are
 free. Visitors pick an environment and a size, and the lowest free range
 appears as a new block.
@@ -47,7 +47,7 @@ faces; the light comes from the upper left.
 
 - Full-width sections with content up to 1240px. Header: text left, map right;
   below 1000px the map moves under the controls.
-- Integrations hang as ports on one line that runs through cloud-ipam. On
+- Integrations hang as ports on one line that runs through cloudipam. On
   phones the line runs down the left edge.
 - On phones the drawing shows only environment and stage names; tap a block for
   its name and CIDR.

@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>cloud-ipam</title>
+<title>cloudipam</title>
 <meta name="description" content="Self-hosted IP address management for your clouds and your data centre. Ask for a size, get the next free range. PostgreSQL makes sure it never overlaps its neighbours.">
 <link rel="canonical" href="https://cloudipam.dev/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://cloudipam.dev/">
-<meta property="og:title" content="cloud-ipam">
+<meta property="og:title" content="cloudipam">
 <meta property="og:description" content="Self-hosted IP address management for your clouds and your data centre. Ask for a size, get the next free range. PostgreSQL makes sure it never overlaps its neighbours.">
 <meta property="og:image" content="https://cloudipam.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -23,24 +23,24 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="hero" id="top">
-<nav aria-label="Main"><a class="logo" href="#top"><svg viewBox="0 0 28 28" fill="var(--accent)" aria-hidden="true"><rect x="1" y="1" width="11" height="26" rx="2.5"></rect><rect x="16" y="1" width="11" height="11" rx="2.5"></rect><rect x="16" y="16" width="11" height="11" rx="2.5"></rect></svg>cloud-ipam</a><ul class="nav-links">
+<nav aria-label="Main"><a class="logo" href="#top"><svg viewBox="0 0 28 28" fill="var(--accent)" aria-hidden="true"><rect x="1" y="1" width="11" height="26" rx="2.5"></rect><rect x="16" y="1" width="11" height="11" rx="2.5"></rect><rect x="16" y="16" width="11" height="11" rx="2.5"></rect></svg>cloudipam</a><ul class="nav-links">
 <li><a href="#how-it-works">How it works</a></li>
-<li><a href="#code">Terraform and Crossplane</a></li>
+<li><a href="#code">OpenTofu and Crossplane</a></li>
 <li><a href="#integrations">Integrations</a></li>
 <li><a href="#quick-start">Install</a></li>
-<li><a href="https://github.com/Nevana/cloudIPAM">GitHub</a></li></ul>
+<li><a href="https://github.com/Nevana/cloudipam">GitHub</a></li></ul>
 <button class="theme-button js-only" id="theme" type="button"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" stroke-width="2"/>
 <path d="M9 2a7 7 0 0 1 0 14z" fill="currentColor"/></svg><span>Dark</span></button>
 <details class="menu"><summary>Menu</summary><ul>
 <li><a href="#how-it-works">How it works</a></li>
-<li><a href="#code">Terraform and Crossplane</a></li>
+<li><a href="#code">OpenTofu and Crossplane</a></li>
 <li><a href="#integrations">Integrations</a></li>
 <li><a href="#quick-start">Install</a></li>
-<li><a href="https://github.com/Nevana/cloudIPAM">GitHub</a></li></ul></details></nav>
+<li><a href="https://github.com/Nevana/cloudipam">GitHub</a></li></ul></details></nav>
 <div class="hero-grid">
 <div>
 <h1>Ask for a /24. Get the next free one.</h1>
-<p class="lead">cloud-ipam is a self-hosted IP address manager for your clouds and your own data centre. It hands out the next free range, and PostgreSQL makes sure it never overlaps its neighbours.</p>
+<p class="lead">cloudipam is a self-hosted IP address manager for your clouds and your own data centre. It hands out the next free range, and PostgreSQL makes sure it never overlaps its neighbours.</p>
 <form class="demo js-only" id="demo">
 <div class="segments environments" role="radiogroup" aria-label="Environment"><label><input type="radio" name="env" id="env-0" value="0" checked=""><span>AWS</span></label><label><input type="radio" name="env" id="env-1" value="1"><span>Azure</span></label><label><input type="radio" name="env" id="env-2" value="2"><span>Google Cloud</span></label><label><input type="radio" name="env" id="env-3" value="3"><span>On-prem</span></label></div>
 <div class="segments" role="radiogroup" aria-label="Subnet size">
@@ -48,7 +48,7 @@
 <button class="btn go">Allocate in dev</button></form>
 <div id="result" class="js-only" aria-live="polite">Raised blocks are taken, dashed cells are free. Pick an environment and a size.</div>
 </div>
-<svg id="map" role="img" aria-label="Four platforms, AWS, Azure, Google Cloud and on-prem, connected to cloud-ipam. Each holds one address block with the stages prod and dev. Raised blocks are subnetworks, flat cells are free." viewBox="-652 -60 1165 765">
+<svg id="map" role="img" aria-label="Four platforms, AWS, Azure, Google Cloud and on-prem, connected to cloudipam. Each holds one address block with the stages prod and dev. Raised blocks are subnetworks, flat cells are free." viewBox="-652 -60 1165 765">
 <path d="M-92.6 340.2L-186.1 286.2L-130.9 254.3" fill="none" stroke="var(--dev)" stroke-width="7" stroke-linejoin="round"></path>
 <path d="M-27.1 378.0L66.4 432.0L121.6 400.1" fill="none" stroke="var(--cell-line)" stroke-width="4" stroke-linejoin="round"></path>
 <path d="M-113.2 352.1L-206.7 298.1L-261.9 329.9" fill="none" stroke="var(--cell-line)" stroke-width="4" stroke-linejoin="round"></path>
@@ -352,7 +352,7 @@
 <p>Two providers cover the same objects. Give either one a prefix length and the server picks the range.</p>
 <div class="providers">
 <div>
-<h3>OpenTofu and Terraform</h3>
+<h3>OpenTofu</h3>
 <div class="code-box"><button class="copy js-only" type="button">Copy</button><pre><span class="comment"># the stage already exists, just look it up</span>
 data "cloudipam_stage" "prod" {
   block_id = var.block_id
@@ -372,7 +372,7 @@ output "cidr" {
 <dl class="facts">
 <div><dt>Runs</dt><dd>When you apply. Changes made elsewhere are never overwritten, you get a conflict to review.</dd></div>
 <div><dt>Existing networks</dt><dd>Import them, or read them with 9 data sources, including <code>next_available</code> and <code>lookup</code>.</dd></div>
-<div><dt>Works with</dt><dd>OpenTofu 1.6+ and Terraform 1.8+</dd></div>
+<div><dt>Works with</dt><dd>OpenTofu 1.6+</dd></div>
 <div><dt>Source</dt><dd><a href="https://github.com/Nevana/terraform-provider-cloudipam">terraform-provider-cloudipam</a>, Apache 2.0</dd></div></dl></div>
 <div>
 <h3>Crossplane</h3>
@@ -442,7 +442,6 @@ ipamctl import -f estate.yaml --dry-run</pre></div>
 <div class="port-group">
 <h3>Automate with</h3><ul>
 <li>OpenTofu</li>
-<li>Terraform</li>
 <li>Crossplane</li>
 <li>ipamctl</li>
 <li>REST API</li></ul></div>
@@ -458,7 +457,7 @@ ipamctl import -f estate.yaml --dry-run</pre></div>
 <li>Kubernetes with Helm</li>
 <li>Docker Compose</li>
 <li>A single container</li></ul></div></div>
-<div class="hub"><b><svg viewBox="0 0 28 28" fill="#1b4332" aria-hidden="true"><rect x="1" y="1" width="11" height="26" rx="2.5"></rect><rect x="16" y="1" width="11" height="11" rx="2.5"></rect><rect x="16" y="16" width="11" height="11" rx="2.5"></rect></svg>cloud-ipam</b></div>
+<div class="hub"><b><svg viewBox="0 0 28 28" fill="#1b4332" aria-hidden="true"><rect x="1" y="1" width="11" height="26" rx="2.5"></rect><rect x="16" y="1" width="11" height="11" rx="2.5"></rect><rect x="16" y="16" width="11" height="11" rx="2.5"></rect></svg>cloudipam</b></div>
 <div class="ports-right">
 <div class="port-group">
 <h3>Send alerts to</h3><ul>
@@ -528,30 +527,32 @@ ipamctl import -f estate.yaml --dry-run</pre></div>
 <div class="pair">
 <div>
 <h3>Docker Compose</h3>
-<p>PostgreSQL and cloud-ipam on localhost:8080.</p>
-<div class="code-box"><button class="copy js-only" type="button">Copy</button><pre>git clone https://github.com/Nevana/cloudIPAM
-cd cloudIPAM
-docker compose up --build -d
-open http://localhost:8080</pre></div></div>
+<p>Builds cloudipam from source and starts it with PostgreSQL. Then open <code>http://localhost:8080</code>.</p>
+<div class="code-box"><button class="copy js-only" type="button">Copy</button><pre>git clone https://github.com/Nevana/cloudipam
+cd cloudipam
+docker compose up --build -d</pre></div></div>
 <div>
 <h3>Kubernetes with Helm</h3>
-<p>Bring a PostgreSQL 17. The chart adds replicas, migrations and tested backups.</p>
-<div class="code-box"><button class="copy js-only" type="button">Copy</button><pre>helm upgrade --install ipam \
+<p>For the first release: the chart and the image are not published yet. Bring a PostgreSQL 17. The chart adds replicas, migrations and tested backups.</p>
+<div class="code-box"><button class="copy js-only" type="button">Copy</button><pre>kubectl create namespace ipam
+kubectl -n ipam create secret generic ipam-db \
+  --from-literal=DATABASE_URL="$DATABASE_URL"
+helm upgrade --install ipam \
   oci://ghcr.io/nevana/charts/cloud-ipam \
   --version &lt;version&gt; -n ipam \
   --set publicURL=https://ipam.example.com \
   --set backup.target.bucket=acme-ipam-backups</pre></div></div></div>
-<p class="status"><strong>Where it stands:</strong> cloud-ipam is a prototype with release candidates. The Terraform and Crossplane providers have no release yet, so build those from source for now. The <a href="https://github.com/Nevana/cloudIPAM/blob/main/docs/explanation/limitations.md">known limitations</a> are written down.</p>
-<div class="actions"><a class="btn go" href="https://github.com/Nevana/cloudIPAM/blob/main/docs/tutorials/getting-started.md">Start the tutorial</a><a class="btn alt" href="https://github.com/Nevana/cloudIPAM/blob/main/docs/how-to/install-on-kubernetes.md">Read the Kubernetes guide</a></div>
+<p class="status"><strong>Where it stands:</strong> cloudipam is a prototype and has no release yet. Until the first one, build the server and the OpenTofu and Crossplane providers from source. The <a href="https://github.com/Nevana/cloudipam/blob/main/docs/explanation/limitations.md">known limitations</a> are written down.</p>
+<div class="actions"><a class="btn go" href="https://github.com/Nevana/cloudipam/blob/main/docs/tutorials/getting-started.md">Start the tutorial</a><a class="btn alt" href="https://github.com/Nevana/cloudipam/blob/main/docs/how-to/install-on-kubernetes.md">Read the Kubernetes guide</a></div>
 </div></section>
 </main>
 <footer>
 <div class="container">
-<div><b>cloud-ipam</b>
-<p>IP address management for multi-cloud estates. Free software under the <a class="inline" href="https://github.com/Nevana/cloudIPAM/blob/main/LICENSE">GNU AGPL-3.0</a>.</p>
-<p>Product names are trademarks of their owners. cloud-ipam is not affiliated with them.</p></div>
-<div><b>Code</b><a href="https://github.com/Nevana/cloudIPAM">Server and web UI</a><a href="https://github.com/Nevana/terraform-provider-cloudipam">Terraform provider</a><a href="https://github.com/Nevana/provider-cloudipam">Crossplane provider</a></div>
-<div><b>Docs</b><a href="https://github.com/Nevana/cloudIPAM/blob/main/docs/README.md">All documentation</a><a href="https://github.com/Nevana/cloudIPAM/blob/main/docs/explanation/architecture.md">Architecture</a><a href="https://github.com/Nevana/cloudIPAM/blob/main/docs/reference/api.md">API</a></div>
-<div><b>Project</b><a href="https://github.com/Nevana/cloudIPAM/issues/new/choose">Open an issue</a><a href="https://github.com/Nevana/cloudIPAM/blob/main/SECURITY.md">Report a vulnerability</a><a href="https://github.com/Nevana/cloudIPAM/blob/main/CHANGELOG.md">Changelog</a></div></div></footer>
+<div><b>cloudipam</b>
+<p>IP address management for multi-cloud estates. Free software under the <a class="inline" href="https://github.com/Nevana/cloudipam/blob/main/LICENSE">GNU AGPL-3.0</a>.</p>
+<p>Product names are trademarks of their owners. cloudipam is not affiliated with them.</p></div>
+<div><b>Code</b><a href="https://github.com/Nevana/cloudipam">Server and web UI</a><a href="https://github.com/Nevana/terraform-provider-cloudipam">OpenTofu provider</a><a href="https://github.com/Nevana/provider-cloudipam">Crossplane provider</a></div>
+<div><b>Docs</b><a href="https://github.com/Nevana/cloudipam/blob/main/docs/README.md">All documentation</a><a href="https://github.com/Nevana/cloudipam/blob/main/docs/explanation/architecture.md">Architecture</a><a href="https://github.com/Nevana/cloudipam/blob/main/docs/reference/api.md">API</a></div>
+<div><b>Project</b><a href="https://github.com/Nevana/cloudipam/issues/new/choose">Open an issue</a><a href="https://github.com/Nevana/cloudipam/blob/main/SECURITY.md">Report a vulnerability</a><a href="https://github.com/Nevana/cloudipam/blob/main/CHANGELOG.md">Changelog</a></div></div></footer>
 </body>
 </html>

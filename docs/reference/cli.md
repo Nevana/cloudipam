@@ -1,8 +1,6 @@
 # Command line (`ipamctl`)
 
-This page describes `ipamctl`, the command-line client of cloud-ipam.
-
-`ipamctl` is the command-line client of cloud-ipam: look up an address, get the
+`ipamctl` is the command-line client of cloudipam: look up an address, get the
 next free prefix, allocate subnetworks and stages, import and export estates,
 all without hand-written `curl` and `jq`. It is built and released with `ipamd`
 and has the same version.
@@ -10,7 +8,7 @@ and has the same version.
 ## Install
 
 Download the binary for your system from the
-[GitHub release](https://github.com/Nevana/cloudIPAM/releases) (linux, darwin
+[GitHub release](https://github.com/Nevana/cloudipam/releases) (linux, darwin
 and windows on amd64 and arm64; `SHA256SUMS` lists the checksums), or build it
 from a checkout:
 

@@ -2,7 +2,7 @@
 
 These rules apply to everything under `site/`. They add to the root
 [AGENTS.md](../AGENTS.md); where both speak, the stricter rule wins. The page
-shows what cloud-ipam does, lets people try an allocation, and points them to
+shows what cloudipam does, lets people try an allocation, and points them to
 the providers, the install commands and the docs. No sales pitch, no pricing.
 
 ## 1. Tech stack and constraints
@@ -62,7 +62,7 @@ site/
 
 - English, clear and direct. No empty phrases ("revolutionary", "seamless").
 - No metaphors from outside the product: show clouds, stages, networks.
-- Compare with other tools only by what cloud-ipam does differently; never put
+- Compare with other tools only by what cloudipam does differently; never put
   another tool or spreadsheets down.
 - Do not invent facts, testimonials, customer logos, metrics or prices. Take
   facts from [README.md](../README.md), `docs/` and the provider repositories.
@@ -70,7 +70,11 @@ site/
 - Error texts in "The rules live in the database" are real API answers. When
   the API wording changes, change them too.
 - Name cloud providers and services in text, without their logos.
-- cloud-ipam is a prototype: do not claim production use. Update the status in
+- Write the product name as one word, cloudipam. Technical names (image, chart,
+  storage keys) stay as they are in the code.
+- The provider is presented for OpenTofu; it is not in the Terraform Registry.
+- Never show something as installable before it is published.
+- cloudipam is a prototype: do not claim production use. Update the status in
   the install section with every release, also of the two providers.
 - The license is AGPL-3.0 (providers: Apache 2.0). There is no Impressum and no
   Datenschutz page.

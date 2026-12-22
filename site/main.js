@@ -142,7 +142,7 @@ function positionOf(env, cell) {
   return [ox + MARGIN + x, oy + MARGIN + y + (y > 1 ? STRIP : 0)];
 }
 
-/** The line from cloud-ipam in the middle to one environment. */
+/** The line from cloudipam in the middle to one environment. */
 function wire(env) {
   const [cx, cy] = [WIDTH / 2, DEPTH / 2];
   const right = env & 1 ? 1 : -1;

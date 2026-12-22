@@ -16,7 +16,7 @@ removes the release.
 
 ## Rancher Desktop (K3s)
 
-Docker Compose stays the way to run cloud-ipam locally and to run the test
+Docker Compose stays the way to run cloudipam locally and to run the test
 suites. To try the Helm chart itself, `make k3s-up` deploys it to the K3s
 cluster that Rancher Desktop ships, and serves it through K3s's bundled Traefik
 as the Gateway API implementation:
