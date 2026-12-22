@@ -20,6 +20,8 @@ the providers, the install commands and the docs. No sales pitch, no pricing.
   buttons. Hide such controls without it with the class `js-only`.
 - The site is served at <https://cloudipam.dev>, its canonical URL. The deploy
   sets the custom domain.
+- `.github/workflows/site.yml` deploys every change to `site/` on `main`. Never
+  turn on `workers_dev` or `preview_urls`: the site has one address.
 
 ## 2. Files
 
