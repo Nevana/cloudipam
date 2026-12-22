@@ -1,7 +1,7 @@
 # Contributing
 
-Thank you for helping to improve cloud-ipam. Please
-[open an issue](https://github.com/Nevana/cloudIPAM/issues/new/choose): it is
+Thank you for helping to improve cloudipam. Please
+[open an issue](https://github.com/Nevana/cloudipam/issues/new/choose): it is
 the way to report a bug, suggest a feature or ask a question.
 
 The project does not take pull requests from outside. Only collaborators can
@@ -9,7 +9,7 @@ open them.
 
 ## A good issue
 
-- Search the [existing issues](https://github.com/Nevana/cloudIPAM/issues) first.
+- Search the [existing issues](https://github.com/Nevana/cloudipam/issues) first.
 - One topic per issue. The forms ask for what is needed.
 - For a bug: the version, the steps, what you expected and what you got.
 - For a feature: the problem you have, not only the solution you have in mind.
@@ -21,7 +21,7 @@ public issue. Everyone taking part follows the
 
 ## Your own changes
 
-The [GNU AGPL-3.0](LICENSE) lets you change cloud-ipam and run your own version
+The [GNU AGPL-3.0](LICENSE) lets you change cloudipam and run your own version
 under its terms. [Development](docs/contributing/development.md) shows how to
 build and run it, and [Tests](docs/contributing/testing.md) how to check it.
 

@@ -1,10 +1,7 @@
 # Development
 
-This page explains how to run cloud-ipam on your machine and the conventions for
-changing it. It is for contributors.
-
-How to run cloud-ipam on your machine, test it and change it. For installing it,
-see [Install on Kubernetes](../how-to/install-on-kubernetes.md).
+This page explains how to run cloudipam on your machine, test it and change it.
+For installing it, see [Install on Kubernetes](../how-to/install-on-kubernetes.md).
 
 Use `make` targets rather than invoking the toolchain by hand (`make` lists
 them). Format Go with `make fmt`.

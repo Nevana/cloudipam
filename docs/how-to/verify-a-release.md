@@ -35,8 +35,8 @@ docker buildx imagetools inspect ghcr.io/nevana/cloud-ipam:1.2.0 --format '{{ js
 grype sbom:sbom.json   # or: trivy sbom sbom.json
 ```
 
-Set `image.digest` to the pushed digest in production. GHCR packages start
-private: make them public, or give the cluster an `imagePullSecrets` entry.
+Set `image.digest` to the pushed digest in production. If you copy the image to
+a private registry, give the cluster an `imagePullSecrets` entry.
 
 ## Next steps
 
