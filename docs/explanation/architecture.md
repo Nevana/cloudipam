@@ -76,7 +76,7 @@ One image, two roles, set by `IPAM_ROLE`. See [Roles](#roles).
 | Component                 | What it does                                                                                                                 | Kind                                               |
 |---------------------------|------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------|
 | **Browser or API client** | Calls the API and the web UI over HTTPS, through the Gateway.                                                                | External client.                                   |
-| **Identity provider**     | Handles sign-in (Google, Entra ID, generic OIDC). cloudipam receives the login callback and never stores the client secret. | External service.                                  |
+| **Identity provider**     | Handles sign-in (Google, Entra ID, generic OIDC). cloudipam receives the login callback and never stores the client secret.  | External service.                                  |
 | **Prometheus**            | Scrapes `/metrics` from API and worker pods.                                                                                 | External. The chart ships a ServiceMonitor for it. |
 | **Alertmanager**          | Receives the alerts the worker pushes and routes them to on-call.                                                            | External service.                                  |
 | **Elastic or Splunk**     | Receives the audit events the worker exports.                                                                                | External service.                                  |
