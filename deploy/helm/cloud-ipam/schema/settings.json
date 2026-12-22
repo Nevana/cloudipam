@@ -1,0 +1,115 @@
+{
+  "$defs": {
+    "dashboardLayout": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "minItems": 1,
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "panel",
+          "x",
+          "y",
+          "w",
+          "h"
+        ],
+        "properties": {
+          "panel": {
+            "enum": [
+              "Total capacity",
+              "IPv4 utilization",
+              "IPv6 utilization",
+              "Active alerts",
+              "Closest to full",
+              "Allocation map",
+              "Alerts",
+              "Recent changes",
+              "Stage utilization by type",
+              "Links",
+              "Running out soonest",
+              "Utilization by org",
+              "Most free space",
+              "Utilization by hyperscaler",
+              "Busiest stages",
+              "Stages without subnetworks",
+              "Blocks without stages",
+              "Most active people",
+              "Sign-ins and tokens"
+            ]
+          },
+          "x": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 11
+          },
+          "y": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "w": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12
+          },
+          "h": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        }
+      }
+    }
+  },
+  "type": "object",
+  "description": "common settings, typed; each one set is managed by the deployment",
+  "additionalProperties": false,
+  "properties": {
+    "utilizationWarningThreshold": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "exclusiveMaximum": 1
+    },
+    "utilizationCriticalThreshold": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1
+    },
+    "alertEvalIntervalSeconds": {
+      "type": "integer",
+      "minimum": 10,
+      "maximum": 3600
+    },
+    "auditRetentionDays": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3650
+    },
+    "trashRetentionDays": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3650
+    },
+    "capacityExhaustionAlertDays": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3650
+    },
+    "protectNewBlocks": {
+      "type": "boolean"
+    },
+    "requireMfaLocalAdmins": {
+      "type": "boolean"
+    },
+    "webhookAllowPrivateTargets": {
+      "type": "boolean"
+    },
+    "dashboardDefaultLayout": {
+      "$ref": "#/$defs/dashboardLayout"
+    }
+  }
+}

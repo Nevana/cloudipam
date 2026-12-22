@@ -1,0 +1,16 @@
+/bin/
+/dist/
+*.test
+*.out
+coverage.*
+.env
+.env.*
+.DS_Store
+.idea/
+.vscode/
+/shots/
+__pycache__/
+.claude/worktrees/
+*-E
+deploy/helm/cloud-ipam/values.schema.check
+/site/.wrangler/

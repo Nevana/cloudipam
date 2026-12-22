@@ -1,0 +1,5 @@
+*.tgz
+ci/
+# Only needed to generate values.schema.json (make helm-schema)
+schema/
+values.schema.check

@@ -1,0 +1,11 @@
+# Minimal local Alertmanager: group IPAM alerts and drop them into a null
+# receiver. Replace the receiver with Slack, PagerDuty, email, etc.
+route:
+  receiver: "null"
+  group_by: [alertname, org]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 4h
+
+receivers:
+  - name: "null"

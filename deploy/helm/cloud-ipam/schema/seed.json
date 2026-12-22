@@ -1,0 +1,16 @@
+{
+  "if": {
+    "properties": {
+      "enabled": {
+        "const": true
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "data": {
+        "minLength": 1
+      }
+    }
+  }
+}

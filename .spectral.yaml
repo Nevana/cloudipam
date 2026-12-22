@@ -1,0 +1,6 @@
+extends: [[spectral:oas, all]]
+
+rules:
+  # The example is a YAML document string for application/yaml, not an object
+  # that matches the schema, so spectral cannot check it.
+  oas3-valid-media-example: off

@@ -1,0 +1,67 @@
+{{- $name := include "cloud-ipam.fullname" . -}}
+{{- $m := .Values.metrics -}}
+{{- if $m.serviceMonitor.enabled }}
+# Scrapes the api and the worker. job=cloud-ipam is what the rules expect.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "cloud-ipam.labels" (dict "root" $ "component" "metrics") | nindent 4 }}
+    {{- with $m.serviceMonitor.labels }}{{ toYaml . | nindent 4 }}{{ end }}
+spec:
+  selector:
+    matchExpressions:
+      - {key: app.kubernetes.io/instance, operator: In, values: [{{ .Release.Name | quote }}]}
+      - {key: app.kubernetes.io/component, operator: In, values: [api, worker]}
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: {{ $m.serviceMonitor.interval }}
+      {{- with $m.tokenSecret }}
+      authorization: {credentials: {name: {{ . }}, key: IPAM_METRICS_TOKEN}}
+      {{- end }}
+      relabelings:
+        - {targetLabel: job, replacement: cloud-ipam}
+{{- end }}
+{{- if $m.prometheusRule.enabled }}
+---
+# deploy/helm/cloud-ipam/files/alerts.yml, with the CronJob names of this release.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "cloud-ipam.labels" (dict "root" $ "component" "metrics") | nindent 4 }}
+    {{- with $m.prometheusRule.labels }}{{ toYaml . | nindent 4 }}{{ end }}
+spec:
+  {{- .Files.Get "files/alerts.yml" | replace "cronjob=\"ipam-" (printf "cronjob=\"%s-" $name) | nindent 2 }}
+{{- end }}
+{{- if $m.dashboard.enabled }}
+---
+{{- if eq $m.dashboard.mode "grafanaOperator" }}
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "cloud-ipam.labels" (dict "root" $ "component" "metrics") | nindent 4 }}
+spec:
+  instanceSelector:
+    {{- toYaml $m.dashboard.instanceSelector | nindent 4 }}
+  json: {{ .Files.Get "files/dashboard.json" | quote }}
+{{- else if eq $m.dashboard.mode "configmap" }}
+# Picked up by the Grafana sidecar (kube-prometheus-stack) by its label.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-dashboard
+  labels:
+    {{- include "cloud-ipam.labels" (dict "root" $ "component" "metrics") | nindent 4 }}
+    {{ $m.dashboard.label }}: {{ $m.dashboard.labelValue | quote }}
+data:
+  cloud-ipam.json: {{ .Files.Get "files/dashboard.json" | toJson }}
+{{- else }}
+{{- fail "metrics.dashboard.mode must be configmap or grafanaOperator" }}
+{{- end }}
+{{- end }}

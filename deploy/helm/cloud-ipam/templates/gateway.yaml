@@ -1,0 +1,30 @@
+{{- $name := include "cloud-ipam.fullname" . -}}
+{{- $host := urlParse .Values.publicURL | dig "host" "" | splitList ":" | first -}}
+{{- with .Values.gateway }}
+{{- if and .enabled .create.enabled }}
+# A Gateway of the chart's own: one listener per hostname, routes from this namespace only.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: {{ $name }}
+  labels: {{- include "cloud-ipam.labels" (dict "root" $ "component" "api") | nindent 4 }}
+  {{- with .create.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  gatewayClassName: {{ .create.className }}
+  listeners:
+    {{- range $i, $h := default (list $host) .hostnames }}
+    - name: {{ lower $.Values.gateway.create.protocol }}-{{ $i }}
+      protocol: {{ $.Values.gateway.create.protocol }}
+      port: {{ $.Values.gateway.create.port }}
+      hostname: {{ $h | quote }}
+      {{- if eq $.Values.gateway.create.protocol "HTTPS" }}
+      tls:
+        mode: Terminate
+        certificateRefs: {{- toYaml $.Values.gateway.create.certificateRefs | nindent 10 }}
+      {{- end }}
+      allowedRoutes: {namespaces: {from: Same}}
+    {{- end }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,40 @@
+# Values for `make helm-lint` only (rendered and validated, never installed):
+# the optional pod, proxy and Service settings, under strict.
+strict: true
+publicURL: https://ipam.acme.example
+trustedProxies: [10.0.0.0/8]
+mfa: {keySecret: ipam-mfa}
+metrics: {tokenSecret: ipam-metrics}
+bootstrapAdmin: {existingSecret: ipam-bootstrap}
+extraVolumes: [{name: corp-ca, configMap: {name: corp-ca}}]
+extraVolumeMounts: [{name: corp-ca, mountPath: /etc/ipam/ca, readOnly: true}]
+extraEnv: [{name: SSL_CERT_DIR, value: /etc/ipam/ca}]
+proxy: {https: "http://proxy.corp.example:3128"}
+api:
+  podLabels: {team: network}
+  priorityClassName: platform-critical
+  terminationGracePeriodSeconds: 45
+  strategy: {type: RollingUpdate, rollingUpdate: {maxUnavailable: 0, maxSurge: 1}}
+  topologySpread:
+    - {maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: DoNotSchedule}
+worker:
+  topologySpread: true
+  strategy: {type: Recreate}
+service: {annotations: {networking.gke.io/load-balancer-type: Internal}}
+gateway:
+  enabled: true
+  hostnames: [ipam.internal.example.com]
+  create: {enabled: true, className: example, certificateRefs: [{name: ipam-tls}]}
+scheduling:
+  nodeSelector: {kubernetes.io/os: linux}
+  tolerations: [{key: dedicated, operator: Equal, value: ipam, effect: NoSchedule}]
+  affinity:
+    nodeAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - {weight: 1, preference: {matchExpressions: [{key: tier, operator: In, values: [infra]}]}}
+  podAnnotations: {team: network}
+extraObjects:
+  - |
+    apiVersion: v1
+    kind: ConfigMap
+    metadata: {name: {{ .Release.Name }}-extra}

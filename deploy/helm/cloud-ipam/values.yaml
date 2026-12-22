@@ -1,0 +1,400 @@
+# cloud-ipam Helm values. See docs/how-to/install-on-kubernetes.md and docs/reference/helm-chart.md.
+# The chart never renders secret values: it only names Secrets you create
+# (by hand, External Secrets Operator or Sealed Secrets).
+# values.schema.json is generated: edit the `# @schema` annotations here (and schema/*.json for
+# settings, managedSettings, iam and seed), then run `make helm-schema`.
+
+nameOverride: ""
+fullnameOverride: "" # defaults to the release name
+
+# @schema required: true
+image:
+  # @schema required: true; minLength: 1
+  repository: ghcr.io/nevana/cloud-ipam
+  tag: "" # defaults to .Chart.AppVersion
+  # @schema pattern: ^(|sha256:[a-f0-9]{64})$
+  digest: "" # sha256:..., preferred in production; wins over tag
+  # @schema enum: [Always, IfNotPresent, Never]
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# @schema required: true; pattern: ^https?://[^/]+
+publicURL: https://ipam.example.com # IPAM_PUBLIC_URL
+# strict: fail the render unless publicURL is a real https URL and
+# trustedProxies, mfa.keySecret, metrics.tokenSecret and
+# bootstrapAdmin.existingSecret are all set. Recommended for production.
+# @schema description: fail the render without an https publicURL, trustedProxies, mfa.keySecret, metrics.tokenSecret or bootstrapAdmin.existingSecret
+strict: false
+# @schema item: string
+trustedProxies: [] # IPAM_TRUSTED_PROXIES: CIDRs of the Ingress/Gateway pods whose X-Forwarded-For is believed
+# @schema enum: [debug, info, warn, error]
+logLevel: info
+# IPAM_RATE_LIMIT*: per pod, requests per second and burst
+rateLimit:
+  enabled: true
+  principal: 20/s,100
+  ip: 50/s,200
+
+# @schema required: true
+database:
+  # @schema required: true; minLength: 1
+  existingSecret: ipam-db # key DATABASE_URL, the application role
+  # @schema minimum: 1
+  maxConns: 10 # per pod; keep (api max replicas + 1) * maxConns below the server's max_connections
+
+api:
+  # @schema minimum: 1
+  replicas: 2 # ignored while autoscaling is on
+  autoscaling:
+    enabled: true
+    # @schema minimum: 1
+    minReplicas: 2
+    # @schema minimum: 1
+    maxReplicas: 6
+    # @schema minimum: 1; maximum: 100
+    targetCPU: 70
+  # @schema skipProperties: true
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+  pdb:
+    enabled: true
+    # @schema type: [integer, string]
+    minAvailable: 1
+  # true: spread over zones and nodes (ScheduleAnyway); false: none; or a list of
+  # topologySpreadConstraints, used as given (labelSelector defaults to the api pods).
+  # @schema type: [boolean, array]; item: object; itemRequired: [maxSkew, topologyKey, whenUnsatisfiable]
+  topologySpread: true
+  serviceAccount:
+    annotations: {}
+  # @schema additionalProperties: {type: string}
+  podLabels: {}
+  priorityClassName: ""
+  # @schema minimum: 0
+  terminationGracePeriodSeconds: 30
+  # Deployment strategy, e.g. {type: RollingUpdate, rollingUpdate: {maxUnavailable: 0, maxSurge: 1}}
+  strategy: {}
+
+worker:
+  enabled: true # false: no worker Deployment, the api pods run the background work (IPAM_ROLE=all)
+  # One replica leads through a PostgreSQL advisory lock; the others stand by and take over
+  # within seconds. Needs a direct database connection, not a transaction-mode pooler.
+  # @schema minimum: 1
+  replicas: 2
+  # @schema skipProperties: true
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+  # @schema type: [boolean, array]; item: object; itemRequired: [maxSkew, topologyKey, whenUnsatisfiable]
+  topologySpread: false # as api.topologySpread
+  serviceAccount:
+    annotations: {}
+  # @schema additionalProperties: {type: string}
+  podLabels: {}
+  priorityClassName: ""
+  # @schema minimum: 0
+  terminationGracePeriodSeconds: 30
+  strategy: {}
+
+migrate:
+  # Secret with key DATABASE_URL of a role that owns the schema and runs the
+  # migrations; empty: database.existingSecret. The application role then needs
+  # only the grants in docs/how-to/install-on-kubernetes.md#database-roles.
+  databaseSecret: ""
+  # @schema skipProperties: true
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+  # @schema minimum: 1
+  activeDeadlineSeconds: 600
+
+bootstrapAdmin:
+  email: admin@example.com
+  existingSecret: "" # key IPAM_BOOTSTRAP_ADMIN_PASSWORD; empty: ipamd logs a generated password once
+
+# Extra environment for api and worker pods: full Kubernetes env entries. Secrets by
+# reference only; settings only name the variable, ipamd reads the secret from it.
+# @schema item: object; itemRequired: [name]
+extraEnv: []
+#  - {name: IPAM_OIDC_ENTRA_SECRET, valueFrom: {secretKeyRef: {name: ipam-oidc, key: entra}}}
+#  - {name: IPAM_LOG_EXPORT_SPLUNK_TOKEN, valueFrom: {secretKeyRef: {name: ipam-splunk, key: token}}}
+#  - {name: IPAM_WEBHOOK_SLACK_URL, valueFrom: {secretKeyRef: {name: ipam-webhooks, key: slack}}}
+#  - {name: SSL_CERT_DIR, value: /etc/ipam/ca}
+# Volumes and mounts for the api and worker pods, e.g. an internal CA bundle
+# (the image has no shell to install one). See docs/how-to/install-on-kubernetes.md.
+# @schema item: object; itemRequired: [name]
+extraVolumes: []
+#  - {name: corp-ca, configMap: {name: corp-ca}}
+# @schema item: object; itemRequired: [name, mountPath]
+extraVolumeMounts: []
+#  - {name: corp-ca, mountPath: /etc/ipam/ca, readOnly: true}
+# with extraEnv SSL_CERT_DIR=/etc/ipam/ca
+
+# Outbound HTTP proxy for api and worker (HTTP_PROXY, HTTPS_PROXY, NO_PROXY).
+# Used for OIDC, Alertmanager, Elastic and Splunk; webhooks always connect
+# directly. The database connection never uses it.
+proxy:
+  # @schema pattern: ^(|https?://.+)$
+  http: ""
+  # @schema pattern: ^(|https?://.+)$
+  https: ""
+  # Hosts, domains (.example.com) and CIDRs that bypass the proxy. Keep the
+  # cluster domains here, and use FQDNs (alertmanager.monitoring.svc) in-cluster.
+  # @schema itemPattern: ^.+$
+  noProxy:
+    - localhost
+    - 127.0.0.1
+    - .svc
+    - .cluster.local
+
+# Common settings, typed and range-checked by values.schema.json. Each key set
+# here is owned by the deployment like managedSettings (read-only in the UI and
+# API); keys left out stay editable. Omit a key rather than set it to null.
+# @schema $ref: schema/settings.json
+settings: {}
+#  utilizationWarningThreshold: 0.8    # > 0 and < 1
+#  utilizationCriticalThreshold: 0.9   # > warning, <= 1
+#  alertEvalIntervalSeconds: 60        # 10-3600
+#  auditRetentionDays: 365             # 0 keeps forever
+#  trashRetentionDays: 30              # 0 deletes at once
+#  capacityExhaustionAlertDays: 30     # 0 is off
+#  protectNewBlocks: true
+#  requireMfaLocalAdmins: true
+#  webhookAllowPrivateTargets: false
+#  dashboardDefaultLayout:             # for users without their own; panel names in docs/reference/web-ui.md;
+#                                      # quote "y": unquoted, YAML reads it as true
+#    - {panel: Closest to full, x: 0, "y": 0, w: 12, h: 8}
+#    - {panel: Alerts, x: 0, "y": 8, w: 6, h: 9}
+
+# Settings the deployment owns (IPAM_MANAGED_SETTINGS), with the field names of
+# PATCH /v1/settings; values.schema.json lists them. Applied at startup and
+# read-only in the UI and API; wins over `settings` on a clash. The
+# Integrations settings are always owned by the chart: set them here. Secrets
+# stay in extraEnv; these only name the variables.
+# @schema $ref: schema/managed-settings.json
+managedSettings: {}
+#  alertmanager_url: http://alertmanager-operated.monitoring.svc:9093
+#  splunk_hec_url: https://splunk.example.com:8088
+#  splunk_token_env: IPAM_LOG_EXPORT_SPLUNK_TOKEN
+#  webhooks:                           # replaces every target; URLs and secrets in extraEnv
+#    - {name: ops-slack, kind: slack, url_env: IPAM_WEBHOOK_SLACK_URL, events: [alert.firing, alert.resolved], enabled: true}
+#    - {name: siem, kind: json, url_env: IPAM_WEBHOOK_SIEM_URL, secret_env: IPAM_WEBHOOK_SIEM_SECRET, enabled: true}
+
+# Identity and access the deployment owns (IPAM_MANAGED_IAM, api pods). Applied
+# at startup as system:deployment and read-only in the UI and API; an entry you
+# remove stays and becomes editable. Secrets stay in Secrets: client_secret_env
+# names a variable from extraEnv, tokenSecret the Secret of a token.
+# See docs/how-to/configure-sign-in.md#manage-sign-in-from-the-deployment.
+# @schema $ref: schema/iam.json
+iam:
+  # @schema item: object
+  identityProviders: [] # bodies of POST /v1/iam/providers
+  #  - {id: corp, kind: entra, display_name: Corp, tenant_id: <tenant>, client_id: <app id>,
+  #     client_secret_env: IPAM_OIDC_ENTRA_SECRET, auto_provision: true}
+  groups: [] # IdP groups mapped to IPAM groups, and the roles those get at the root
+  #  - {name: ipam-admins, display_name: IPAM owners, mappings: [{provider: corp, external_group: <group object id>}],
+  #     roles: [roles/ipam.owner]}
+  serviceAccounts: [] # a token from a Secret (32-512 characters), e.g. for backup.export
+  #  - {name: sa-backup, roles: [roles/ipam.viewer], tokenSecret: {secret: ipam-backup-token, key: IPAM_BACKUP_TOKEN}}
+
+# Orgs, hyperscalers and root blocks as data. A post-install/post-upgrade Job
+# imports `data` (the import YAML) with on_existing=skip: it creates what is
+# missing and never changes or deletes what exists, so edits in the UI win and
+# removing an entry here removes nothing. It uses the token of `account`, a
+# managed service account you declare under iam.serviceAccounts (read-only in the
+# UI) with roles/ipam.editor and a tokenSecret, e.g.
+#  iam.serviceAccounts: [{name: sa-seed, roles: [roles/ipam.editor], tokenSecret: {secret: ipam-seed-token, key: token}}]
+# @schema $ref: schema/seed.json
+seed:
+  enabled: false
+  # @schema pattern: ^sa-[a-z0-9]([a-z0-9-]{0,56}[a-z0-9])?$
+  account: sa-seed
+  data: ""
+  # @schema skipProperties: true
+  resources:
+    requests:
+      cpu: 10m
+      memory: 16Mi
+    limits:
+      memory: 64Mi
+
+service:
+  # @schema enum: [ClusterIP, NodePort, LoadBalancer]
+  type: ClusterIP
+  # @schema minimum: 1; maximum: 65535
+  port: 8080
+  # @schema additionalProperties: {type: string}
+  annotations: {}
+
+# Exposes the api through a Gateway API HTTPRoute (gateway.networking.k8s.io/v1).
+gateway:
+  enabled: false
+  # @schema minItems: 1; item: object; itemRequired: [name]
+  parentRefs:
+    # add sectionName to pick the listener, e.g. https
+    - name: public-gw
+      namespace: gateway
+  # @schema item: string
+  hostnames: [] # defaults to the host of publicURL
+  annotations: {}
+  timeouts: {} # e.g. {request: 60s}; imports and exports can take a while
+  # A Gateway of the chart's own, so no shared Gateway needs a listener or certificate
+  # for cloud-ipam: one listener per hostname, routes from this namespace only. The
+  # HTTPRoute attaches to it instead of parentRefs.
+  # @schema $ref: schema/gateway-create.json
+  create:
+    enabled: false
+    className: "" # the GatewayClass, required when enabled
+    # @schema enum: [HTTP, HTTPS]
+    protocol: HTTPS
+    # @schema minimum: 1; maximum: 65535
+    port: 443 # the controller's listener port (Traefik: its entrypoint's port, on K3s 8000 web / 8443 websecure)
+    # @schema item: object; itemRequired: [name]
+    certificateRefs: [] # HTTPS: Secrets in the release namespace, e.g. [{name: ipam-tls}]
+    # @schema additionalProperties: {type: string}
+    annotations: {} # e.g. cert-manager's cert-manager.io/cluster-issuer (needs its Gateway API support)
+
+# Scheduling and annotations, applied to the api and worker pods alike.
+scheduling:
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  podAnnotations: {}
+
+# Further manifests to render with the release: maps or strings, templated with tpl.
+# For example ExternalSecrets; annotate them as helm.sh/hook: pre-install,pre-upgrade
+# (weight -10) so the Secrets exist before the migrate Job. Orphan keeps each Secret
+# when Helm re-creates its ExternalSecret.
+# @schema item: [object, string]
+extraObjects: []
+#  - apiVersion: external-secrets.io/v1
+#    kind: ExternalSecret
+#    metadata:
+#      name: ipam-db
+#      annotations: {helm.sh/hook: "pre-install,pre-upgrade", helm.sh/hook-weight: "-10", helm.sh/hook-delete-policy: before-hook-creation}
+#    spec:
+#      secretStoreRef: {name: vault, kind: ClusterSecretStore}
+#      target: {name: ipam-db, creationPolicy: Orphan}
+#      data: [{secretKey: DATABASE_URL, remoteRef: {key: cloud-ipam/db, property: url}}]
+
+mfa:
+  keySecret: "" # Secret with key IPAM_MFA_KEY (32 bytes, base64); without it local users cannot set up two-factor sign-in
+
+metrics:
+  tokenSecret: "" # Secret with key IPAM_METRICS_TOKEN; protects /metrics and is used by the ServiceMonitor
+  # All off by default; each needs its CRDs (Prometheus Operator, Grafana Operator).
+  serviceMonitor:
+    enabled: false
+    interval: 30s
+    labels: {}
+  # the alert rules, for Prometheus and Alertmanager
+  prometheusRule:
+    enabled: false
+    labels: {}
+  dashboard:
+    enabled: false
+    mode: configmap # configmap: Grafana sidecar by label; grafanaOperator: a GrafanaDashboard
+    label: grafana_dashboard # configmap only
+    labelValue: "1"
+    # grafanaOperator only: the Grafana instances to load it into
+    instanceSelector:
+      matchLabels:
+        dashboards: grafana
+
+networkPolicy:
+  enabled: true
+  # Peers allowed to reach the api on its port: the ingress controller and Prometheus.
+  # Empty allows every source on that port only.
+  apiFrom: []
+  # Peers allowed to scrape the worker's /metrics. Empty allows every source on that port only.
+  metricsFrom: []
+  database:
+    port: 5432
+    to: [] # peers (ipBlock, namespaceSelector, ...); empty: any destination on that port
+  # Egress beyond DNS and the database, per role. Tighten to your hosts.
+  # @schema skipProperties: true
+  apiEgress: # OIDC issuers
+    - ports:
+        - port: 443
+          protocol: TCP
+  # @schema skipProperties: true
+  workerEgress: # Alertmanager, Elastic, Splunk HEC
+    - ports:
+        - port: 443
+          protocol: TCP
+        - port: 9093
+          protocol: TCP
+        - port: 9200
+          protocol: TCP
+        - port: 8088
+          protocol: TCP
+  # @schema skipProperties: true
+  backupEgress: # object storage
+    - ports:
+        - port: 443
+          protocol: TCP
+
+podSecurityContext: {} # merged over the chart's restricted defaults
+containerSecurityContext: {}
+
+backup:
+  enabled: true
+  # @schema minLength: 9
+  schedule: "0 * * * *"
+  images:
+    postgres: postgres:17 # major version = server major version; pin by digest
+    s3: amazon/aws-cli
+    gcs: google/cloud-sdk:slim
+    azure: rclone/rclone
+    curl: curlimages/curl
+  # @schema required: true
+  target:
+    # @schema required: true; enum: [s3, gcs, azure]
+    type: s3 # s3 | gcs | azure
+    # @schema required: true; minLength: 1
+    bucket: CHANGE-ME
+    # @schema pattern: ^(|.*/)$
+    prefix: ipam/ # dumps go to <prefix>db/, exports to <prefix>exports/
+    endpoint: "" # s3 only: MinIO, R2, ...
+    region: "" # s3 only
+    azureAccount: "" # azure only: storage account (rclone azureblob with workload identity)
+    # Secret whose keys become env of the storage containers, for stores without workload
+    # identity (MinIO, R2: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY). Prefer workload identity.
+    credentialsSecret: ""
+  # @schema minLength: 1
+  databaseSecret: ipam-backup-db # key DATABASE_URL, a role with pg_read_all_data
+  serviceAccount:
+    annotations: {} # workload identity, write-only on the bucket
+  # @schema skipProperties: true
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+  # @schema type: [string, integer]
+  scratchSizeLimit: 5Gi # emptyDir sizeLimit for the dump
+  # helm upgrade dumps the database first, as a hook Job before the migrate Job. Give helm a
+  # --timeout longer than a dump (default 5m), or the upgrade is marked failed.
+  beforeUpgrade: true
+  export:
+    enabled: false
+    schedule: "17 2 * * *"
+    tokenSecret: ipam-backup-token # key IPAM_BACKUP_TOKEN, token of a read-only user
+  restoreCheck:
+    enabled: true
+    schedule: "43 3 * * 0"
+    # Key DATABASE_URL of an empty scratch database whose role owns nothing else there:
+    # every run starts with DROP OWNED BY CURRENT_USER.
+    databaseSecret: ipam-restore-check-db
+    serviceAccount:
+      annotations: {} # workload identity, read-only on the bucket

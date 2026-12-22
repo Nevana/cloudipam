@@ -1,0 +1,41 @@
+{{- $name := include "cloud-ipam.fullname" . -}}
+{{- $sel := dict "root" $ "component" "migrate" -}}
+# Runs before the api and worker roll out, so they start on the new schema.
+# Uses the namespace's default ServiceAccount: hooks run before the chart's own exist.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}-migrate
+  labels: {{- include "cloud-ipam.labels" $sel | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: {{ .Values.migrate.activeDeadlineSeconds }}
+  template:
+    metadata:
+      labels: {{- include "cloud-ipam.labels" $sel | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext: {{- include "cloud-ipam.podSecurityContext" (dict "root" $ "uid" 65532) | nindent 8 }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: migrate
+          image: {{ include "cloud-ipam.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: [migrate]
+          env:
+            - name: IPAM_DATABASE_URL
+              {{- if .Values.migrate.databaseSecret }}
+              valueFrom: {secretKeyRef: {name: {{ .Values.migrate.databaseSecret }}, key: DATABASE_URL}}
+              {{- else }}
+              valueFrom: {secretKeyRef: {name: {{ .Values.database.existingSecret }}, key: DATABASE_URL}}
+              {{- end }}
+            - {name: IPAM_LOG_LEVEL, value: {{ .Values.logLevel | quote }}}
+          resources: {{- toYaml .Values.migrate.resources | nindent 12 }}
+          securityContext: {{- include "cloud-ipam.containerSecurityContext" . | nindent 12 }}

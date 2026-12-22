@@ -1,0 +1,85 @@
+{{- if .Values.networkPolicy.enabled -}}
+{{- $name := include "cloud-ipam.fullname" . -}}
+{{- $np := .Values.networkPolicy -}}
+# api: from the Gateway and Prometheus; to the database, OIDC issuers and DNS.
+# Without a worker the api pods run the background work too, so they get its egress.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-api
+  labels: {{- include "cloud-ipam.labels" (dict "root" $ "component" "api") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "cloud-ipam.selectorLabels" (dict "root" $ "component" "api") | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports: [{port: http}]
+      {{- with $np.apiFrom }}
+      from: {{- toYaml . | nindent 8 }}
+      {{- end }}
+    - ports: [{port: http}] # the export CronJob and helm test
+      from:
+        - podSelector:
+            matchLabels: {{- include "cloud-ipam.selectorLabels" (dict "root" $ "component" "backup") | nindent 14 }}
+        - podSelector:
+            matchLabels: {{- include "cloud-ipam.selectorLabels" (dict "root" $ "component" "test") | nindent 14 }}
+  egress:
+    {{- include "cloud-ipam.dnsEgress" . | nindent 4 }}
+    {{- include "cloud-ipam.databaseEgress" . | nindent 4 }}
+    {{- with $np.apiEgress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+    {{- if not .Values.worker.enabled }}
+    {{- with $np.workerEgress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+    {{- end }}
+{{- if .Values.worker.enabled }}
+---
+# worker: only scraped; to the database, Alertmanager, Elastic, Splunk and DNS.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-worker
+  labels: {{- include "cloud-ipam.labels" (dict "root" $ "component" "worker") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "cloud-ipam.selectorLabels" (dict "root" $ "component" "worker") | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports: [{port: http}]
+      {{- with $np.metricsFrom }}
+      from: {{- toYaml . | nindent 8 }}
+      {{- end }}
+  egress:
+    {{- include "cloud-ipam.dnsEgress" . | nindent 4 }}
+    {{- include "cloud-ipam.databaseEgress" . | nindent 4 }}
+    {{- with $np.workerEgress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- end }}
+---
+# migrate, backup and restore-check: no ingress; to the database, object storage
+# (and for the export job the api) and DNS.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-jobs
+  labels: {{- include "cloud-ipam.labels" (dict "root" $ "component" "backup") | nindent 4 }}
+spec:
+  podSelector:
+    matchExpressions:
+      - {key: app.kubernetes.io/instance, operator: In, values: [{{ .Release.Name | quote }}]}
+      - {key: app.kubernetes.io/component, operator: In, values: [migrate, backup, restore-check]}
+  policyTypes: [Ingress, Egress]
+  egress:
+    {{- include "cloud-ipam.dnsEgress" . | nindent 4 }}
+    {{- include "cloud-ipam.databaseEgress" . | nindent 4 }}
+    {{- with $np.backupEgress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+    - to:
+        - podSelector:
+            matchLabels: {{- include "cloud-ipam.selectorLabels" (dict "root" $ "component" "api") | nindent 14 }}
+      ports: [{port: http}]
+{{- end }}

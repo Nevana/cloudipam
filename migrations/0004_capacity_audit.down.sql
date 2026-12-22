@@ -1,0 +1,17 @@
+DROP TRIGGER IF EXISTS secondary_ranges_audit ON ipam.secondary_ranges;
+DROP TRIGGER IF EXISTS subnetworks_audit      ON ipam.subnetworks;
+DROP TRIGGER IF EXISTS stages_audit           ON ipam.stages;
+DROP TRIGGER IF EXISTS ip_blocks_audit        ON ipam.ip_blocks;
+DROP TRIGGER IF EXISTS orgs_audit             ON ipam.orgs;
+DROP TRIGGER IF EXISTS settings_audit         ON ipam.settings;
+DROP TRIGGER IF EXISTS subnet_types_audit     ON ipam.subnet_types;
+DROP TRIGGER IF EXISTS stage_types_audit      ON ipam.stage_types;
+DROP TRIGGER IF EXISTS hyperscalers_audit     ON ipam.hyperscalers;
+DROP FUNCTION IF EXISTS ipam.audit_row();
+DROP TABLE IF EXISTS ipam.audit_log;
+DROP VIEW IF EXISTS ipam.cross_org_overlaps;
+DROP VIEW IF EXISTS ipam.org_capacity;
+DROP VIEW IF EXISTS ipam.subnetwork_capacity;
+DROP VIEW IF EXISTS ipam.stage_capacity;
+DROP VIEW IF EXISTS ipam.block_capacity;
+DROP FUNCTION IF EXISTS ipam.cidr_size(cidr);

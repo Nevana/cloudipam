@@ -1,0 +1,81 @@
+name: Bug report
+description: Something does not work as documented
+title: "fix(<scope>): <what is wrong, imperative, lowercase>"
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Title: `fix(<scope>): <description>` like a Conventional Commit, for
+        example `fix(ui): keep the filter sheet open after a search`. Scopes:
+        `api`, `ui`, `iam`, `audit`, `transfer`, `db`, `integrations`, `cli`,
+        `deploy`, `release`.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What you did, what you expected and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Release tag or commit, for example v1.4.0.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        [API, UI, IAM, Import/export, Audit, Database/migrations, Integrations,
+         CLI, Deployment, Release, Docs, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and screenshots
+      description: Remove secrets, tokens and internal hostnames first.
+      render: text
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: How we know it is fixed. Leave empty if unsure; the maintainer fills it in.
+      value: |
+        - [ ] The steps above give the expected result
+        - [ ] A test reproduces the bug and passes with the fix
+  - type: textarea
+    id: dor
+    attributes:
+      label: Definition of Ready
+      value: |
+        - [ ] The bug reproduces on the stated version or on `main`
+        - [ ] Expected behaviour is clear and agreed
+        - [ ] Acceptance criteria are complete
+  - type: textarea
+    id: dod
+    attributes:
+      label: Definition of Done
+      description: Remove the lines that do not apply, then tick the rest before closing.
+      value: |
+        - [ ] Root cause fixed once in the shared code, not per caller
+        - [ ] Regression test added; `make check` passes
+        - [ ] Suites for the touched areas pass (`make test-godb`, `test-sql`, `test-e2e`, `test-ui`)
+        - [ ] `make lint` passes
+        - [ ] API change: `api/openapi.yaml` updated
+        - [ ] Migration: new up/down pair, invariants in `test/sql/`
+        - [ ] UI change: works at 390×844 and 360×740 with touch, desktop unchanged
+        - [ ] Docs updated if they described the wrong behaviour
+        - [ ] Conventional Commits; `make lint-commits` passes

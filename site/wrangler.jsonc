@@ -1,0 +1,10 @@
+{
+  // Hosts site/ on Cloudflare Workers as static files, no Worker code.
+  // Deploy from this folder: npx wrangler@4 deploy
+  "name": "cloudipam-site",
+  "compatibility_date": "2026-12-17",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "cloudipam.dev", "custom_domain": true }],
+  "assets": { "directory": "." }
+}

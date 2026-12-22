@@ -1,0 +1,47 @@
+{{- include "cloud-ipam.checks" . -}}
+{{- $name := include "cloud-ipam.fullname" . -}}
+{{- $sel := dict "root" $ "component" "api" -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-api
+  labels: {{- include "cloud-ipam.labels" $sel | nindent 4 }}
+spec:
+  {{- if not .Values.api.autoscaling.enabled }}
+  replicas: {{ .Values.api.replicas }}
+  {{- end }}
+  {{- with .Values.api.strategy }}
+  strategy: {{- toYaml . | nindent 4 }}
+  {{- end }}
+  selector:
+    matchLabels: {{- include "cloud-ipam.selectorLabels" $sel | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "cloud-ipam.labels" $sel | nindent 8 }}
+        {{- with .Values.api.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.scheduling.podAnnotations }}
+      annotations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ $name }}-api
+      automountServiceAccountToken: false
+      securityContext: {{- include "cloud-ipam.podSecurityContext" (dict "root" $ "uid" 65532) | nindent 8 }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- include "cloud-ipam.podScheduling" (dict "root" $ "c" .Values.api "component" "api") | nindent 6 }}
+      containers:
+        - name: ipamd
+          image: {{ include "cloud-ipam.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports: [{name: http, containerPort: 8080}]
+          env: {{- include "cloud-ipam.env" (dict "root" $ "role" (ternary "web" "all" .Values.worker.enabled)) | nindent 12 }}
+          {{- include "cloud-ipam.probes" . | nindent 10 }}
+          resources: {{- toYaml .Values.api.resources | nindent 12 }}
+          securityContext: {{- include "cloud-ipam.containerSecurityContext" . | nindent 12 }}
+          {{- with .Values.extraVolumeMounts }}
+          volumeMounts: {{- toYaml . | nindent 12 }}
+          {{- end }}

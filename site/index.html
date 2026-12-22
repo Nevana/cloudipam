@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cloud-ipam</title>
+<meta name="description" content="Self-hosted IP address management for your clouds and your data centre. Ask for a size, get the next free range. PostgreSQL makes sure it never overlaps its neighbours.">
+<link rel="canonical" href="https://cloudipam.dev/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://cloudipam.dev/">
+<meta property="og:title" content="cloud-ipam">
+<meta property="og:description" content="Self-hosted IP address management for your clouds and your data centre. Ask for a size, get the next free range. PostgreSQL makes sure it never overlaps its neighbours.">
+<meta property="og:image" content="https://cloudipam.dev/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%231b4332'/%3E%3Cpath d='M4 4.5h3v7H4zM9 4.5h3v3H9zM9 8.5h3v3H9z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preload" href="assets/fonts/barlow-semi-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+<script>document.documentElement.classList.add("js");try{var t=localStorage.getItem("cloud-ipam-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<script type="module" src="main.js" onerror="document.documentElement.classList.remove('js')"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="hero" id="top">
+<nav aria-label="Main"><a class="logo" href="#top"><svg viewBox="0 0 28 28" fill="var(--accent)" aria-hidden="true"><rect x="1" y="1" width="11" height="26" rx="2.5"></rect><rect x="16" y="1" width="11" height="11" rx="2.5"></rect><rect x="16" y="16" width="11" height="11" rx="2.5"></rect></svg>cloud-ipam</a><ul class="nav-links">
+<li><a href="#how-it-works">How it works</a></li>
+<li><a href="#code">Terraform and Crossplane</a></li>
+<li><a href="#integrations">Integrations</a></li>
+<li><a href="#quick-start">Install</a></li>
+<li><a href="https://github.com/Nevana/cloudIPAM">GitHub</a></li></ul>
+<button class="theme-button js-only" id="theme" type="button"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" stroke-width="2"/>
+<path d="M9 2a7 7 0 0 1 0 14z" fill="currentColor"/></svg><span>Dark</span></button>
+<details class="menu"><summary>Menu</summary><ul>
+<li><a href="#how-it-works">How it works</a></li>
+<li><a href="#code">Terraform and Crossplane</a></li>
+<li><a href="#integrations">Integrations</a></li>
+<li><a href="#quick-start">Install</a></li>
+<li><a href="https://github.com/Nevana/cloudIPAM">GitHub</a></li></ul></details></nav>
+<div class="hero-grid">
+<div>
+<h1>Ask for a /24. Get the next free one.</h1>
+<p class="lead">cloud-ipam is a self-hosted IP address manager for your clouds and your own data centre. It hands out the next free range, and PostgreSQL makes sure it never overlaps its neighbours.</p>
+<form class="demo js-only" id="demo">
+<div class="segments environments" role="radiogroup" aria-label="Environment"><label><input type="radio" name="env" id="env-0" value="0" checked=""><span>AWS</span></label><label><input type="radio" name="env" id="env-1" value="1"><span>Azure</span></label><label><input type="radio" name="env" id="env-2" value="2"><span>Google Cloud</span></label><label><input type="radio" name="env" id="env-3" value="3"><span>On-prem</span></label></div>
+<div class="segments" role="radiogroup" aria-label="Subnet size">
+<label><input type="radio" name="prefix" id="prefix-22" value="22"><span>/22</span></label><label><input type="radio" name="prefix" id="prefix-23" value="23"><span>/23</span></label><label><input type="radio" name="prefix" id="prefix-24" value="24" checked=""><span>/24</span></label></div>
+<button class="btn go">Allocate in dev</button></form>
+<div id="result" class="js-only" aria-live="polite">Raised blocks are taken, dashed cells are free. Pick an environment and a size.</div>
+</div>
+<svg id="map" role="img" aria-label="Four platforms, AWS, Azure, Google Cloud and on-prem, connected to cloud-ipam. Each holds one address block with the stages prod and dev. Raised blocks are subnetworks, flat cells are free." viewBox="-652 -60 1165 765">
+<path d="M-92.6 340.2L-186.1 286.2L-130.9 254.3" fill="none" stroke="var(--dev)" stroke-width="7" stroke-linejoin="round"></path>
+<path d="M-27.1 378.0L66.4 432.0L121.6 400.1" fill="none" stroke="var(--cell-line)" stroke-width="4" stroke-linejoin="round"></path>
+<path d="M-113.2 352.1L-206.7 298.1L-261.9 329.9" fill="none" stroke="var(--cell-line)" stroke-width="4" stroke-linejoin="round"></path>
+<path d="M-47.7 389.9L45.8 443.9L-9.4 475.7" fill="none" stroke="var(--cell-line)" stroke-width="4" stroke-linejoin="round"></path>
+<g data-env="0">
+<path d="M-277.8 160.4L-70.1 280.3L-70.1 313.7L-277.8 193.9Z" fill="var(--prod)"></path>
+<path d="M207.6 119.9L-70.1 280.3L-70.1 313.7L207.6 153.4Z" fill="var(--prod-left)"></path>
+<path d="M0.0 0.0L207.6 119.9L-70.1 280.3L-277.8 160.4Z" fill="var(--plate)"></path><text class="name" transform="matrix(.866 .5 0 1 -268.4 188.5)" font-size="21" fill="#fff">AWS</text><text class="mono" transform="matrix(.866 .5 0 1 -78.6 296.8)" font-size="13.5" fill="#fff" text-anchor="end">10.20.0.0/20</text><text class="name" transform="matrix(.866 .5 -.866 .5 -113.1 81.5)" font-size="20" fill="var(--text)">prod</text><text class="mono" transform="matrix(.866 .5 -.866 .5 -67.8 107.7)" font-size="14.5" fill="var(--muted)">10.20.0.0/21</text><text class="name" transform="matrix(.866 .5 -.866 .5 -246.9 158.7)" font-size="20" fill="var(--text)">dev</text><text class="mono" transform="matrix(.866 .5 -.866 .5 -201.5 184.9)" font-size="14.5" fill="var(--muted)">10.20.8.0/21</text>
+<path d="M93.5 123.1L134.7 146.9L93.5 170.6L52.4 146.9Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M-180.5 119.3L-139.4 143.1L-180.5 166.9L-221.7 143.1Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M-133.7 146.3L-92.6 170.1L-133.7 193.9L-174.9 170.1Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M-40.2 146.3L0.9 170.1L-40.2 193.9L-81.4 170.1Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M6.5 173.3L47.7 197.1L6.5 220.9L-34.6 197.1Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M-87.0 173.3L-45.8 197.1L-87.0 220.9L-128.1 197.1Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M-40.2 200.3L0.9 224.1L-40.2 247.9L-81.4 224.1Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path><g data-subnet="0">
+<path d="M-87.9 32.4L0.0 83.2L0.0 116.6L-87.9 65.9Z" fill="var(--prod-left)"></path>
+<path d="M87.9 32.4L0.0 83.2L0.0 116.6L87.9 65.9Z" fill="var(--prod-right)"></path>
+<path d="M0.0 -18.4L87.9 32.4L0.0 83.2L-87.9 32.4Z" fill="var(--prod)"></path>
+<path d="M0.0 -14.6L81.4 32.4L0.0 79.4L-81.4 32.4Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"></path></g><text class="name" transform="matrix(.866 .5 -.866 .5 -43.0 14.0)" font-size="22" fill="#fff">k8s-nodes</text><g data-subnet="1">
+<path d="M52.4 71.3L140.3 122.0L140.3 143.6L52.4 92.9Z" fill="var(--prod-left)"></path>
+<path d="M181.4 98.3L140.3 122.0L140.3 143.6L181.4 119.9Z" fill="var(--prod-right)"></path>
+<path d="M93.5 47.5L181.4 98.3L140.3 122.0L52.4 71.3Z" fill="var(--prod)"></path>
+<path d="M93.5 51.3L174.9 98.3L140.3 118.3L58.9 71.3Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"></path></g><text class="name" transform="matrix(.866 .5 -.866 .5 73.9 66.4)" font-size="18" fill="#fff">data</text><g data-subnet="2">
+<path d="M5.6 103.7L46.8 127.4L46.8 143.6L5.6 119.9Z" fill="var(--prod-left)"></path>
+<path d="M87.9 103.7L46.8 127.4L46.8 143.6L87.9 119.9Z" fill="var(--prod-right)"></path>
+<path d="M46.8 79.9L87.9 103.7L46.8 127.4L5.6 103.7Z" fill="var(--prod)"></path>
+<path d="M46.8 83.7L81.4 103.7L46.8 123.7L12.2 103.7Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"></path></g><g data-subnet="3">
+<path d="M-174.9 102.1L-87.0 152.8L-87.0 166.9L-174.9 116.1Z" fill="var(--dev-left)"></path>
+<path d="M-45.8 129.1L-87.0 152.8L-87.0 166.9L-45.8 143.1Z" fill="var(--dev-right)"></path>
+<path d="M-133.7 78.3L-45.8 129.1L-87.0 152.8L-174.9 102.1Z" fill="var(--dev)"></path>
+<path d="M-133.7 82.1L-52.4 129.1L-87.0 149.0L-168.4 102.1Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"></path></g><text class="name" transform="matrix(.866 .5 -.866 .5 -153.4 97.2)" font-size="18" fill="#fff">sandbox</text></g>
+<g data-env="1">
+<path d="M18.7 331.6L226.3 451.4L226.3 484.9L18.7 365.0Z" fill="var(--plate-left)"></path>
+<path d="M504.1 291.1L226.3 451.4L226.3 484.9L504.1 324.5Z" fill="var(--plate-right)"></path>
+<path d="M296.5 171.2L504.1 291.1L226.3 451.4L18.7 331.6Z" fill="var(--plate)"></path><text class="name" transform="matrix(.866 .5 0 1 28.1 359.7)" font-size="21" fill="var(--text)">Azure</text><text class="mono" transform="matrix(.866 .5 0 1 217.9 468.0)" font-size="13.5" fill="var(--text)" text-anchor="end">10.40.0.0/20</text><text class="name" transform="matrix(.866 .5 -.866 .5 183.4 252.7)" font-size="20" fill="var(--text)">prod</text><text class="mono" transform="matrix(.866 .5 -.866 .5 228.7 278.9)" font-size="14.5" fill="var(--muted)">10.40.0.0/21</text><text class="name" transform="matrix(.866 .5 -.866 .5 49.6 329.9)" font-size="20" fill="var(--text)">dev</text><text class="mono" transform="matrix(.866 .5 -.866 .5 95.0 356.1)" font-size="14.5" fill="var(--muted)">10.40.8.0/21</text>
+<path d="M390.0 240.3L431.2 264.1L390.0 287.8L348.9 264.1Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M436.8 267.3L477.9 291.1L436.8 314.8L395.6 291.1Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M343.2 267.3L384.4 291.1L343.2 314.8L302.1 291.1Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M390.0 294.3L431.2 318.1L390.0 341.8L348.9 318.1Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M209.5 290.5L250.7 314.3L209.5 338.0L168.4 314.3Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M116.0 290.5L157.1 314.3L116.0 338.0L74.8 314.3Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M162.7 317.5L203.9 341.3L162.7 365.0L121.6 341.3Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M256.3 317.5L297.4 341.3L256.3 365.0L215.1 341.3Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M303.0 344.5L344.2 368.3L303.0 392.0L261.9 368.3Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M209.5 344.5L250.7 368.3L209.5 392.0L168.4 368.3Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M256.3 371.5L297.4 395.3L256.3 419.0L215.1 395.3Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path><g data-subnet="4">
+<path d="M255.3 185.8L343.2 236.5L343.2 260.8L255.3 210.1Z" fill="var(--prod-left)"></path>
+<path d="M384.4 212.8L343.2 236.5L343.2 260.8L384.4 237.1Z" fill="var(--prod-right)"></path>
+<path d="M296.5 162.0L384.4 212.8L343.2 236.5L255.3 185.8Z" fill="var(--prod)"></path>
+<path d="M296.5 165.8L377.9 212.8L343.2 232.7L261.9 185.8Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"></path></g><text class="name" transform="matrix(.866 .5 -.866 .5 276.8 180.9)" font-size="18" fill="#fff">apps</text><g data-subnet="5">
+<path d="M208.6 199.3L249.7 223.0L249.7 260.8L208.6 237.1Z" fill="var(--prod-left)"></path>
+<path d="M290.9 199.3L249.7 223.0L249.7 260.8L290.9 237.1Z" fill="var(--prod-right)"></path>
+<path d="M249.7 175.5L290.9 199.3L249.7 223.0L208.6 199.3Z" fill="var(--prod)"></path>
+<path d="M249.7 179.3L284.3 199.3L249.7 219.2L215.1 199.3Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"></path></g><g data-subnet="6">
+<path d="M255.3 245.2L296.5 268.9L296.5 287.8L255.3 264.1Z" fill="var(--prod-left)"></path>
+<path d="M337.6 245.2L296.5 268.9L296.5 287.8L337.6 264.1Z" fill="var(--prod-right)"></path>
+<path d="M296.5 221.4L337.6 245.2L296.5 268.9L255.3 245.2Z" fill="var(--prod)"></path>
+<path d="M296.5 225.2L331.1 245.2L296.5 265.1L261.9 245.2Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"></path></g><g data-subnet="7">
+<path d="M121.6 275.4L162.7 299.2L162.7 311.0L121.6 287.3Z" fill="var(--dev-left)"></path>
+<path d="M203.9 275.4L162.7 299.2L162.7 311.0L203.9 287.3Z" fill="var(--dev-right)"></path>
+<path d="M162.7 251.6L203.9 275.4L162.7 299.2L121.6 275.4Z" fill="var(--dev)"></path>
+<path d="M162.7 255.4L197.3 275.4L162.7 295.4L128.1 275.4Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"></path></g></g>
+<g data-env="2">
+<path d="M-644.4 372.1L-436.8 491.9L-436.8 525.4L-644.4 405.5Z" fill="var(--plate-left)"></path>
+<path d="M-159.0 331.6L-436.8 491.9L-436.8 525.4L-159.0 365.0Z" fill="var(--plate-right)"></path>
+<path d="M-366.6 211.7L-159.0 331.6L-436.8 491.9L-644.4 372.1Z" fill="var(--plate)"></path><text class="name" transform="matrix(.866 .5 0 1 -635.1 400.2)" font-size="21" fill="var(--text)">Google Cloud</text><text class="mono" transform="matrix(.866 .5 0 1 -445.2 508.5)" font-size="13.5" fill="var(--text)" text-anchor="end">10.60.0.0/20</text><text class="name" transform="matrix(.866 .5 -.866 .5 -479.7 293.2)" font-size="20" fill="var(--text)">prod</text><text class="mono" transform="matrix(.866 .5 -.866 .5 -434.4 319.4)" font-size="14.5" fill="var(--muted)">10.60.0.0/21</text><text class="name" transform="matrix(.866 .5 -.866 .5 -613.5 370.4)" font-size="20" fill="var(--text)">dev</text><text class="mono" transform="matrix(.866 .5 -.866 .5 -568.1 396.6)" font-size="14.5" fill="var(--muted)">10.60.8.0/21</text>
+<path d="M-226.3 307.8L-185.2 331.6L-226.3 355.3L-267.5 331.6Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M-319.9 307.8L-278.7 331.6L-319.9 355.3L-361.0 331.6Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M-273.1 334.8L-231.9 358.6L-273.1 382.3L-314.3 358.6Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M-547.1 331.0L-506.0 354.8L-547.1 378.5L-588.3 354.8Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M-500.4 358.0L-459.2 381.8L-500.4 405.5L-541.5 381.8Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M-406.8 358.0L-365.7 381.8L-406.8 405.5L-448.0 381.8Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M-360.1 385.0L-318.9 408.8L-360.1 432.5L-401.2 408.8Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M-453.6 385.0L-412.5 408.8L-453.6 432.5L-494.8 408.8Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M-406.8 412.0L-365.7 435.8L-406.8 459.5L-448.0 435.8Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path><g data-subnet="8">
+<path d="M-454.5 239.8L-366.6 290.5L-366.6 328.3L-454.5 277.6Z" fill="var(--prod-left)"></path>
+<path d="M-278.7 239.8L-366.6 290.5L-366.6 328.3L-278.7 277.6Z" fill="var(--prod-right)"></path>
+<path d="M-366.6 189.0L-278.7 239.8L-366.6 290.5L-454.5 239.8Z" fill="var(--prod)"></path>
+<path d="M-366.6 192.8L-285.3 239.8L-366.6 286.7L-448.0 239.8Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"></path></g><text class="name" transform="matrix(.866 .5 -.866 .5 -409.7 221.4)" font-size="22" fill="#fff">gke-nodes</text><g data-subnet="9">
+<path d="M-314.3 281.9L-273.1 305.6L-273.1 328.3L-314.3 304.6Z" fill="var(--prod-left)"></path>
+<path d="M-231.9 281.9L-273.1 305.6L-273.1 328.3L-231.9 304.6Z" fill="var(--prod-right)"></path>
+<path d="M-273.1 258.1L-231.9 281.9L-273.1 305.6L-314.3 281.9Z" fill="var(--prod)"></path>
+<path d="M-273.1 261.9L-238.5 281.9L-273.1 301.9L-307.7 281.9Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"></path></g><g data-subnet="10">
+<path d="M-541.5 312.7L-453.6 363.4L-453.6 378.5L-541.5 327.8Z" fill="var(--dev-left)"></path>
+<path d="M-412.5 339.7L-453.6 363.4L-453.6 378.5L-412.5 354.8Z" fill="var(--dev-right)"></path>
+<path d="M-500.4 288.9L-412.5 339.7L-453.6 363.4L-541.5 312.7Z" fill="var(--dev)"></path>
+<path d="M-500.4 292.7L-419.0 339.7L-453.6 359.6L-535.0 312.7Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"></path></g><text class="name" transform="matrix(.866 .5 -.866 .5 -520.0 307.8)" font-size="18" fill="#fff">preview</text></g>
+<path d="M-139.4 357.5L-70.1 397.4L-70.1 405.0L-139.4 365.0Z" fill="var(--plate-left)"></path>
+<path d="M-0.9 357.5L-70.1 397.4L-70.1 405.0L-0.9 365.0Z" fill="var(--plate-right)"></path>
+<path d="M-70.1 317.5L-0.9 357.5L-70.1 397.4L-139.4 357.5Z" fill="var(--plate)"></path>
+<path d="M-128.1 324.5L-70.1 358.0L-70.1 391.0L-128.1 357.5Z" fill="#cfc9bc"></path>
+<path d="M-12.2 324.5L-70.1 358.0L-70.1 391.0L-12.2 357.5Z" fill="#aca595"></path>
+<path d="M-70.1 291.1L-12.2 324.5L-70.1 358.0L-128.1 324.5Z" fill="#f5f2eb"></path><g transform="matrix(.866 .5 -.866 .5 -70.1 324.5) scale(1.6) translate(-14 -14)" fill="#1b4332"><rect x="1" y="1" width="11" height="26" rx="2.5"></rect><rect x="16" y="1" width="11" height="11" rx="2.5"></rect><rect x="16" y="16" width="11" height="11" rx="2.5"></rect></g>
+<g data-env="3">
+<path d="M-347.9 543.2L-140.3 663.1L-140.3 696.6L-347.9 576.7Z" fill="var(--plate-left)"></path>
+<path d="M137.5 502.7L-140.3 663.1L-140.3 696.6L137.5 536.2Z" fill="var(--plate-right)"></path>
+<path d="M-70.1 382.9L137.5 502.7L-140.3 663.1L-347.9 543.2Z" fill="var(--plate)"></path><text class="name" transform="matrix(.866 .5 0 1 -338.6 571.4)" font-size="21" fill="var(--text)">On-prem</text><text class="mono" transform="matrix(.866 .5 0 1 -148.7 679.7)" font-size="13.5" fill="var(--text)" text-anchor="end">10.80.0.0/20</text><text class="name" transform="matrix(.866 .5 -.866 .5 -183.3 464.4)" font-size="20" fill="var(--text)">prod</text><text class="mono" transform="matrix(.866 .5 -.866 .5 -137.9 490.6)" font-size="14.5" fill="var(--muted)">10.80.0.0/21</text><text class="name" transform="matrix(.866 .5 -.866 .5 -317.0 541.6)" font-size="20" fill="var(--text)">dev</text><text class="mono" transform="matrix(.866 .5 -.866 .5 -271.6 567.8)" font-size="14.5" fill="var(--muted)">10.80.8.0/21</text>
+<path d="M-110.4 529.2L-69.2 553.0L-110.4 576.7L-151.5 553.0Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M-63.6 556.2L-22.4 580.0L-63.6 603.7L-104.8 580.0Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M-157.1 556.2L-116.0 580.0L-157.1 603.7L-198.3 580.0Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M-110.4 583.2L-69.2 607.0L-110.4 630.7L-151.5 607.0Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path><g data-subnet="11">
+<path d="M-158.1 419.0L-70.1 469.8L-70.1 499.5L-158.1 448.7Z" fill="var(--prod-left)"></path>
+<path d="M17.8 419.0L-70.1 469.8L-70.1 499.5L17.8 448.7Z" fill="var(--prod-right)"></path>
+<path d="M-70.1 368.3L17.8 419.0L-70.1 469.8L-158.1 419.0Z" fill="var(--prod)"></path>
+<path d="M-70.1 372.1L11.2 419.0L-70.1 466.0L-151.5 419.0Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"></path></g><text class="name" transform="matrix(.866 .5 -.866 .5 -113.2 400.7)" font-size="22" fill="#fff">servers</text><g data-subnet="12">
+<path d="M-17.8 454.1L70.1 504.9L70.1 526.5L-17.8 475.7Z" fill="var(--prod-left)"></path>
+<path d="M111.3 481.1L70.1 504.9L70.1 526.5L111.3 502.7Z" fill="var(--prod-right)"></path>
+<path d="M23.4 430.4L111.3 481.1L70.1 504.9L-17.8 454.1Z" fill="var(--prod)"></path>
+<path d="M23.4 434.2L104.8 481.1L70.1 501.1L-11.2 454.1Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"></path></g><text class="name" transform="matrix(.866 .5 -.866 .5 3.7 449.3)" font-size="18" fill="#fff">storage</text><g data-subnet="13">
+<path d="M-64.5 486.5L-23.4 510.3L-23.4 526.5L-64.5 502.7Z" fill="var(--prod-left)"></path>
+<path d="M17.8 486.5L-23.4 510.3L-23.4 526.5L17.8 502.7Z" fill="var(--prod-right)"></path>
+<path d="M-23.4 462.8L17.8 486.5L-23.4 510.3L-64.5 486.5Z" fill="var(--prod)"></path>
+<path d="M-23.4 466.6L11.2 486.5L-23.4 506.5L-58.0 486.5Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"></path></g><g data-subnet="15">
+<path d="M-291.8 513.0L-203.9 563.8L-203.9 576.7L-291.8 526.0Z" fill="var(--dev-left)"></path>
+<path d="M-116.0 513.0L-203.9 563.8L-203.9 576.7L-116.0 526.0Z" fill="var(--dev-right)"></path>
+<path d="M-203.9 462.2L-116.0 513.0L-203.9 563.8L-291.8 513.0Z" fill="var(--dev)"></path>
+<path d="M-203.9 466.0L-122.5 513.0L-203.9 560.0L-285.3 513.0Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"></path></g><text class="name" transform="matrix(.866 .5 -.866 .5 -246.9 494.6)" font-size="22" fill="#fff">lab</text><g data-subnet="14">
+<path d="M-17.8 502.7L23.4 526.5L23.4 553.5L-17.8 529.7Z" fill="var(--prod-left)"></path>
+<path d="M64.5 502.7L23.4 526.5L23.4 553.5L64.5 529.7Z" fill="var(--prod-right)"></path>
+<path d="M23.4 479.0L64.5 502.7L23.4 526.5L-17.8 502.7Z" fill="var(--prod)"></path>
+<path d="M23.4 482.8L58.0 502.7L23.4 522.7L-11.2 502.7Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"></path></g></g><g id="label" pointer-events="none"></g></svg>
+</div></header>
+<main id="main" tabindex="-1">
+<p class="sr-only" id="copy-status" aria-live="polite"></p>
+<section class="band" id="how-it-works">
+<div class="container">
+<h2>Five levels, from the company to the pod range</h2>
+<p>IPv4 and IPv6 live side by side and are always counted separately.</p>
+<ol class="levels">
+<li>
+<svg viewBox="-240.23554545454544 -40.14545454545447 690.9090909090909 454.5454545454545" aria-hidden="true">
+<path d="M-229.1 132.3L210.4 386.1L210.4 410.4L-229.1 156.6Z" fill="var(--plate-left)"></path>
+<path d="M439.6 253.8L210.4 386.1L210.4 410.4L439.6 278.1Z" fill="var(--plate-right)"></path>
+<path d="M0.0 0.0L439.6 253.8L210.4 386.1L-229.1 132.3Z" fill="var(--plate)"></path><g class="">
+<path d="M-87.9 40.5L0.0 91.3L0.0 118.3L-87.9 67.5Z" fill="color-mix(in srgb,var(--prod),#000 22%)"></path>
+<path d="M87.9 40.5L0.0 91.3L0.0 118.3L87.9 67.5Z" fill="color-mix(in srgb,var(--prod),#000 42%)"></path>
+<path d="M0.0 -10.3L87.9 40.5L0.0 91.3L-87.9 40.5Z" fill="var(--prod)"></path>
+<path d="M0.0 -6.5L81.4 40.5L0.0 87.5L-81.4 40.5Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"></path></g><g class="">
+<path d="M52.4 75.1L140.3 125.8L140.3 145.3L52.4 94.5Z" fill="color-mix(in srgb,var(--prod),#000 22%)"></path>
+<path d="M181.4 102.1L140.3 125.8L140.3 145.3L181.4 121.5Z" fill="color-mix(in srgb,var(--prod),#000 42%)"></path>
+<path d="M93.5 51.3L181.4 102.1L140.3 125.8L52.4 75.1Z" fill="var(--prod)"></path>
+<path d="M93.5 55.1L174.9 102.1L140.3 122.0L58.9 75.1Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"></path></g><g class="">
+<path d="M5.6 94.5L46.8 118.3L46.8 145.3L5.6 121.5Z" fill="color-mix(in srgb,var(--prod),#000 22%)"></path>
+<path d="M87.9 94.5L46.8 118.3L46.8 145.3L87.9 121.5Z" fill="color-mix(in srgb,var(--prod),#000 42%)"></path>
+<path d="M46.8 70.7L87.9 94.5L46.8 118.3L5.6 94.5Z" fill="var(--prod)"></path>
+<path d="M46.8 74.5L81.4 94.5L46.8 114.5L12.2 94.5Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"></path></g>
+<path d="M93.5 124.7L134.7 148.5L93.5 172.3L52.4 148.5Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path><g class="">
+<path d="M-153.4 83.7L-65.5 134.5L-65.5 156.1L-153.4 105.3Z" fill="color-mix(in srgb,var(--dev),#000 22%)"></path>
+<path d="M-24.3 110.7L-65.5 134.5L-65.5 156.1L-24.3 132.3Z" fill="color-mix(in srgb,var(--dev),#000 42%)"></path>
+<path d="M-112.2 59.9L-24.3 110.7L-65.5 134.5L-153.4 83.7Z" fill="var(--dev)"></path>
+<path d="M-112.2 63.7L-30.9 110.7L-65.5 130.7L-146.8 83.7Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"></path></g>
+<path d="M-18.7 135.5L22.4 159.3L-18.7 183.1L-59.9 159.3Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M28.1 162.5L69.2 186.3L28.1 210.1L-13.1 186.3Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M-159.0 108.5L-117.8 132.3L-159.0 156.1L-200.1 132.3Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M-112.2 135.5L-71.1 159.3L-112.2 183.1L-153.4 159.3Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M-65.5 162.5L-24.3 186.3L-65.5 210.1L-106.6 186.3Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M-18.7 189.5L22.4 213.3L-18.7 237.1L-59.9 213.3Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path><g class="">
+<path d="M138.9 171.4L226.8 222.2L226.8 249.2L138.9 198.4Z" fill="color-mix(in srgb,var(--prod),#000 22%)"></path>
+<path d="M314.7 171.4L226.8 222.2L226.8 249.2L314.7 198.4Z" fill="color-mix(in srgb,var(--prod),#000 42%)"></path>
+<path d="M226.8 120.7L314.7 171.4L226.8 222.2L138.9 171.4Z" fill="var(--prod)"></path>
+<path d="M226.8 124.5L308.2 171.4L226.8 218.4L145.4 171.4Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"></path></g><g class="">
+<path d="M279.2 206.0L367.1 256.8L367.1 276.2L279.2 225.4Z" fill="color-mix(in srgb,var(--prod),#000 22%)"></path>
+<path d="M408.2 233.0L367.1 256.8L367.1 276.2L408.2 252.4Z" fill="color-mix(in srgb,var(--prod),#000 42%)"></path>
+<path d="M320.3 182.2L408.2 233.0L367.1 256.8L279.2 206.0Z" fill="var(--prod)"></path>
+<path d="M320.3 186.0L401.7 233.0L367.1 253.0L285.7 206.0Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"></path></g><g class="">
+<path d="M232.4 225.4L273.6 249.2L273.6 276.2L232.4 252.4Z" fill="color-mix(in srgb,var(--prod),#000 22%)"></path>
+<path d="M314.7 225.4L273.6 249.2L273.6 276.2L314.7 252.4Z" fill="color-mix(in srgb,var(--prod),#000 42%)"></path>
+<path d="M273.6 201.7L314.7 225.4L273.6 249.2L232.4 225.4Z" fill="var(--prod)"></path>
+<path d="M273.6 205.5L308.2 225.4L273.6 245.4L239.0 225.4Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"></path></g>
+<path d="M320.3 255.7L361.5 279.5L320.3 303.2L279.2 279.4Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path><g class="">
+<path d="M73.4 214.7L161.3 265.4L161.3 287.0L73.4 236.3Z" fill="color-mix(in srgb,var(--dev),#000 22%)"></path>
+<path d="M202.5 241.7L161.3 265.4L161.3 287.0L202.5 263.3Z" fill="color-mix(in srgb,var(--dev),#000 42%)"></path>
+<path d="M114.6 190.9L202.5 241.7L161.3 265.4L73.4 214.7Z" fill="var(--dev)"></path>
+<path d="M114.6 194.7L195.9 241.6L161.3 261.6L80.0 214.7Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"></path></g>
+<path d="M208.1 266.5L249.3 290.3L208.1 314.0L166.9 290.3Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M254.9 293.5L296.0 317.3L254.9 341.0L213.7 317.3Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M67.8 239.5L109.0 263.3L67.8 287.0L26.7 263.3Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M114.6 266.5L155.7 290.3L114.6 314.0L73.4 290.3Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M161.3 293.5L202.5 317.3L161.3 341.0L120.2 317.3Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M208.1 320.5L249.3 344.3L208.1 368.0L166.9 344.3Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path></svg>
+<div>
+<h3>Org</h3><code>aws.acme.internal</code>
+<p>A DNS name on one cloud: AWS, Azure, Google Cloud, STACKIT, on-prem or one you add.</p></div></li>
+<li>
+<svg viewBox="-246.8528 -30.399999999999977 475 312.5" aria-hidden="true">
+<path d="M-229.1 132.3L-18.7 253.8L-18.7 278.1L-229.1 156.6Z" fill="var(--plate-left)"></path>
+<path d="M210.4 121.5L-18.7 253.8L-18.7 278.1L210.4 145.8Z" fill="var(--plate-right)"></path>
+<path d="M0.0 0.0L210.4 121.5L-18.7 253.8L-229.1 132.3Z" fill="var(--plate)"></path><g class="">
+<path d="M-87.9 40.5L0.0 91.3L0.0 118.3L-87.9 67.5Z" fill="color-mix(in srgb,var(--prod),#000 22%)"></path>
+<path d="M87.9 40.5L0.0 91.3L0.0 118.3L87.9 67.5Z" fill="color-mix(in srgb,var(--prod),#000 42%)"></path>
+<path d="M0.0 -10.3L87.9 40.5L0.0 91.3L-87.9 40.5Z" fill="var(--prod)"></path>
+<path d="M0.0 -6.5L81.4 40.5L0.0 87.5L-81.4 40.5Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"></path></g><g class="">
+<path d="M52.4 75.1L140.3 125.8L140.3 145.3L52.4 94.5Z" fill="color-mix(in srgb,var(--prod),#000 22%)"></path>
+<path d="M181.4 102.1L140.3 125.8L140.3 145.3L181.4 121.5Z" fill="color-mix(in srgb,var(--prod),#000 42%)"></path>
+<path d="M93.5 51.3L181.4 102.1L140.3 125.8L52.4 75.1Z" fill="var(--prod)"></path>
+<path d="M93.5 55.1L174.9 102.1L140.3 122.0L58.9 75.1Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"></path></g><g class="">
+<path d="M5.6 94.5L46.8 118.3L46.8 145.3L5.6 121.5Z" fill="color-mix(in srgb,var(--prod),#000 22%)"></path>
+<path d="M87.9 94.5L46.8 118.3L46.8 145.3L87.9 121.5Z" fill="color-mix(in srgb,var(--prod),#000 42%)"></path>
+<path d="M46.8 70.7L87.9 94.5L46.8 118.3L5.6 94.5Z" fill="var(--prod)"></path>
+<path d="M46.8 74.5L81.4 94.5L46.8 114.5L12.2 94.5Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"></path></g>
+<path d="M93.5 124.7L134.7 148.5L93.5 172.3L52.4 148.5Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path><g class="">
+<path d="M-153.4 83.7L-65.5 134.5L-65.5 156.1L-153.4 105.3Z" fill="color-mix(in srgb,var(--dev),#000 22%)"></path>
+<path d="M-24.3 110.7L-65.5 134.5L-65.5 156.1L-24.3 132.3Z" fill="color-mix(in srgb,var(--dev),#000 42%)"></path>
+<path d="M-112.2 59.9L-24.3 110.7L-65.5 134.5L-153.4 83.7Z" fill="var(--dev)"></path>
+<path d="M-112.2 63.7L-30.9 110.7L-65.5 130.7L-146.8 83.7Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"></path></g>
+<path d="M-18.7 135.5L22.4 159.3L-18.7 183.1L-59.9 159.3Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M28.1 162.5L69.2 186.3L28.1 210.1L-13.1 186.3Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M-159.0 108.5L-117.8 132.3L-159.0 156.1L-200.1 132.3Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M-112.2 135.5L-71.1 159.3L-112.2 183.1L-153.4 159.3Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M-65.5 162.5L-24.3 186.3L-65.5 210.1L-106.6 186.3Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M-18.7 189.5L22.4 213.3L-18.7 237.1L-59.9 213.3Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path></svg>
+<div>
+<h3>Block</h3><code>10.20.0.0/20</code>
+<p>A range that never overlaps another block of the same org.</p></div></li>
+<li>
+<svg viewBox="-134.18838095238095 -20.795238095238062 361.90476190476187 238.09523809523807" aria-hidden="true">
+<path d="M-116.9 67.5L93.5 189.0L93.5 213.3L-116.9 91.8Z" fill="var(--plate-left)"></path>
+<path d="M210.4 121.5L93.5 189.0L93.5 213.3L210.4 145.8Z" fill="var(--plate-right)"></path>
+<path d="M0.0 0.0L210.4 121.5L93.5 189.0L-116.9 67.5Z" fill="var(--plate)"></path><g class="">
+<path d="M-41.2 18.9L46.8 69.7L46.8 91.3L-41.2 40.5Z" fill="color-mix(in srgb,var(--dev),#000 22%)"></path>
+<path d="M87.9 45.9L46.8 69.7L46.8 91.3L87.9 67.5Z" fill="color-mix(in srgb,var(--dev),#000 42%)"></path>
+<path d="M0.0 -4.9L87.9 45.9L46.8 69.7L-41.2 18.9Z" fill="var(--dev)"></path>
+<path d="M0.0 -1.1L81.4 45.9L46.8 65.9L-34.6 18.9Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"></path></g>
+<path d="M93.5 70.7L134.7 94.5L93.5 118.3L52.4 94.5Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M140.3 97.7L181.4 121.5L140.3 145.3L99.1 121.5Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M-46.8 43.7L-5.6 67.5L-46.8 91.3L-87.9 67.5Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M0.0 70.7L41.2 94.5L0.0 118.3L-41.2 94.5Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M46.8 97.7L87.9 121.5L46.8 145.3L5.6 121.5Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+<path d="M93.5 124.7L134.7 148.5L93.5 172.3L52.4 148.5Z" fill="var(--cell)" stroke="var(--cell-line)" stroke-width="1.3" stroke-dasharray="5 4"></path></svg>
+<div>
+<h3>Stage</h3><code>dev 10.20.8.0/21</code>
+<p>Dev, test, int, prod, shared or your own type, always inside its block.</p></div></li>
+<li>
+<svg viewBox="-158.33333333333334 -18.03333333333333 316.6666666666667 208.33333333333334" aria-hidden="true">
+<path d="M-140.3 81.0L0.0 162.0L0.0 186.3L-140.3 105.3Z" fill="var(--plate-left)"></path>
+<path d="M140.3 81.0L0.0 162.0L0.0 186.3L140.3 105.3Z" fill="var(--plate-right)"></path>
+<path d="M0.0 0.0L140.3 81.0L0.0 162.0L-140.3 81.0Z" fill="var(--plate)"></path><g class="">
+<path d="M-116.0 51.3L0.0 118.3L0.0 148.0L-116.0 81.0Z" fill="color-mix(in srgb,var(--new),#000 22%)"></path>
+<path d="M116.0 51.3L0.0 118.3L0.0 148.0L116.0 81.0Z" fill="color-mix(in srgb,var(--new),#000 42%)"></path>
+<path d="M0.0 -15.7L116.0 51.3L0.0 118.3L-116.0 51.3Z" fill="var(--new)"></path>
+<path d="M0.0 -11.9L109.4 51.3L0.0 114.5L-109.4 51.3Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"></path></g></svg>
+<div>
+<h3>Subnetwork</h3><code>checkout 10.20.10.0/24</code>
+<p>Inbound, outbound or internal. This is what you hand to a team.</p></div></li>
+<li>
+<svg viewBox="-158.33333333333334 -18.03333333333333 316.6666666666667 208.33333333333334" aria-hidden="true">
+<path d="M-140.3 81.0L0.0 162.0L0.0 186.3L-140.3 105.3Z" fill="var(--plate-left)"></path>
+<path d="M140.3 81.0L0.0 162.0L0.0 186.3L140.3 105.3Z" fill="var(--plate-right)"></path>
+<path d="M0.0 0.0L140.3 81.0L0.0 162.0L-140.3 81.0Z" fill="var(--plate)"></path><g class="">
+<path d="M-50.5 10.8L70.1 80.5L70.1 110.2L-50.5 40.5Z" fill="color-mix(in srgb,var(--new),#000 22%)"></path>
+<path d="M120.7 51.3L70.1 80.5L70.1 110.2L120.7 81.0Z" fill="color-mix(in srgb,var(--new),#000 42%)"></path>
+<path d="M0.0 -18.4L120.7 51.3L70.1 80.5L-50.5 10.8Z" fill="var(--new)"></path>
+<path d="M0.0 -14.6L114.1 51.3L70.1 76.7L-44.0 10.8Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"></path></g><g class="">
+<path d="M-120.7 64.8L-65.5 96.7L-65.5 112.9L-120.7 81.0Z" fill="color-mix(in srgb,var(--prod),#000 22%)"></path>
+<path d="M-7.9 63.5L-65.5 96.7L-65.5 112.9L-7.9 79.7Z" fill="color-mix(in srgb,var(--prod),#000 42%)"></path>
+<path d="M-63.1 31.6L-7.9 63.5L-65.5 96.7L-120.7 64.8Z" fill="var(--prod)"></path>
+<path d="M-63.1 35.4L-14.5 63.5L-65.5 92.9L-114.1 64.8Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"></path></g><g class="">
+<path d="M-55.2 102.6L0.0 134.5L0.0 150.7L-55.2 118.8Z" fill="color-mix(in srgb,var(--dev),#000 22%)"></path>
+<path d="M57.5 101.2L0.0 134.5L0.0 150.7L57.5 117.4Z" fill="color-mix(in srgb,var(--dev),#000 42%)"></path>
+<path d="M2.3 69.4L57.5 101.2L0.0 134.5L-55.2 102.6Z" fill="var(--dev)"></path>
+<path d="M2.3 73.2L51.0 101.3L0.0 130.7L-48.6 102.6Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"></path></g></svg>
+<div>
+<h3>Secondary range</h3><code>pods 100.64.0.0/14</code>
+<p>Extra ranges for Kubernetes pods and services.</p></div></li></ol></div></section>
+<section class="band rules" id="rules">
+<div class="container">
+<h2>The rules live in the database</h2>
+<p>The service checks every write and answers with the exact conflict. PostgreSQL then checks it again, so two pipelines running at the same moment can’t get the same range.</p>
+<div class="rule-list">
+<article>
+<div>
+<h3>Neighbours never overlap</h3>
+<p>Ask for 10.20.0.0/23 while k8s-nodes is there.</p></div>
+<div class="bar" aria-hidden="true"><i class="stage" style="width:100%"></i><i class="taken" style="left:1%;width:48%">k8s-nodes /22</i><i class="taken" style="left:50%;width:24%">data</i><i class="asked" style="left:1%;width:24%">/23</i></div>
+<div class="rule-error"><b>409 CIDR_OVERLAP</b>
+<p>10.20.0.0/23 overlaps subnetwork "k8s-nodes" (10.20.0.0/22)</p></div></article>
+<article>
+<div>
+<h3>Children stay inside</h3>
+<p>Ask for 10.20.99.0/24 in prod.</p></div>
+<div class="bar" aria-hidden="true"><i class="stage" style="width:66%"></i><i class="taken" style="left:1%;width:31%">k8s-nodes</i><i class="taken" style="left:33%;width:16%">data</i><i class="asked" style="left:80%;width:20%">/24</i></div>
+<div class="rule-error"><b>422 CIDR_NOT_CONTAINED</b>
+<p>10.20.99.0/24 is outside stage "prod" (10.20.0.0/21)</p></div></article>
+<article>
+<div>
+<h3>Parents can’t shrink away</h3>
+<p>Halve prod while data is in the second half.</p></div>
+<div class="bar" aria-hidden="true"><i class="stage" style="width:100%"></i><i class="taken" style="left:1%;width:48%">k8s-nodes</i><i class="taken" style="left:50%;width:24%">data</i><i class="asked" style="left:0%;width:50%">prod as a /22</i></div>
+<div class="rule-error"><b>409 CIDR_WOULD_ORPHAN_CHILDREN</b>
+<p>10.20.0.0/22 would leave subnetwork "data" (10.20.4.0/23) outside and 1 more</p></div></article>
+<article>
+<div>
+<h3>Typos get a suggestion</h3>
+<p>Ask for 10.20.7.9/24.</p></div>
+<div class="bar" aria-hidden="true"><i class="stage" style="width:100%"></i><i class="taken" style="left:1%;width:86%">taken</i><i class="asked" style="left:88%;width:12%">/24</i></div>
+<div class="rule-error"><b>422 CIDR_NOT_CANONICAL</b>
+<p>10.20.7.9/24 has host bits set; did you mean 10.20.7.0/24?</p></div></article></div></div></section>
+<section class="band" id="code">
+<div class="container">
+<h2>Keep your address plan in Git</h2>
+<p>Two providers cover the same objects. Give either one a prefix length and the server picks the range.</p>
+<div class="providers">
+<div>
+<h3>OpenTofu and Terraform</h3>
+<div class="code-box"><button class="copy js-only" type="button">Copy</button><pre><span class="comment"># the stage already exists, just look it up</span>
+data "cloudipam_stage" "prod" {
+  block_id = var.block_id
+  name     = <span class="string">"prod"</span>
+}
+
+resource "cloudipam_subnetwork" "checkout" {
+  stage_id      = data.cloudipam_stage.prod.id
+  name          = <span class="string">"checkout"</span>
+  subnet_type   = <span class="string">"internal"</span>
+  prefix_length = <span class="number">24</span>
+}
+
+output "cidr" {
+  value = cloudipam_subnetwork.checkout.cidr
+}</pre></div>
+<dl class="facts">
+<div><dt>Runs</dt><dd>When you apply. Changes made elsewhere are never overwritten, you get a conflict to review.</dd></div>
+<div><dt>Existing networks</dt><dd>Import them, or read them with 9 data sources, including <code>next_available</code> and <code>lookup</code>.</dd></div>
+<div><dt>Works with</dt><dd>OpenTofu 1.6+ and Terraform 1.8+</dd></div>
+<div><dt>Source</dt><dd><a href="https://github.com/Nevana/terraform-provider-cloudipam">terraform-provider-cloudipam</a>, Apache 2.0</dd></div></dl></div>
+<div>
+<h3>Crossplane</h3>
+<div class="code-box"><button class="copy js-only" type="button">Copy</button><pre>apiVersion: ipam.cloudipam.dev/v1alpha1
+kind: Subnetwork
+metadata:
+  name: checkout
+  namespace: team-a
+spec:
+  forProvider:
+    stageIdRef:
+      name: prod       <span class="comment"># a Stage in this namespace</span>
+    name: checkout
+    subnetType: internal
+    prefixLength: <span class="number">24</span>
+<span class="comment"># the range appears in status.atProvider.cidr</span></pre></div>
+<dl class="facts">
+<div><dt>Runs</dt><dd>Continuously in your cluster. It compares every minute and corrects drift.</dd></div>
+<div><dt>Existing networks</dt><dd>Set the policy <code>Observe</code> to read an object without managing it.</dd></div>
+<div><dt>Self-service</dt><dd>A sample composition gives teams a <code>SubnetAllocation</code> with just a stage and a size.</dd></div>
+<div><dt>Works with</dt><dd>Crossplane v2, namespaced resources</dd></div>
+<div><dt>Source</dt><dd><a href="https://github.com/Nevana/provider-cloudipam">provider-cloudipam</a>, Apache 2.0</dd></div></dl></div>
+</div>
+<p class="both"><strong>Both manage</strong> orgs, blocks, stages, subnetworks, secondary ranges, hyperscalers, stage and subnet types, roles, groups, service accounts and their tokens, identity providers and settings.</p>
+<div class="pair">
+<div>
+<h3>On the command line</h3>
+<div class="code-box"><button class="copy js-only" type="button">Copy</button><pre>ipamctl lookup 10.20.4.17
+ipamctl allocate subnetwork --stage "$STAGE" \
+  --prefix 24 --name checkout --type internal
+ipamctl import -f estate.yaml --dry-run</pre></div>
+<p><code>ipamctl</code> runs on Linux, macOS and Windows and prints tables, JSON or YAML.</p></div>
+<div>
+<h3>Over the API</h3>
+<div class="code-box"><button class="copy js-only" type="button">Copy</button><pre>curl -X POST "$IPAM/v1/stages/$STAGE/subnetworks" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"checkout","subnet_type":"internal",
+       "prefix_length":24}'</pre></div>
+<p>Every server publishes its OpenAPI 3.1 contract at <code>/openapi.yaml</code>.</p></div>
+</div></div></section>
+<section class="band product" id="features">
+<div class="container">
+<h2>See what is taken, what is free and what fills up next</h2>
+<div class="captions">
+<p><b>Explorer</b>Click free space in a stage to allocate it on the spot.</p>
+<p><b>Dashboard</b>Arrange the panels yourself: capacity, alerts, the allocation map, a forecast.</p>
+<p><b>Search</b>Type any address and see which network it belongs to.</p></div>
+<div class="shots">
+<div class="desktop"><img class="only-light" src="assets/explorer-light.jpg" width="1920" height="1200" loading="lazy" alt="Explorer with the AWS stage prod open: its subnetworks, allocation bar and free addresses"><img class="only-dark" src="assets/explorer-dark.jpg" width="1920" height="1200" loading="lazy" alt="Explorer with the AWS stage prod open: its subnetworks, allocation bar and free addresses"></div>
+<div class="phone"><img class="only-light" src="assets/phone-light.jpg" width="780" height="1600" loading="lazy" alt="The same address tree on a phone"><img class="only-dark" src="assets/phone-dark.jpg" width="780" height="1600" loading="lazy" alt="The same address tree on a phone"></div></div>
+</div></section>
+<section class="band connections" id="integrations">
+<div class="container">
+<h2>It connects to what you already run</h2>
+<div class="net">
+<div>
+<div class="port-group">
+<h3>Sign in with</h3><ul>
+<li>Google</li>
+<li>Microsoft Entra ID</li>
+<li>Okta</li>
+<li>Auth0</li>
+<li>Keycloak</li>
+<li>GitLab</li>
+<li>Any OIDC provider</li></ul></div>
+<div class="port-group">
+<h3>Automate with</h3><ul>
+<li>OpenTofu</li>
+<li>Terraform</li>
+<li>Crossplane</li>
+<li>ipamctl</li>
+<li>REST API</li></ul></div>
+<div class="port-group">
+<h3>Plan networks for</h3><ul>
+<li>AWS</li>
+<li>Microsoft Azure</li>
+<li>Google Cloud</li>
+<li>STACKIT</li>
+<li>On-prem</li></ul></div>
+<div class="port-group">
+<h3>Run it on</h3><ul>
+<li>Kubernetes with Helm</li>
+<li>Docker Compose</li>
+<li>A single container</li></ul></div></div>
+<div class="hub"><b><svg viewBox="0 0 28 28" fill="#1b4332" aria-hidden="true"><rect x="1" y="1" width="11" height="26" rx="2.5"></rect><rect x="16" y="1" width="11" height="11" rx="2.5"></rect><rect x="16" y="16" width="11" height="11" rx="2.5"></rect></svg>cloud-ipam</b></div>
+<div class="ports-right">
+<div class="port-group">
+<h3>Send alerts to</h3><ul>
+<li>Alertmanager</li>
+<li>Slack</li>
+<li>Microsoft Teams</li>
+<li>Signed JSON webhooks</li></ul></div>
+<div class="port-group">
+<h3>Watch it with</h3><ul>
+<li>Prometheus</li>
+<li>Grafana dashboard</li>
+<li>JSON logs</li></ul></div>
+<div class="port-group">
+<h3>Ship audit logs to</h3><ul>
+<li>Elastic</li>
+<li>Splunk</li>
+<li>NDJSON export</li></ul></div>
+<div class="port-group">
+<h3>Back up to</h3><ul>
+<li>Amazon S3</li>
+<li>Google Cloud Storage</li>
+<li>Azure Blob</li></ul></div></div></div></div></section>
+<section class="band" id="access">
+<div class="container">
+<h2>Decide who may change what, and see who did</h2>
+<div class="access">
+<div>
+<h3>Four roles, or your own</h3>
+<p style="margin:10px 0 26px">Grant a role at any level. Everything below inherits it.</p>
+<div>
+<div class="role"><b>viewer</b>
+<p>reads everything below</p>
+<div style="width:25%;background:var(--read)"></div></div>
+<div class="role"><b>allocator</b>
+<p>also creates and deletes subnetworks and ranges</p>
+<div style="width:50%;background:var(--dev)"></div></div>
+<div class="role"><b>editor</b>
+<p>also manages blocks and stages, and silences alerts</p>
+<div style="width:75%;background:var(--prod)"></div></div>
+<div class="role"><b>owner</b>
+<p>also deletes orgs and grants roles</p>
+<div style="width:100%;background:var(--text)"></div></div></div></div>
+<div>
+<h3>Every change is recorded</h3>
+<p style="margin-top:10px">Database triggers write the entry together with the change, with before and after values.</p>
+<ul class="log">
+<li><time>14:02</time>
+<div>bob <span class="created">created</span> subnetwork checkout<small>aws.acme.internal › aws-main › dev</small></div></li>
+<li><time>13:47</time>
+<div>system:deployment <span class="changed">changed</span> group ipam-owners<small>applied from the Helm values</small></div></li>
+<li><time>11:20</time>
+<div>alice <span class="deleted">deleted</span> subnetwork old-proxy<small>aws.acme.internal › aws-main › prod</small></div></li>
+<li><time>09:05</time>
+<div>bob <span class="created">signed in</span> with Microsoft Entra ID<small></small></div></li>
+<li style="display:block"><small>Example entries</small></li></ul></div></div>
+<ul class="extras">
+<li><b>Capacity forecast</b>Shows when a block or stage will be full, and warns you 30 days ahead.</li>
+<li><b>Trash</b>Deleted orgs, blocks and stages can be restored for 30 days.</li>
+<li><b>Deletion protection</b>New blocks are protected until you say otherwise.</li>
+<li><b>Two-factor sign-in</b>Authenticator apps for local accounts, with recovery codes.</li>
+<li><b>Import with a dry run</b>YAML, JSON or CSV. All problems are listed before anything changes.</li>
+<li><b>Overlap alerts across orgs</b>See when the blocks of two orgs collide, and silence it if NAT handles it.</li></ul>
+</div></section>
+<section class="band start" id="quick-start">
+<div class="container">
+<h2>Try it on your laptop, then run it for everyone</h2>
+<div class="pair">
+<div>
+<h3>Docker Compose</h3>
+<p>PostgreSQL and cloud-ipam on localhost:8080.</p>
+<div class="code-box"><button class="copy js-only" type="button">Copy</button><pre>git clone https://github.com/Nevana/cloudIPAM
+cd cloudIPAM
+docker compose up --build -d
+open http://localhost:8080</pre></div></div>
+<div>
+<h3>Kubernetes with Helm</h3>
+<p>Bring a PostgreSQL 17. The chart adds replicas, migrations and tested backups.</p>
+<div class="code-box"><button class="copy js-only" type="button">Copy</button><pre>helm upgrade --install ipam \
+  oci://ghcr.io/nevana/charts/cloud-ipam \
+  --version &lt;version&gt; -n ipam \
+  --set publicURL=https://ipam.example.com \
+  --set backup.target.bucket=acme-ipam-backups</pre></div></div></div>
+<p class="status"><strong>Where it stands:</strong> cloud-ipam is a prototype with release candidates. The Terraform and Crossplane providers have no release yet, so build those from source for now. The <a href="https://github.com/Nevana/cloudIPAM/blob/main/docs/explanation/limitations.md">known limitations</a> are written down.</p>
+<div class="actions"><a class="btn go" href="https://github.com/Nevana/cloudIPAM/blob/main/docs/tutorials/getting-started.md">Start the tutorial</a><a class="btn alt" href="https://github.com/Nevana/cloudIPAM/blob/main/docs/how-to/install-on-kubernetes.md">Read the Kubernetes guide</a></div>
+</div></section>
+</main>
+<footer>
+<div class="container">
+<div><b>cloud-ipam</b>
+<p>IP address management for multi-cloud estates. Free software under the <a class="inline" href="https://github.com/Nevana/cloudIPAM/blob/main/LICENSE">GNU AGPL-3.0</a>.</p>
+<p>Product names are trademarks of their owners. cloud-ipam is not affiliated with them.</p></div>
+<div><b>Code</b><a href="https://github.com/Nevana/cloudIPAM">Server and web UI</a><a href="https://github.com/Nevana/terraform-provider-cloudipam">Terraform provider</a><a href="https://github.com/Nevana/provider-cloudipam">Crossplane provider</a></div>
+<div><b>Docs</b><a href="https://github.com/Nevana/cloudIPAM/blob/main/docs/README.md">All documentation</a><a href="https://github.com/Nevana/cloudIPAM/blob/main/docs/explanation/architecture.md">Architecture</a><a href="https://github.com/Nevana/cloudIPAM/blob/main/docs/reference/api.md">API</a></div>
+<div><b>Project</b><a href="https://github.com/Nevana/cloudIPAM/issues/new/choose">Open an issue</a><a href="https://github.com/Nevana/cloudIPAM/blob/main/SECURITY.md">Report a vulnerability</a><a href="https://github.com/Nevana/cloudIPAM/blob/main/CHANGELOG.md">Changelog</a></div></div></footer>
+</body>
+</html>

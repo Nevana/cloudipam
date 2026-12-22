@@ -1,0 +1,38 @@
+# Real Elasticsearch, Splunk and Alertmanager for `make test-integrations`, on
+# top of docker-compose.yml (which supplies the database). Ports are on
+# loopback; set IPAM_IT_*_PORT to avoid clashes with another run. Splunk takes
+# a few minutes to start. Splunk has only an amd64 image: Docker honours
+# `platform:`, but nerdctl compose on Apple silicon cannot pull it this way
+# (run the container with `nerdctl run --platform linux/amd64` instead).
+#
+#   docker compose -f docker-compose.yml -f docker-compose.integrations.yml up -d it-elastic it-splunk it-alertmanager
+
+services:
+  it-elastic:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    ports:
+      - "127.0.0.1:${IPAM_IT_ELASTIC_PORT:-19200}:9200"
+
+  it-splunk:
+    image: splunk/splunk:9.3.2
+    environment:
+      SPLUNK_START_ARGS: --accept-license
+      SPLUNK_PASSWORD: ${IPAM_IT_SPLUNK_PASSWORD:-it-splunk-password-1}
+      # Same value as IPAM_LOG_EXPORT_E2E_REAL_SPLUNK_TOKEN in scripts/e2e.sh.
+      SPLUNK_HEC_TOKEN: 11111111-1111-1111-1111-111111111111
+      SPLUNK_HEC_SSL: "false"
+    ports:
+      - "127.0.0.1:${IPAM_IT_SPLUNK_HEC_PORT:-18088}:8088"
+      - "127.0.0.1:${IPAM_IT_SPLUNK_MGMT_PORT:-18089}:8089"
+
+  it-alertmanager:
+    image: prom/alertmanager:v0.28.1
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml"]
+    volumes:
+      - ./test/alertmanager:/etc/alertmanager:ro
+    ports:
+      - "127.0.0.1:${IPAM_IT_ALERTMANAGER_PORT:-19093}:9093"

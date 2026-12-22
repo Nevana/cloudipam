@@ -1,0 +1,30 @@
+{
+  "if": {
+    "properties": {
+      "enabled": {
+        "const": true
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "className": {
+        "minLength": 1
+      }
+    },
+    "if": {
+      "properties": {
+        "protocol": {
+          "const": "HTTPS"
+        }
+      }
+    },
+    "then": {
+      "properties": {
+        "certificateRefs": {
+          "minItems": 1
+        }
+      }
+    }
+  }
+}

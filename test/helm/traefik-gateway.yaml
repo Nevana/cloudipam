@@ -1,0 +1,23 @@
+# Turns on the Gateway API provider of the Traefik that K3s bundles, and lets
+# routes from every namespace attach to its default Gateway
+# (kube-system/traefik-gateway, listener "web" on the Service's port 80).
+# K3s merges this into its own Traefik HelmChart and upgrades Traefik.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+  annotations: {cloud-ipam/managed-by: scripts/helm-k3s.sh}
+spec:
+  valuesContent: |-
+    providers:
+      kubernetesGateway:
+        enabled: true
+    gateway:
+      enabled: true
+      listeners:
+        web:
+          port: 8000
+          protocol: HTTP
+          namespacePolicy:
+            from: All

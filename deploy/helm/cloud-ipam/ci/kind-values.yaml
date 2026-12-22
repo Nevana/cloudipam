@@ -1,0 +1,156 @@
+# Values for scripts/helm-kind-test.sh: the locally built image, an in-cluster
+# PostgreSQL and an S3 server (rclone serve s3 on :9000). Every Secret comes from
+# External Secrets Operator's fake provider (ClusterSecretStore "fake").
+image: {repository: cloud-ipam, tag: kind-test, pullPolicy: Never}
+publicURL: http://ipam.test
+bootstrapAdmin: {email: admin@cloud-ipam.local, existingSecret: ipam-bootstrap}
+api:
+  autoscaling: {enabled: false}
+  replicas: 2
+worker: {replicas: 2}
+settings:
+  alertEvalIntervalSeconds: 30
+  auditRetentionDays: 400
+  dashboardDefaultLayout: [{panel: Alerts, x: 0, "y": 0, w: 12, h: 6}]
+managedSettings:
+  alertmanager_url: http://alertmanager.invalid:9093
+  webhooks:
+    - {name: ops-slack, kind: slack, url_env: IPAM_WEBHOOK_SLACK_URL,
+       events: [alert.firing, alert.resolved], enabled: true}
+extraEnv:
+  - {name: IPAM_WEBHOOK_SLACK_URL, valueFrom: {secretKeyRef: {name: ipam-webhooks, key: slack}}}
+  - {name: IPAM_OIDC_CORP_SECRET, valueFrom: {secretKeyRef: {name: ipam-oidc, key: corp}}}
+iam:
+  identityProviders:
+    - {id: corp, kind: keycloak, display_name: Corp SSO, issuer: "https://sso.example.invalid/realms/corp",
+       client_id: ipam, client_secret_env: IPAM_OIDC_CORP_SECRET}
+  groups:
+    - {name: netops, display_name: Network ops, mappings: [{provider: corp, external_group: netops}],
+       roles: [roles/ipam.editor]}
+  serviceAccounts:
+    - {name: sa-backup, roles: [roles/ipam.viewer], tokenSecret: {secret: ipam-backup-token, key: IPAM_BACKUP_TOKEN}}
+metrics:
+  serviceMonitor: {enabled: false}
+  prometheusRule: {enabled: false}
+  dashboard: {enabled: true}
+gateway:
+  enabled: true
+  parentRefs: [{name: public-gw, sectionName: http}]
+  timeouts: {request: 60s}
+networkPolicy:
+  backupEgress: [{ports: [{port: 9000, protocol: TCP}]}]
+backup:
+  target:
+    type: s3
+    bucket: ipam-backups
+    endpoint: http://s3:9000
+    region: us-east-1
+    credentialsSecret: s3-credentials
+  export: {enabled: true, tokenSecret: ipam-backup-token}
+extraObjects:
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: ipam-db
+      annotations:
+        helm.sh/hook: pre-install,pre-upgrade
+        helm.sh/hook-weight: "-10"
+        helm.sh/hook-delete-policy: before-hook-creation
+    spec:
+      refreshInterval: 1m
+      secretStoreRef: {name: fake, kind: ClusterSecretStore}
+      target: {name: ipam-db, creationPolicy: Orphan}
+      data: [{secretKey: DATABASE_URL, remoteRef: {key: app-url}}]
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: ipam-backup-db
+      annotations:
+        helm.sh/hook: pre-install,pre-upgrade
+        helm.sh/hook-weight: "-10"
+        helm.sh/hook-delete-policy: before-hook-creation
+    spec:
+      refreshInterval: 1m
+      secretStoreRef: {name: fake, kind: ClusterSecretStore}
+      target: {name: ipam-backup-db, creationPolicy: Orphan}
+      data: [{secretKey: DATABASE_URL, remoteRef: {key: app-url}}]
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: ipam-restore-check-db
+      annotations:
+        helm.sh/hook: pre-install,pre-upgrade
+        helm.sh/hook-weight: "-10"
+        helm.sh/hook-delete-policy: before-hook-creation
+    spec:
+      refreshInterval: 1m
+      secretStoreRef: {name: fake, kind: ClusterSecretStore}
+      target: {name: ipam-restore-check-db, creationPolicy: Orphan}
+      data: [{secretKey: DATABASE_URL, remoteRef: {key: restore-url}}]
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: ipam-bootstrap
+      annotations:
+        helm.sh/hook: pre-install,pre-upgrade
+        helm.sh/hook-weight: "-10"
+        helm.sh/hook-delete-policy: before-hook-creation
+    spec:
+      refreshInterval: 1m
+      secretStoreRef: {name: fake, kind: ClusterSecretStore}
+      target: {name: ipam-bootstrap, creationPolicy: Orphan}
+      data: [{secretKey: IPAM_BOOTSTRAP_ADMIN_PASSWORD, remoteRef: {key: admin-password}}]
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: ipam-oidc
+      annotations:
+        helm.sh/hook: pre-install,pre-upgrade
+        helm.sh/hook-weight: "-10"
+        helm.sh/hook-delete-policy: before-hook-creation
+    spec:
+      refreshInterval: 1m
+      secretStoreRef: {name: fake, kind: ClusterSecretStore}
+      target: {name: ipam-oidc, creationPolicy: Orphan}
+      data: [{secretKey: corp, remoteRef: {key: oidc-corp}}]
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: ipam-webhooks
+      annotations:
+        helm.sh/hook: pre-install,pre-upgrade
+        helm.sh/hook-weight: "-10"
+        helm.sh/hook-delete-policy: before-hook-creation
+    spec:
+      refreshInterval: 1m
+      secretStoreRef: {name: fake, kind: ClusterSecretStore}
+      target: {name: ipam-webhooks, creationPolicy: Orphan}
+      data: [{secretKey: slack, remoteRef: {key: webhook-slack}}]
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: ipam-backup-token
+      annotations:
+        helm.sh/hook: pre-install,pre-upgrade
+        helm.sh/hook-weight: "-10"
+        helm.sh/hook-delete-policy: before-hook-creation
+    spec:
+      refreshInterval: 1m
+      secretStoreRef: {name: fake, kind: ClusterSecretStore}
+      target: {name: ipam-backup-token, creationPolicy: Orphan}
+      data: [{secretKey: IPAM_BACKUP_TOKEN, remoteRef: {key: backup-token}}]
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: s3-credentials
+      annotations:
+        helm.sh/hook: pre-install,pre-upgrade
+        helm.sh/hook-weight: "-10"
+        helm.sh/hook-delete-policy: before-hook-creation
+    spec:
+      refreshInterval: 1m
+      secretStoreRef: {name: fake, kind: ClusterSecretStore}
+      target: {name: s3-credentials, creationPolicy: Orphan}
+      data:
+        - {secretKey: AWS_ACCESS_KEY_ID, remoteRef: {key: s3-key}}
+        - {secretKey: AWS_SECRET_ACCESS_KEY, remoteRef: {key: s3-secret}}

@@ -1,0 +1,58 @@
+{{- if .Values.worker.enabled -}}
+{{- $name := include "cloud-ipam.fullname" . -}}
+{{- $sel := dict "root" $ "component" "worker" -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-worker
+  labels: {{- include "cloud-ipam.labels" $sel | nindent 4 }}
+spec:
+  replicas: {{ .Values.worker.replicas }} # one leads (advisory lock), the others stand by
+  {{- with .Values.worker.strategy }}
+  strategy: {{- toYaml . | nindent 4 }}
+  {{- end }}
+  selector:
+    matchLabels: {{- include "cloud-ipam.selectorLabels" $sel | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "cloud-ipam.labels" $sel | nindent 8 }}
+        {{- with .Values.worker.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.scheduling.podAnnotations }}
+      annotations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ $name }}-worker
+      automountServiceAccountToken: false
+      securityContext: {{- include "cloud-ipam.podSecurityContext" (dict "root" $ "uid" 65532) | nindent 8 }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- include "cloud-ipam.podScheduling" (dict "root" $ "c" .Values.worker "component" "worker") | nindent 6 }}
+      containers:
+        - name: ipamd
+          image: {{ include "cloud-ipam.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports: [{name: http, containerPort: 8080}]
+          env: {{- include "cloud-ipam.env" (dict "root" $ "role" "worker") | nindent 12 }}
+          {{- include "cloud-ipam.probes" . | nindent 10 }}
+          resources: {{- toYaml .Values.worker.resources | nindent 12 }}
+          securityContext: {{- include "cloud-ipam.containerSecurityContext" . | nindent 12 }}
+          {{- with .Values.extraVolumeMounts }}
+          volumeMounts: {{- toYaml . | nindent 12 }}
+          {{- end }}
+{{- end }}
+{{- if and .Values.worker.enabled (gt (int .Values.worker.replicas) 1) }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "cloud-ipam.fullname" . }}-worker
+  labels: {{- include "cloud-ipam.labels" (dict "root" $ "component" "worker") | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: {{- include "cloud-ipam.selectorLabels" (dict "root" $ "component" "worker") | nindent 6 }}
+{{- end }}

@@ -1,0 +1,4 @@
+# Files in site/ that must not be published
+.*
+*.md
+wrangler.jsonc

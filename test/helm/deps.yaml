@@ -1,0 +1,61 @@
+# Test dependencies for the Helm chart tests (kind and K3s): PostgreSQL 17 and an
+# S3 server (rclone serve s3, key s3-test / s3-test-secret). Throwaway data in emptyDirs.
+# Roles: ipam/ipam owns database ipam (also the backup role), restore_check/restore
+# owns ipam_restore_check. The bucket is ipam-backups.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: postgres-init}
+data:
+  roles.sql: |
+    CREATE ROLE ipam LOGIN PASSWORD 'ipam';
+    CREATE ROLE restore_check LOGIN PASSWORD 'restore';
+    CREATE DATABASE ipam OWNER ipam;
+    CREATE DATABASE ipam_restore_check OWNER restore_check;
+    GRANT pg_read_all_data TO ipam;
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: postgres}
+spec:
+  selector: {matchLabels: {app: postgres}}
+  template:
+    metadata: {labels: {app: postgres}}
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 999, runAsGroup: 999, fsGroup: 999, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: postgres
+          image: postgres:17
+          env: [{name: POSTGRES_PASSWORD, value: postgres}, {name: PGDATA, value: /var/lib/postgresql/data/pg}]
+          ports: [{containerPort: 5432}]
+          readinessProbe: {exec: {command: [pg_isready, -U, postgres]}}
+          volumeMounts: [{name: data, mountPath: /var/lib/postgresql/data}, {name: run, mountPath: /var/run/postgresql}, {name: init, mountPath: /docker-entrypoint-initdb.d}]
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+      volumes: [{name: data, emptyDir: {}}, {name: run, emptyDir: {}}, {name: init, configMap: {name: postgres-init}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: postgres}
+spec: {selector: {app: postgres}, ports: [{port: 5432}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: s3}
+spec:
+  selector: {matchLabels: {app: s3}}
+  template:
+    metadata: {labels: {app: s3}}
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 1000, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: s3
+          image: rclone/rclone
+          command: [sh, -c, 'mkdir -p /data/ipam-backups && exec rclone serve s3 /data --addr :9000 --auth-key s3-test,s3-test-secret']
+          ports: [{containerPort: 9000}]
+          volumeMounts: [{name: data, mountPath: /data}, {name: tmp, mountPath: /.cache}]
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+      volumes: [{name: data, emptyDir: {}}, {name: tmp, emptyDir: {}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: s3}
+spec: {selector: {app: s3}, ports: [{port: 9000}]}

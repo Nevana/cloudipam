@@ -1,0 +1,1398 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "image",
+    "publicURL",
+    "database"
+  ],
+  "properties": {
+    "api": {
+      "type": "object",
+      "properties": {
+        "autoscaling": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "maxReplicas": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "minReplicas": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "targetCPU": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        },
+        "pdb": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "minAvailable": {
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        },
+        "podLabels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "priorityClassName": {
+          "type": "string"
+        },
+        "replicas": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "resources": {
+          "type": "object"
+        },
+        "serviceAccount": {
+          "type": "object",
+          "properties": {
+            "annotations": {
+              "type": "object"
+            }
+          }
+        },
+        "strategy": {
+          "type": "object"
+        },
+        "terminationGracePeriodSeconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "topologySpread": {
+          "type": [
+            "boolean",
+            "array"
+          ],
+          "items": {
+            "type": "object",
+            "required": [
+              "maxSkew",
+              "topologyKey",
+              "whenUnsatisfiable"
+            ]
+          }
+        }
+      }
+    },
+    "backup": {
+      "type": "object",
+      "required": [
+        "target"
+      ],
+      "properties": {
+        "beforeUpgrade": {
+          "type": "boolean"
+        },
+        "databaseSecret": {
+          "type": "string",
+          "minLength": 1
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "export": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "schedule": {
+              "type": "string"
+            },
+            "tokenSecret": {
+              "type": "string"
+            }
+          }
+        },
+        "images": {
+          "type": "object",
+          "properties": {
+            "azure": {
+              "type": "string"
+            },
+            "curl": {
+              "type": "string"
+            },
+            "gcs": {
+              "type": "string"
+            },
+            "postgres": {
+              "type": "string"
+            },
+            "s3": {
+              "type": "string"
+            }
+          }
+        },
+        "resources": {
+          "type": "object"
+        },
+        "restoreCheck": {
+          "type": "object",
+          "properties": {
+            "databaseSecret": {
+              "type": "string"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "schedule": {
+              "type": "string"
+            },
+            "serviceAccount": {
+              "type": "object",
+              "properties": {
+                "annotations": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "schedule": {
+          "type": "string",
+          "minLength": 9
+        },
+        "scratchSizeLimit": {
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "serviceAccount": {
+          "type": "object",
+          "properties": {
+            "annotations": {
+              "type": "object"
+            }
+          }
+        },
+        "target": {
+          "type": "object",
+          "required": [
+            "type",
+            "bucket"
+          ],
+          "properties": {
+            "azureAccount": {
+              "type": "string"
+            },
+            "bucket": {
+              "type": "string",
+              "minLength": 1
+            },
+            "credentialsSecret": {
+              "type": "string"
+            },
+            "endpoint": {
+              "type": "string"
+            },
+            "prefix": {
+              "type": "string",
+              "pattern": "^(|.*/)$"
+            },
+            "region": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "s3",
+                "gcs",
+                "azure"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "bootstrapAdmin": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string"
+        },
+        "existingSecret": {
+          "type": "string"
+        }
+      }
+    },
+    "containerSecurityContext": {
+      "type": "object"
+    },
+    "database": {
+      "type": "object",
+      "required": [
+        "existingSecret"
+      ],
+      "properties": {
+        "existingSecret": {
+          "type": "string",
+          "minLength": 1
+        },
+        "maxConns": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "extraEnv": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name"
+        ]
+      }
+    },
+    "extraObjects": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "string"
+        ]
+      }
+    },
+    "extraVolumeMounts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "mountPath"
+        ]
+      }
+    },
+    "extraVolumes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name"
+        ]
+      }
+    },
+    "fullnameOverride": {
+      "type": "string"
+    },
+    "gateway": {
+      "type": "object",
+      "properties": {
+        "annotations": {
+          "type": "object"
+        },
+        "create": {
+          "$ref": "#/$defs/gateway-create.json",
+          "type": "object",
+          "properties": {
+            "annotations": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "certificateRefs": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "name"
+                ]
+              }
+            },
+            "className": {
+              "type": "string"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "port": {
+              "type": "integer",
+              "maximum": 65535,
+              "minimum": 1
+            },
+            "protocol": {
+              "type": "string",
+              "enum": [
+                "HTTP",
+                "HTTPS"
+              ]
+            }
+          }
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "hostnames": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "parentRefs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "namespace": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "timeouts": {
+          "type": "object"
+        }
+      }
+    },
+    "iam": {
+      "$ref": "#/$defs/iam.json",
+      "type": "object",
+      "properties": {
+        "groups": {
+          "type": "array"
+        },
+        "identityProviders": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "serviceAccounts": {
+          "type": "array"
+        }
+      }
+    },
+    "image": {
+      "type": "object",
+      "required": [
+        "repository"
+      ],
+      "properties": {
+        "digest": {
+          "type": "string",
+          "pattern": "^(|sha256:[a-f0-9]{64})$"
+        },
+        "pullPolicy": {
+          "type": "string",
+          "enum": [
+            "Always",
+            "IfNotPresent",
+            "Never"
+          ]
+        },
+        "repository": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tag": {
+          "type": "string"
+        }
+      }
+    },
+    "imagePullSecrets": {
+      "type": "array"
+    },
+    "logLevel": {
+      "type": "string",
+      "enum": [
+        "debug",
+        "info",
+        "warn",
+        "error"
+      ]
+    },
+    "managedSettings": {
+      "$ref": "#/$defs/managed-settings.json",
+      "type": "object"
+    },
+    "metrics": {
+      "type": "object",
+      "properties": {
+        "dashboard": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "instanceSelector": {
+              "type": "object",
+              "properties": {
+                "matchLabels": {
+                  "type": "object",
+                  "properties": {
+                    "dashboards": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "label": {
+              "type": "string"
+            },
+            "labelValue": {
+              "type": "string"
+            },
+            "mode": {
+              "type": "string"
+            }
+          }
+        },
+        "prometheusRule": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "labels": {
+              "type": "object"
+            }
+          }
+        },
+        "serviceMonitor": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "interval": {
+              "type": "string"
+            },
+            "labels": {
+              "type": "object"
+            }
+          }
+        },
+        "tokenSecret": {
+          "type": "string"
+        }
+      }
+    },
+    "mfa": {
+      "type": "object",
+      "properties": {
+        "keySecret": {
+          "type": "string"
+        }
+      }
+    },
+    "migrate": {
+      "type": "object",
+      "properties": {
+        "activeDeadlineSeconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "databaseSecret": {
+          "type": "string"
+        },
+        "resources": {
+          "type": "object"
+        }
+      }
+    },
+    "nameOverride": {
+      "type": "string"
+    },
+    "networkPolicy": {
+      "type": "object",
+      "properties": {
+        "apiEgress": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "ports": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "port": {
+                      "type": "integer"
+                    },
+                    "protocol": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "apiFrom": {
+          "type": "array"
+        },
+        "backupEgress": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "ports": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "port": {
+                      "type": "integer"
+                    },
+                    "protocol": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "database": {
+          "type": "object",
+          "properties": {
+            "port": {
+              "type": "integer"
+            },
+            "to": {
+              "type": "array"
+            }
+          }
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "metricsFrom": {
+          "type": "array"
+        },
+        "workerEgress": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "ports": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "port": {
+                      "type": "integer"
+                    },
+                    "protocol": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "podSecurityContext": {
+      "type": "object"
+    },
+    "proxy": {
+      "type": "object",
+      "properties": {
+        "http": {
+          "type": "string",
+          "pattern": "^(|https?://.+)$"
+        },
+        "https": {
+          "type": "string",
+          "pattern": "^(|https?://.+)$"
+        },
+        "noProxy": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^.+$"
+          }
+        }
+      }
+    },
+    "publicURL": {
+      "type": "string",
+      "pattern": "^https?://[^/]+"
+    },
+    "rateLimit": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "ip": {
+          "type": "string"
+        },
+        "principal": {
+          "type": "string"
+        }
+      }
+    },
+    "scheduling": {
+      "type": "object",
+      "properties": {
+        "affinity": {
+          "type": "object"
+        },
+        "nodeSelector": {
+          "type": "object"
+        },
+        "podAnnotations": {
+          "type": "object"
+        },
+        "tolerations": {
+          "type": "array"
+        }
+      }
+    },
+    "seed": {
+      "$ref": "#/$defs/seed.json",
+      "type": "object",
+      "properties": {
+        "account": {
+          "type": "string",
+          "pattern": "^sa-[a-z0-9]([a-z0-9-]{0,56}[a-z0-9])?$"
+        },
+        "data": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "resources": {
+          "type": "object"
+        }
+      }
+    },
+    "service": {
+      "type": "object",
+      "properties": {
+        "annotations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "port": {
+          "type": "integer",
+          "maximum": 65535,
+          "minimum": 1
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "ClusterIP",
+            "NodePort",
+            "LoadBalancer"
+          ]
+        }
+      }
+    },
+    "settings": {
+      "$ref": "#/$defs/settings.json",
+      "type": "object"
+    },
+    "strict": {
+      "description": "fail the render without an https publicURL, trustedProxies, mfa.keySecret, metrics.tokenSecret or bootstrapAdmin.existingSecret",
+      "type": "boolean"
+    },
+    "trustedProxies": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "worker": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "podLabels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "priorityClassName": {
+          "type": "string"
+        },
+        "replicas": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "resources": {
+          "type": "object"
+        },
+        "serviceAccount": {
+          "type": "object",
+          "properties": {
+            "annotations": {
+              "type": "object"
+            }
+          }
+        },
+        "strategy": {
+          "type": "object"
+        },
+        "terminationGracePeriodSeconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "topologySpread": {
+          "type": [
+            "boolean",
+            "array"
+          ],
+          "items": {
+            "type": "object",
+            "required": [
+              "maxSkew",
+              "topologyKey",
+              "whenUnsatisfiable"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "gateway-create.json": {
+      "if": {
+        "properties": {
+          "enabled": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "if": {
+          "properties": {
+            "protocol": {
+              "const": "HTTPS"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "certificateRefs": {
+              "minItems": 1
+            }
+          }
+        },
+        "properties": {
+          "className": {
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "iam.json": {
+      "type": "object",
+      "properties": {
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "description": {
+                "type": "string",
+                "maxLength": 2048
+              },
+              "display_name": {
+                "type": "string",
+                "maxLength": 128
+              },
+              "mappings": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "provider",
+                    "external_group"
+                  ],
+                  "properties": {
+                    "external_group": {
+                      "type": "string",
+                      "maxLength": 256,
+                      "minLength": 1
+                    },
+                    "provider": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"
+              },
+              "roles": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(roles/)?[a-zA-Z0-9._-]{1,64}$"
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "identityProviders": {
+          "type": "array",
+          "items": {
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "kind": {
+                      "const": "entra"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "tenant_id"
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "okta",
+                        "auth0",
+                        "keycloak",
+                        "oidc"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "issuer"
+                  ]
+                }
+              }
+            ],
+            "required": [
+              "id",
+              "kind",
+              "display_name",
+              "client_id",
+              "client_secret_env"
+            ],
+            "properties": {
+              "allowed_domains": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "auto_provision": {
+                "type": "boolean"
+              },
+              "client_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "client_secret_env": {
+                "type": "string",
+                "pattern": "^[A-Z_][A-Z0-9_]{0,127}$"
+              },
+              "display_name": {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "groups_claim": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"
+              },
+              "issuer": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^https?://"
+              },
+              "kind": {
+                "enum": [
+                  "google",
+                  "entra",
+                  "okta",
+                  "auth0",
+                  "keycloak",
+                  "gitlab",
+                  "oidc"
+                ]
+              },
+              "tenant_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "serviceAccounts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^sa-[a-z0-9]([a-z0-9-]{0,56}[a-z0-9])?$"
+              },
+              "roles": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(roles/)?[a-zA-Z0-9._-]{1,64}$"
+                }
+              },
+              "tokenSecret": {
+                "type": "object",
+                "required": [
+                  "secret",
+                  "key"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "secret": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "managed-settings.json": {
+      "description": "fields of PATCH /v1/settings; ipamd checks the cross-field rules at startup",
+      "type": "object",
+      "properties": {
+        "alert_eval_interval_seconds": {
+          "type": "integer",
+          "maximum": 3600,
+          "minimum": 10
+        },
+        "alertmanager_url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^https?://"
+        },
+        "audit_retention_days": {
+          "type": "integer",
+          "maximum": 3650,
+          "minimum": 0
+        },
+        "capacity_exhaustion_alert_days": {
+          "type": "integer",
+          "maximum": 3650,
+          "minimum": 0
+        },
+        "dashboard_default_layout": {
+          "$ref": "#/$defs/managed-settings.json/$defs/dashboardLayout"
+        },
+        "elastic_api_key_env": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^IPAM_LOG_EXPORT_[A-Z0-9_]+$"
+        },
+        "elastic_index": {
+          "type": "string",
+          "minLength": 1
+        },
+        "elastic_url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^https?://"
+        },
+        "log_export_batch_size": {
+          "type": "integer",
+          "maximum": 5000,
+          "minimum": 1
+        },
+        "log_export_interval_seconds": {
+          "type": "integer",
+          "maximum": 3600,
+          "minimum": 1
+        },
+        "protect_new_blocks": {
+          "type": "boolean"
+        },
+        "require_mfa_local_admins": {
+          "type": "boolean"
+        },
+        "splunk_hec_url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^https?://"
+        },
+        "splunk_index": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "splunk_sourcetype": {
+          "type": "string",
+          "minLength": 1
+        },
+        "splunk_token_env": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^IPAM_LOG_EXPORT_[A-Z0-9_]+$"
+        },
+        "trash_retention_days": {
+          "type": "integer",
+          "maximum": 3650,
+          "minimum": 0
+        },
+        "utilization_critical_threshold": {
+          "type": "number",
+          "maximum": 1,
+          "exclusiveMinimum": 0
+        },
+        "utilization_warning_threshold": {
+          "type": "number",
+          "exclusiveMaximum": 1,
+          "exclusiveMinimum": 0
+        },
+        "webhook_allow_private_targets": {
+          "type": "boolean"
+        },
+        "webhooks": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "$ref": "#/$defs/managed-settings.json/$defs/webhook"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "dashboardLayout": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "maxItems": 32,
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "panel",
+              "x",
+              "y",
+              "w",
+              "h"
+            ],
+            "properties": {
+              "h": {
+                "type": "integer",
+                "maximum": 100,
+                "minimum": 1
+              },
+              "panel": {
+                "enum": [
+                  "Total capacity",
+                  "IPv4 utilization",
+                  "IPv6 utilization",
+                  "Active alerts",
+                  "Closest to full",
+                  "Allocation map",
+                  "Alerts",
+                  "Recent changes",
+                  "Stage utilization by type",
+                  "Links",
+                  "Running out soonest",
+                  "Utilization by org",
+                  "Most free space",
+                  "Utilization by hyperscaler",
+                  "Busiest stages",
+                  "Stages without subnetworks",
+                  "Blocks without stages",
+                  "Most active people",
+                  "Sign-ins and tokens"
+                ]
+              },
+              "w": {
+                "type": "integer",
+                "maximum": 12,
+                "minimum": 1
+              },
+              "x": {
+                "type": "integer",
+                "maximum": 11,
+                "minimum": 0
+              },
+              "y": {
+                "type": "integer",
+                "maximum": 1000,
+                "minimum": 0
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "webhook": {
+          "type": "object",
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "json"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "secret_env"
+            ]
+          },
+          "required": [
+            "name",
+            "kind",
+            "url_env"
+          ],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "events": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "alert.firing",
+                  "alert.resolved",
+                  "overlap.detected",
+                  "node.created",
+                  "node.deleted"
+                ]
+              }
+            },
+            "kind": {
+              "enum": [
+                "slack",
+                "teams",
+                "json"
+              ]
+            },
+            "name": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$"
+            },
+            "secret_env": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^IPAM_WEBHOOK_[A-Z0-9_]{1,115}$"
+            },
+            "url_env": {
+              "type": "string",
+              "pattern": "^IPAM_WEBHOOK_[A-Z0-9_]{1,115}$"
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "seed.json": {
+      "if": {
+        "properties": {
+          "enabled": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "settings.json": {
+      "description": "common settings, typed; each one set is managed by the deployment",
+      "type": "object",
+      "properties": {
+        "alertEvalIntervalSeconds": {
+          "type": "integer",
+          "maximum": 3600,
+          "minimum": 10
+        },
+        "auditRetentionDays": {
+          "type": "integer",
+          "maximum": 3650,
+          "minimum": 0
+        },
+        "capacityExhaustionAlertDays": {
+          "type": "integer",
+          "maximum": 3650,
+          "minimum": 0
+        },
+        "dashboardDefaultLayout": {
+          "$ref": "#/$defs/settings.json/$defs/dashboardLayout"
+        },
+        "protectNewBlocks": {
+          "type": "boolean"
+        },
+        "requireMfaLocalAdmins": {
+          "type": "boolean"
+        },
+        "trashRetentionDays": {
+          "type": "integer",
+          "maximum": 3650,
+          "minimum": 0
+        },
+        "utilizationCriticalThreshold": {
+          "type": "number",
+          "maximum": 1,
+          "exclusiveMinimum": 0
+        },
+        "utilizationWarningThreshold": {
+          "type": "number",
+          "exclusiveMaximum": 1,
+          "exclusiveMinimum": 0
+        },
+        "webhookAllowPrivateTargets": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "dashboardLayout": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "maxItems": 32,
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "panel",
+              "x",
+              "y",
+              "w",
+              "h"
+            ],
+            "properties": {
+              "h": {
+                "type": "integer",
+                "maximum": 100,
+                "minimum": 1
+              },
+              "panel": {
+                "enum": [
+                  "Total capacity",
+                  "IPv4 utilization",
+                  "IPv6 utilization",
+                  "Active alerts",
+                  "Closest to full",
+                  "Allocation map",
+                  "Alerts",
+                  "Recent changes",
+                  "Stage utilization by type",
+                  "Links",
+                  "Running out soonest",
+                  "Utilization by org",
+                  "Most free space",
+                  "Utilization by hyperscaler",
+                  "Busiest stages",
+                  "Stages without subnetworks",
+                  "Blocks without stages",
+                  "Most active people",
+                  "Sign-ins and tokens"
+                ]
+              },
+              "w": {
+                "type": "integer",
+                "maximum": 12,
+                "minimum": 1
+              },
+              "x": {
+                "type": "integer",
+                "maximum": 11,
+                "minimum": 0
+              },
+              "y": {
+                "type": "integer",
+                "maximum": 1000,
+                "minimum": 0
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    }
+  }
+}

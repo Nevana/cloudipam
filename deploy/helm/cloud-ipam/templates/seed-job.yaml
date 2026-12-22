@@ -1,0 +1,58 @@
+{{- if .Values.seed.enabled -}}
+{{- $name := include "cloud-ipam.fullname" . -}}
+{{- $sel := dict "root" $ "component" "backup" -}}
+{{- $tok := dict -}}
+{{- range .Values.iam.serviceAccounts }}{{ if eq .name $.Values.seed.account }}{{ $_ := set $tok "ref" .tokenSecret }}{{ end }}{{ end -}}
+{{- $ref := required (printf "seed.account %q must be listed under iam.serviceAccounts with a tokenSecret and a role that may create orgs (roles/ipam.editor)" .Values.seed.account) $tok.ref -}}
+# Imports seed.data after every install and upgrade with on_existing=skip: what is
+# missing is created, what exists is never changed, nothing is deleted. It signs in
+# with the token of the managed service account seed.account (read-only in the UI).
+# The pods carry the backup component label, which the api NetworkPolicy admits.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-seed
+  labels: {{- include "cloud-ipam.labels" $sel | nindent 4 }}
+data:
+  seed.yaml: |
+    {{- .Values.seed.data | nindent 4 }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}-seed
+  labels: {{- include "cloud-ipam.labels" $sel | nindent 4 }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels: {{- include "cloud-ipam.labels" $sel | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext: {{- include "cloud-ipam.podSecurityContext" (dict "root" $ "uid" 999) | nindent 8 }}
+      volumes:
+        - {name: seed, configMap: {name: {{ $name }}-seed}}
+      containers:
+        - name: seed
+          image: {{ .Values.backup.images.curl }}
+          command: [sh, -c]
+          args:
+            - >-
+              curl -fsS --retry 30 --retry-delay 5 --retry-connrefused
+              -X POST -H "Authorization: Bearer $IPAM_SEED_TOKEN"
+              --data-binary @/seed/seed.yaml
+              "$IPAM_URL/v1/import?on_existing=skip&format=yaml"
+          env:
+            - {name: IPAM_URL, value: "http://{{ $name }}-api:{{ .Values.service.port }}"}
+            - name: IPAM_SEED_TOKEN
+              valueFrom: {secretKeyRef: {name: {{ $ref.secret }}, key: {{ $ref.key }}}}
+          volumeMounts: [{name: seed, mountPath: /seed, readOnly: true}]
+          resources: {{- toYaml .Values.seed.resources | nindent 12 }}
+          securityContext: {{- include "cloud-ipam.containerSecurityContext" . | nindent 12 }}
+{{- end }}

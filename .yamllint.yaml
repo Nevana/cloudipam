@@ -1,0 +1,14 @@
+extends: default
+
+rules:
+  # Compose, GitHub Actions and Helm value files do not need a leading "---".
+  document-start: disable
+  # GitHub Actions uses the bare key "on:".
+  truthy:
+    allowed-values: ["true", "false", "on"]
+  # Keep the inline "# comment" style the existing files use.
+  comments:
+    min-spaces-from-content: 1
+  # Compose image lines and long descriptions exceed 80 columns.
+  line-length:
+    max: 120

@@ -1,0 +1,137 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A new push to a pull request cancels its previous run; every main commit
+# keeps its own run (the group is its commit: a shared one would drop pending
+# runs), because a merge publishes a pre-release.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # Docs-only pull requests skip the slow suites; lint and helm-lint still run.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+      ui: ${{ steps.diff.outputs.ui }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+        run: |
+          code=true
+          if [[ $EVENT == pull_request ]] \
+            && ! grep -qvE '\.md$|^docs/' <<<"$(git diff --name-only "origin/$BASE...HEAD")"; then
+            code=false
+          fi
+          # The UI test runs on every push to main, and on pull requests that touch it.
+          ui=true
+          if [[ $EVENT == pull_request ]] \
+            && ! grep -qE '^(web/|test/e2e/|scripts/e2e\.sh)' <<<"$(git diff --name-only "origin/$BASE...HEAD")"; then
+            ui=false
+          fi
+          echo "code=$code" >>"$GITHUB_OUTPUT"
+          echo "ui=$ui" >>"$GITHUB_OUTPUT"
+
+  test:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0 # `git describe` for the build version
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+      - run: make check
+      - run: make test-godb
+      - run: make test-sql
+      - run: make test-e2e
+      - if: always()
+        run: make down
+
+  # Playwright UI test: on every push to main and on pull requests that touch the UI.
+  ui:
+    needs: changes
+    if: needs.changes.outputs.ui == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/pw" playwright
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          echo "PLAYWRIGHT_MODULE=$RUNNER_TEMP/pw/node_modules/playwright" >>"$GITHUB_ENV"
+      - run: make test-ui
+      - if: always()
+        run: make down
+
+  helm:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          install_only: true
+      - run: make helm-lint
+      # kind is slow: only after a merge.
+      - if: github.event_name == 'push'
+        run: make test-helm CONTAINER=docker
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0 # commitlint reads the pull request's commits
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: make lint-install
+      - run: make lint
+      - if: github.event_name == 'pull_request'
+        run: >-
+          make lint-commits
+          COMMITLINT_FROM=${{ github.event.pull_request.base.sha }}
+          COMMITLINT_TO=${{ github.event.pull_request.head.sha }}
+
+  # Merge to main: publish a signed pre-release (X.Y.Z-dev.N) once everything passed.
+  prerelease:
+    needs: [test, ui, helm, lint]
+    if: github.event_name == 'push'
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+    uses: ./.github/workflows/release.yml
+    with:
+      prerelease: true

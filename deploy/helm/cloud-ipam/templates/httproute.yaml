@@ -1,0 +1,23 @@
+{{- $name := include "cloud-ipam.fullname" . -}}
+{{- $host := urlParse .Values.publicURL | dig "host" "" | splitList ":" | first -}}
+{{- with .Values.gateway }}
+{{- if .enabled }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ $name }}
+  labels: {{- include "cloud-ipam.labels" (dict "root" $ "component" "api") | nindent 4 }}
+  {{- with .annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  parentRefs: {{- toYaml (ternary (list (dict "name" $name)) .parentRefs .create.enabled) | nindent 4 }}
+  hostnames: {{- toYaml (default (list $host) .hostnames) | nindent 4 }}
+  rules:
+    - matches: [{path: {type: PathPrefix, value: /}}]
+      backendRefs: [{name: {{ $name }}-api, port: {{ $.Values.service.port }}}]
+      {{- with .timeouts }}
+      timeouts: {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}
+{{- end }}

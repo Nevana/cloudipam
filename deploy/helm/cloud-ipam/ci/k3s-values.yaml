@@ -1,0 +1,26 @@
+# Values for scripts/helm-k3s.sh: Rancher Desktop's K3s, served through its
+# bundled Traefik as the Gateway API implementation (Gateway traefik-gateway,
+# listener web). publicURL and the image are set by the script.
+image: {repository: cloud-ipam, tag: k3s, pullPolicy: Never}
+bootstrapAdmin: {email: admin@cloud-ipam.local, existingSecret: ipam-bootstrap}
+api:
+  autoscaling: {enabled: false}
+  replicas: 2
+worker: {replicas: 2}
+metrics:
+  serviceMonitor: {enabled: false}
+  prometheusRule: {enabled: false}
+  dashboard: {enabled: false}
+gateway:
+  enabled: true
+  parentRefs: [{name: traefik-gateway, namespace: kube-system, sectionName: web}]
+  timeouts: {request: 120s}
+networkPolicy:
+  backupEgress: [{ports: [{port: 9000, protocol: TCP}]}]
+backup:
+  target:
+    type: s3
+    bucket: ipam-backups
+    endpoint: http://s3:9000
+    region: us-east-1
+    credentialsSecret: s3-credentials

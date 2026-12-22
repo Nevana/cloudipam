@@ -1,0 +1,59 @@
+# cloud-ipam local stack.
+#
+#   docker compose up --build                         # PostgreSQL + IPAM on :8080
+#
+# Override the database password with IPAM_DB_PASSWORD in your shell or .env.
+
+name: cloud-ipam
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ipam
+      POSTGRES_USER: ipam
+      POSTGRES_PASSWORD: ${IPAM_DB_PASSWORD:-ipam}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # Loopback only, so `make dev` can run ipamd natively against it.
+    ports:
+      - "127.0.0.1:${IPAM_DB_PORT:-5432}:5432"
+
+  ipam:
+    build:
+      context: .
+      args:
+        VERSION: ${IPAM_VERSION:-dev}
+    image: cloud-ipam:${IPAM_VERSION:-dev}
+    restart: unless-stopped
+    # No depends_on or compose health checks (nerdctl ignores them): ipamd
+    # retries until the database answers, and the image has its own HEALTHCHECK.
+    environment:
+      IPAM_DATABASE_URL: postgres://ipam:${IPAM_DB_PASSWORD:-ipam}@db:5432/ipam?sslmode=disable
+      IPAM_LISTEN_ADDR: ":8080"
+      IPAM_LOG_LEVEL: info
+      IPAM_PUBLIC_URL: ${IPAM_PUBLIC_URL:-http://localhost:8080}
+      # First start only: creates the super admin if none exists. Change the
+      # password after signing in (or set IPAM_ADMIN_PASSWORD in .env).
+      IPAM_BOOTSTRAP_ADMIN_EMAIL: ${IPAM_ADMIN_EMAIL:-admin@cloud-ipam.local}
+      IPAM_BOOTSTRAP_ADMIN_PASSWORD: ${IPAM_ADMIN_PASSWORD:-change-me-on-first-login}
+      # Client secrets for federated sign-in, referenced by name from the
+      # identity provider settings (never stored in the database).
+      IPAM_OIDC_GOOGLE_SECRET: ${IPAM_OIDC_GOOGLE_SECRET:-}
+      IPAM_OIDC_ENTRA_SECRET: ${IPAM_OIDC_ENTRA_SECRET:-}
+      IPAM_METRICS_TOKEN: ${IPAM_METRICS_TOKEN:-}
+      IPAM_MFA_KEY: ${IPAM_MFA_KEY:-}
+      # Audit log export tokens, referenced by name from the global settings.
+      IPAM_LOG_EXPORT_ELASTIC_API_KEY: ${IPAM_LOG_EXPORT_ELASTIC_API_KEY:-}
+      IPAM_LOG_EXPORT_SPLUNK_TOKEN: ${IPAM_LOG_EXPORT_SPLUNK_TOKEN:-}
+    ports:
+      # Loopback by default: the stack ships a well-known admin password. Set
+      # IPAM_HTTP_BIND=0.0.0.0 to expose it on purpose.
+      - "${IPAM_HTTP_BIND:-127.0.0.1}:${IPAM_HTTP_PORT:-8080}:8080"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges"]
+
+volumes:
+  pgdata:

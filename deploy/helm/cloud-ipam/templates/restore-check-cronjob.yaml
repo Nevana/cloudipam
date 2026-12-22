@@ -1,0 +1,88 @@
+{{- if and .Values.backup.enabled .Values.backup.restoreCheck.enabled -}}
+{{- $name := include "cloud-ipam.fullname" . -}}
+{{- $b := .Values.backup -}}
+{{- $csc := include "cloud-ipam.containerSecurityContext" . -}}
+{{- $sel := dict "root" $ "component" "restore-check" -}}
+# Weekly proof that the newest dump restores: fetch it, restore it into a
+# scratch database, migrate it with this release's ipamd, check it, wipe it.
+# IpamRestoreCheckStale fires when no run succeeded for 8 days.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $name }}-restore-check
+  labels: {{- include "cloud-ipam.labels" $sel | nindent 4 }}
+spec:
+  schedule: {{ $b.restoreCheck.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels: {{- include "cloud-ipam.labels" $sel | nindent 12 }}
+        spec:
+          serviceAccountName: {{ $name }}-restore-check
+          restartPolicy: Never
+          securityContext: {{- include "cloud-ipam.podSecurityContext" (dict "root" $ "uid" 999) | nindent 12 }}
+          {{- with .Values.imagePullSecrets }}
+          imagePullSecrets: {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumes:
+            - {name: backup, emptyDir: {sizeLimit: {{ $b.scratchSizeLimit }}}}
+            - {name: tmp, emptyDir: {}}
+          initContainers:
+            - name: fetch
+              image: {{ include "cloud-ipam.storageImage" . }}
+              command: [sh, -c]
+              args: [{{ include "cloud-ipam.fetchLatest" . | quote }}]
+              env: {{- include "cloud-ipam.storageEnv" . | nindent 16 }}
+              {{- include "cloud-ipam.storageEnvFrom" . | nindent 14 }}
+              volumeMounts: [{name: backup, mountPath: /backup}, {name: tmp, mountPath: /tmp}]
+              resources: {{- toYaml $b.resources | nindent 16 }}
+              securityContext: {{- $csc | nindent 16 }}
+            - name: restore
+              image: {{ $b.images.postgres }}
+              command: [sh, -c]
+              # --no-owner makes this role own everything, so DROP OWNED wipes the previous run.
+              args: ['ls /backup/*.dump && psql -v ON_ERROR_STOP=1 -q "$DATABASE_URL" -c "DROP OWNED BY CURRENT_USER" && pg_restore -d "$DATABASE_URL" --no-owner --no-privileges --exit-on-error /backup/*.dump']
+              env:
+                - name: DATABASE_URL
+                  valueFrom: {secretKeyRef: {name: {{ $b.restoreCheck.databaseSecret }}, key: DATABASE_URL}}
+              volumeMounts: [{name: backup, mountPath: /backup}]
+              resources: {{- toYaml $b.resources | nindent 16 }}
+              securityContext: {{- $csc | nindent 16 }}
+            - name: migrate # the dump must migrate under this release
+              image: {{ include "cloud-ipam.image" . }}
+              args: [migrate]
+              env:
+                - name: IPAM_DATABASE_URL
+                  valueFrom: {secretKeyRef: {name: {{ $b.restoreCheck.databaseSecret }}, key: DATABASE_URL}}
+              resources: {{- toYaml .Values.migrate.resources | nindent 16 }}
+              securityContext: {{- $csc | nindent 16 }}
+          containers:
+            - name: verify
+              image: {{ $b.images.postgres }}
+              command: [sh, -c]
+              args:
+                - |
+                  set -eu
+                  trap 'psql -q "$DATABASE_URL" -c "DROP OWNED BY CURRENT_USER"' EXIT # the copy holds password hashes
+                  f=$(ls /backup/*.dump); m=${f##*-m}; m=${m%.dump}
+                  q() { psql -v ON_ERROR_STOP=1 -Atq "$DATABASE_URL" -c "$1"; }
+                  echo "restored $f"
+                  q "SELECT 'orgs', count(*) FROM ipam.orgs UNION ALL SELECT 'blocks', count(*) FROM ipam.ip_blocks
+                     UNION ALL SELECT 'stages', count(*) FROM ipam.stages UNION ALL SELECT 'subnetworks', count(*) FROM ipam.subnetworks
+                     UNION ALL SELECT 'users', count(*) FROM ipam.users UNION ALL SELECT 'audit events', count(*) FROM ipam.audit_log"
+                  [ "$(q 'SELECT count(*) FROM ipam.users WHERE is_super_admin')" -gt 0 ] || { echo "FAIL: no super admin"; exit 1; }
+                  [ "$(q 'SELECT max(version) FROM schema_migrations')" -ge "$m" ] || { echo "FAIL: schema older than m$m"; exit 1; }
+                  echo PASS
+              env:
+                - name: DATABASE_URL
+                  valueFrom: {secretKeyRef: {name: {{ $b.restoreCheck.databaseSecret }}, key: DATABASE_URL}}
+              volumeMounts: [{name: backup, mountPath: /backup}]
+              resources: {{- toYaml $b.resources | nindent 16 }}
+              securityContext: {{- $csc | nindent 16 }}
+{{- end }}

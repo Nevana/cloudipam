@@ -1,0 +1,8 @@
+apiVersion: v2
+name: cloud-ipam
+description: IP address management for cloud estates. API, worker, migrations and backups from one image.
+type: application
+version: 0.1.0 # chart SemVer
+appVersion: "0.1.0" # ipamd version, the default image tag
+home: https://github.com/Nevana/cloudIPAM
+sources: [https://github.com/Nevana/cloudIPAM]

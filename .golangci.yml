@@ -1,0 +1,12 @@
+version: "2"
+
+# The default set (errcheck, govet, ineffassign, staticcheck, unused) plus gosec,
+# since the code handles auth, IAM and untrusted CIDR and transfer input.
+linters:
+  enable:
+    - gosec
+  exclusions:
+    rules:
+      # Test tooling: it redirects and serves without timeouts on purpose.
+      - path: test/fakeidp/
+        linters: [gosec]

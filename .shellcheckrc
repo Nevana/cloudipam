@@ -1,0 +1,2 @@
+# SC2016: the check() helpers pass single-quoted command strings on purpose; they are expanded later.
+disable=SC2016

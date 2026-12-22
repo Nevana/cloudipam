@@ -1,0 +1,19 @@
+{{- $name := include "cloud-ipam.fullname" . -}}
+# helm test: the api answers /readyz (database reachable, no migration pending).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ $name }}-smoke
+  labels: {{- include "cloud-ipam.labels" (dict "root" $ "component" "test") | nindent 4 }}
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext: {{- include "cloud-ipam.podSecurityContext" (dict "root" $ "uid" 100) | nindent 4 }}
+  containers:
+    - name: readyz
+      image: {{ .Values.backup.images.curl }}
+      args: [-fsS, --retry, "10", --retry-all-errors, "http://{{ $name }}-api:{{ .Values.service.port }}/readyz"]
+      securityContext: {{- include "cloud-ipam.containerSecurityContext" . | nindent 8 }}

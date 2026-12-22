@@ -1,0 +1,68 @@
+name: Task
+description: Docs, CI, build, release, refactoring or performance work
+title: "<type>(<scope>): <what it does, imperative, lowercase>"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Title: `<type>(<scope>): <description>` like a Conventional Commit.
+        Types: `docs`, `ci`, `build`, `refactor`, `perf`, `test`, `chore`.
+        Example: `docs(release): document the upgrade compatibility policy`.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What is missing or wrong today, and why it matters.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: textarea
+    id: out_of_scope
+    attributes:
+      label: Out of scope
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      value: |
+        - [ ] ...
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Implementation notes
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        [API, UI, IAM, Import/export, Audit, Database/migrations, Integrations,
+         CLI, Deployment, Release, Docs, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: dor
+    attributes:
+      label: Definition of Ready
+      value: |
+        - [ ] Problem and proposed solution are clear and agreed
+        - [ ] Acceptance criteria are complete and testable
+        - [ ] Dependencies on other issues are resolved or named
+        - [ ] Not on hold
+  - type: textarea
+    id: dod
+    attributes:
+      label: Definition of Done
+      description: Remove the lines that do not apply, then tick the rest before closing.
+      value: |
+        - [ ] All acceptance criteria are met
+        - [ ] `make check` and `make lint` pass
+        - [ ] Changed workflows pass `make lint-actions` and ran once on a branch or tag
+        - [ ] Docs in `docs/` updated
+        - [ ] Conventional Commits; `make lint-commits` passes

@@ -1,0 +1,10 @@
+DROP TRIGGER IF EXISTS subnetworks_off_secondaries     ON ipam.subnetworks;
+DROP TRIGGER IF EXISTS secondary_ranges_off_primary    ON ipam.secondary_ranges;
+DROP TRIGGER IF EXISTS stages_contains_children        ON ipam.stages;
+DROP TRIGGER IF EXISTS ip_blocks_contains_children     ON ipam.ip_blocks;
+DROP TRIGGER IF EXISTS subnetworks_within_parent       ON ipam.subnetworks;
+DROP TRIGGER IF EXISTS stages_within_parent            ON ipam.stages;
+DROP FUNCTION IF EXISTS ipam.enforce_primary_off_secondaries();
+DROP FUNCTION IF EXISTS ipam.enforce_secondary_off_primary();
+DROP FUNCTION IF EXISTS ipam.enforce_children_within();
+DROP FUNCTION IF EXISTS ipam.enforce_within_parent();

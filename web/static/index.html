@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en" data-theme="forest" data-mode="dark" data-density="comfortable" data-hints="on" data-cvd="off" data-contrast="normal" data-view="detailed">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>cloud-ipam</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%234f46e5'/%3E%3Cpath d='M4 4.5h3v7H4zM9 4.5h3v3H9zM9 8.5h3v3H9z' fill='%23fff'/%3E%3C/svg%3E">
+  <script src="/boot.js"></script>
+  <link rel="stylesheet" href="/app.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand home" href="/dashboard" data-tip="Home: the dashboard (g s)">
+      <span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="brand-name">cloud-ipam</span>
+    </a>
+    <nav class="views" aria-label="views">
+      <a href="/dashboard" data-view="status" class="active" title="Dashboard (g s)">Dashboard</a>
+      <a href="/explorer" data-view="tree" title="Explorer (g t)">Explorer</a>
+      <a href="/activity" data-view="activity" title="Activity (g h)">Activity</a>
+      <a href="/admin" data-view="admin" title="Admin (g a)">Admin</a>
+      <a href="/api" data-view="api" title="API reference: endpoints and OpenAPI schemas (g o)">API</a>
+    </nav>
+    <button id="palette-btn" class="search" title="Search an IP, CIDR or name" aria-label="Search an IP, CIDR or name">
+      <span class="search-icon" aria-hidden="true"></span>
+      <span>Search IP, CIDR or name</span>
+      <kbd>/</kbd>
+    </button>
+    <div class="status">
+      <button id="view-switch" class="view-switch" type="button" role="switch" aria-checked="false" aria-label="Zen mode" data-tip="Zen mode: only the essentials. Standard shows every detail."><span class="view-label" aria-hidden="true"><span class="l-std">Standard</span><span class="l-zen">Zen</span></span><span class="track" aria-hidden="true"><span class="thumb"></span></span></button>
+      <button id="alerts-pill" class="bell" aria-label="Alerts" data-tip="Active capacity and overlap alerts. Click for the list."><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8a5 5 0 0 1 10 0c0 4 1.5 5.5 1.5 5.5h-13S5 12 5 8z"/><path d="M8.3 16a1.8 1.8 0 0 0 3.4 0"/></svg><span class="bell-n" hidden></span></button>
+      <button id="user-btn" class="avatar" title="Account" aria-label="Account" aria-haspopup="menu"></button>
+      <script src="/topbar.js"></script>
+    </div>
+  </header>
+
+  <main>
+    <section id="view-tree" class="view tree-view">
+      <aside class="pane tree-pane">
+        <div class="pane-head">
+          <div class="filter-box">
+            <input id="filter" type="search" placeholder="Filter by name or CIDR" aria-label="Filter the tree by name or CIDR" autocomplete="off" spellcheck="false">
+            <button id="tree-filter-toggle" type="button" class="btn small icon" aria-label="More filters" title="Filter by labels, region, stage type or address family" aria-expanded="false" aria-controls="tree-filter-panel"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3.5h12M4.5 8h7M7 12.5h2"/></svg><b class="count" hidden></b></button>
+          </div>
+          <div class="seg-btns" role="group" aria-label="Expand or collapse the tree">
+            <button id="expand-all" class="btn small icon" aria-label="Expand all" title="Expand every org, block and stage (+)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l4 4 4-4M4 9l4 4 4-4"/></svg></button>
+            <button id="collapse-all" class="btn small icon" aria-label="Collapse all" title="Collapse everything down to the orgs (-)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12l4-4 4 4M4 7l4-4 4 4"/></svg></button>
+          </div>
+          <button id="import-btn" class="btn small" title="Import from a YAML, JSON or CSV file (I)">Import</button>
+          <button id="new-org" class="btn small" title="New org (N)">New org</button>
+        </div>
+        <div id="tree-filters" class="tree-filters"></div>
+        <div id="tree-filter-panel" class="tree-filter-panel" hidden>
+          <input id="tf-label" type="search" placeholder="Labels: team=payments,env!=dev" aria-label="Labels (all must match: key, key=value or key!=value)" autocomplete="off" spellcheck="false">
+          <input id="tf-region" type="search" placeholder="Region, e.g. eu-central-1" aria-label="Region" autocomplete="off" spellcheck="false">
+          <nav id="tree-filter-nav" class="admin-nav" aria-label="Explorer filters"></nav>
+        </div>
+        <div id="tree" class="tree" role="tree" tabindex="0" aria-label="IPAM hierarchy"></div>
+      </aside>
+      <div class="splitter" role="separator" aria-orientation="vertical" aria-label="Resize the tree" aria-valuemin="0" aria-valuemax="100" tabindex="0" title="Drag to resize, double-click to reset"></div>
+      <section id="detail" class="pane detail-pane" aria-label="Details"></section>
+    </section>
+
+    <section id="view-status" class="view status-view" hidden>
+      <div id="status-body" class="pane status-body" aria-live="polite"></div>
+    </section>
+
+    <section id="view-activity" class="view activity-view" hidden>
+      <aside class="admin-side act-side">
+        <div class="sheet-head"><b>Filters</b><button type="button" class="btn small" id="act-filters-done">Done</button></div>
+        <label class="act-search"><span class="search-icon" aria-hidden="true"></span><input id="activity-search" type="search" placeholder="Search names or ids" aria-label="Search activity" autocomplete="off" spellcheck="false"></label>
+        <input id="activity-actor" type="search" placeholder="Person" aria-label="Person" autocomplete="off" spellcheck="false">
+        <nav id="activity-nav" class="admin-nav" aria-label="Activity filters"></nav>
+      </aside>
+      <div class="pane activity-body">
+        <div class="act-col">
+          <div class="dash-head act-head"><div><h1>Activity</h1><p class="act-sub">Every change you can see, newest first. Click one for its details.</p></div><div class="activity-filters" id="activity-filters"></div></div>
+          <div id="activity-body"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-api" class="view api-view" hidden>
+      <aside class="pane api-side">
+        <div class="pane-head">
+          <input id="api-filter" type="search" placeholder="Filter endpoints and schemas" autocomplete="off" spellcheck="false">
+        </div>
+        <nav id="api-nav" class="api-nav" aria-label="API reference"></nav>
+      </aside>
+      <div class="splitter" role="separator" aria-orientation="vertical" aria-label="Resize the list" aria-valuemin="0" aria-valuemax="100" tabindex="0" title="Drag to resize, double-click to reset"></div>
+      <section id="api-body" class="pane api-body" aria-live="polite"></section>
+    </section>
+
+    <section id="view-admin" class="view admin-view" hidden>
+      <aside class="admin-side">
+        <input id="admin-search" type="search" placeholder="Search settings" autocomplete="off" spellcheck="false" aria-label="Search settings">
+        <nav id="admin-nav" class="admin-nav" aria-label="Admin sections"></nav>
+      </aside>
+      <div id="admin-body" class="pane admin-body"></div>
+    </section>
+  </main>
+
+  <footer class="statusbar">
+    <button id="health" class="health" data-tip="Checking the server…"><span class="dot"></span><span class="health-t">Server …</span></button>
+    <span id="sb-left">Connecting…</span>
+    <span id="sb-right" class="faint">j/k move · h/l fold · n new · e edit · x delete · / search · g s dashboard · g h activity · g o API · , settings · ? help</span>
+  </footer>
+
+  <div id="login-screen" class="login-screen" hidden>
+    <div class="login-card">
+      <div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span><span class="brand-name">cloud-ipam</span></div>
+      <h1>Sign in</h1>
+      <div id="login-error" class="problem" hidden></div>
+      <div id="login-federated" class="login-federated"></div>
+      <div id="login-divider" class="login-divider" hidden><span>or with a local account</span></div>
+      <form id="login-form" autocomplete="on">
+        <label>Email<input name="email" type="email" autocomplete="username" required></label>
+        <label>Password<span class="reveal-wrap"><input name="password" type="password" autocomplete="current-password" required><button type="button" class="reveal" aria-pressed="false">Show</button></span></label>
+        <label class="check"><input name="remember" type="checkbox"> Remember me on this device</label>
+        <button class="btn primary" type="submit">Sign in</button>
+      </form>
+      <form id="mfa-form" autocomplete="off" hidden>
+        <label>Code from your authenticator app<input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" spellcheck="false" required></label>
+        <div class="help">Lost your device? Enter a recovery code instead.</div>
+        <button class="btn primary" type="submit">Verify</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="user-menu" class="menu" role="menu" hidden></div>
+  <dialog id="modal"></dialog>
+  <div id="toasts"></div>
+</body>
+</html>

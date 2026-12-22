@@ -1,0 +1,7 @@
+---
+label-schema:
+  org.opencontainers.image.title: text
+  org.opencontainers.image.description: text
+  org.opencontainers.image.version: semver
+  org.opencontainers.image.source: url
+  org.opencontainers.image.licenses: spdx

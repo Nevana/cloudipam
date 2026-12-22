@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://github.com/Nevana/cloudIPAM/blob/main/docs/README.md
+    about: Tutorials, how-to guides and reference. Your answer may be there already.
+  - name: Security vulnerability
+    url: https://github.com/Nevana/cloudIPAM/security/policy
+    about: Do not open a public issue. Follow SECURITY.md to report it privately.

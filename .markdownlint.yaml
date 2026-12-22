@@ -1,0 +1,8 @@
+# Line length: prose is wrapped at 80; code blocks and tables are not,
+# since ASCII diagrams, commands and wide tables cannot be wrapped.
+MD013:
+  code_blocks: false
+  tables: false
+
+# Inline HTML is allowed in Markdown files (see AGENTS.md).
+MD033: false
