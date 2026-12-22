@@ -2307,7 +2307,12 @@ paths:
     get:
       tags: [iam]
       operationId: listUsers
-      summary: List users (any signed-in user, for member pickers)
+      summary: List users (super admins, or users who can grant access)
+      description: >
+        Backs the access-policy member picker. Open to super admins and to
+        anyone who holds `ipam.iam.setPolicy` on any resource; other signed-in
+        users get `403`, so the directory is not exposed to users with no
+        access to grant.
       parameters:
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
@@ -2325,6 +2330,7 @@ paths:
                     required: [items]
                     properties:
                       items: { type: array, items: { $ref: '#/components/schemas/User' } }
+        '403': { $ref: '#/components/responses/PermissionDenied' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
     post:
       tags: [iam]
@@ -2419,6 +2425,10 @@ paths:
       tags: [iam]
       operationId: listGroups
       summary: List groups with members and IdP mappings
+      description: >
+        Open to super admins and to anyone who holds `ipam.iam.setPolicy` on
+        any resource (for the access-policy member picker); other signed-in
+        users get `403`.
       responses:
         '200':
           description: Groups
@@ -2429,6 +2439,7 @@ paths:
                 required: [items]
                 properties:
                   items: { type: array, items: { $ref: '#/components/schemas/Group' } }
+        '403': { $ref: '#/components/responses/PermissionDenied' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
     post:
       tags: [iam]

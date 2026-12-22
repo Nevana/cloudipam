@@ -161,6 +161,9 @@ expect(ua, "missing org looks the same", "GET", "/v1/orgs/00000000-0000-0000-000
 expect(ua, "alice reads subnet (inherited)", "GET", f"/v1/subnetworks/{net['id']}")
 expect(ua, "alice cannot create block", "POST", f"/v1/orgs/{orgA['id']}/blocks", {"name": "x", "cidr": "10.1.0.0/16"}, 403, "PERMISSION_DENIED")
 expect(ua, "alice cannot create org", "POST", "/v1/orgs", {"name": "c.acme", "hyperscaler": "aws"}, 403, "PERMISSION_DENIED")
+# A plain reader (no setPolicy anywhere) must not enumerate the account directory.
+expect(ua, "viewer cannot list the user directory", "GET", "/v1/iam/users", status=403, code="PERMISSION_DENIED")
+expect(ua, "viewer cannot list groups", "GET", "/v1/iam/groups", status=403, code="PERMISSION_DENIED")
 b, _ = expect(ua, "alice tree", "GET", "/v1/tree")
 check("  tree has only org A, not limited", [n["name"] for n in b["nodes"]] == ["a.acme"] and not b["nodes"][0].get("limited"), b)
 b, _ = expect(ua, "alice lookup in org B space", "GET", "/v1/lookup?q=10.9.1.1")
@@ -361,6 +364,10 @@ expect(ua, "alice grants bob viewer on dev", "PUT", "/v1/iam/policy",
        {"resource": {"kind": "stage", "id": dev["id"]}, "etag": pol["etag"],
         "bindings": [{"role": "roles/ipam.viewer", "members": [{"type": "user", "id": bob["id"]}]}]})
 expect(ub, "bob now reads dev", "GET", f"/v1/stages/{dev['id']}")
+# As a delegated access admin (owner on the block), alice may now read the
+# directory to pick members for the policies she manages.
+expect(ua, "access admin lists the user directory", "GET", "/v1/iam/users")
+expect(ua, "access admin lists groups", "GET", "/v1/iam/groups")
 expect(ua, "alice cannot touch org policy", "PUT", "/v1/iam/policy",
        {"resource": {"kind": "org", "id": orgA["id"]}, "bindings": []}, 403, "PERMISSION_DENIED")
 expect(ua, "alice cannot grant at root", "PUT", "/v1/iam/policy", {"resource": {"kind": "root"}, "bindings": []}, 403, "PERMISSION_DENIED")
