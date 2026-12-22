@@ -2,7 +2,8 @@
 
 ## Git
 
-- SemVer, tags `X.Y.Z` without a `v`; create or push tags only when asked for a release.
+- SemVer, tags `X.Y.Z` without a `v`; create or push tags only when asked for a
+  release.
 - Conventional Commits (enforced by commitlint); mark breaking changes with `!`.
   One logical change per commit. Run `make lint-commits` before pushing.
 - Do not rewrite pushed shared commits unless asked.

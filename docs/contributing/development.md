@@ -115,9 +115,9 @@ Use the same values for every target in a session (`db-up`, `dev`, `up`, `test-e
 
 Commits follow [Conventional Commits
 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) and releases follow
-[Semantic Versioning 2.0.0](https://semver.org/) with git
-tags without a `v` (`0.1.0`). Do not commit `bin/`, `dist/`, `shots/`, `.env` files or `.claude/worktrees/`. See
-`AGENTS.md` for the full rules.
+[Semantic Versioning 2.0.0](https://semver.org/) with git tags without a `v`
+(`0.1.0`). Do not commit `bin/`, `dist/`, `shots/`, `.env` files or
+`.claude/worktrees/`. See `AGENTS.md` for the full rules.
 
 ## Next steps
 
