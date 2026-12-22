@@ -1,5 +1,5 @@
 {{- if .Values.seed.enabled -}}
-{{- $name := include "cloud-ipam.fullname" . -}}
+{{- $name := include "cloudipam.fullname" . -}}
 {{- $sel := dict "root" $ "component" "backup" -}}
 {{- $tok := dict -}}
 {{- range .Values.iam.serviceAccounts }}{{ if eq .name $.Values.seed.account }}{{ $_ := set $tok "ref" .tokenSecret }}{{ end }}{{ end -}}
@@ -12,7 +12,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: {{ $name }}-seed
-  labels: {{- include "cloud-ipam.labels" $sel | nindent 4 }}
+  labels: {{- include "cloudipam.labels" $sel | nindent 4 }}
 data:
   seed.yaml: |
     {{- .Values.seed.data | nindent 4 }}
@@ -21,7 +21,7 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   name: {{ $name }}-seed
-  labels: {{- include "cloud-ipam.labels" $sel | nindent 4 }}
+  labels: {{- include "cloudipam.labels" $sel | nindent 4 }}
   annotations:
     helm.sh/hook: post-install,post-upgrade
     helm.sh/hook-weight: "0"
@@ -31,11 +31,11 @@ spec:
   activeDeadlineSeconds: 900
   template:
     metadata:
-      labels: {{- include "cloud-ipam.labels" $sel | nindent 8 }}
+      labels: {{- include "cloudipam.labels" $sel | nindent 8 }}
     spec:
       restartPolicy: Never
       automountServiceAccountToken: false
-      securityContext: {{- include "cloud-ipam.podSecurityContext" (dict "root" $ "uid" 999) | nindent 8 }}
+      securityContext: {{- include "cloudipam.podSecurityContext" (dict "root" $ "uid" 999) | nindent 8 }}
       volumes:
         - {name: seed, configMap: {name: {{ $name }}-seed}}
       containers:
@@ -54,5 +54,5 @@ spec:
               valueFrom: {secretKeyRef: {name: {{ $ref.secret }}, key: {{ $ref.key }}}}
           volumeMounts: [{name: seed, mountPath: /seed, readOnly: true}]
           resources: {{- toYaml .Values.seed.resources | nindent 12 }}
-          securityContext: {{- include "cloud-ipam.containerSecurityContext" . | nindent 12 }}
+          securityContext: {{- include "cloudipam.containerSecurityContext" . | nindent 12 }}
 {{- end }}

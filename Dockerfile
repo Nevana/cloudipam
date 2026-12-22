@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ─── Build: static, stripped Go binary ─────────────────────────────────────
-FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 WORKDIR /src
 
 COPY go.mod go.sum ./
@@ -25,7 +25,7 @@ ARG VERSION=0.0.0-dev
 LABEL org.opencontainers.image.title="ipamd" \
       org.opencontainers.image.description="IP Address Management daemon" \
       org.opencontainers.image.version="${VERSION}" \
-      org.opencontainers.image.source="https://github.com/Nevana/cloudIPAM" \
+      org.opencontainers.image.source="https://github.com/Nevana/cloudipam" \
       org.opencontainers.image.licenses="AGPL-3.0-only"
 
 COPY --from=build --chown=65532:65532 --chmod=0555 /out/ipamd /ipamd

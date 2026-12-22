@@ -7,8 +7,8 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/Nevana/cloudIPAM/internal/migrate"
-	"github.com/Nevana/cloudIPAM/internal/testdb"
+	"github.com/Nevana/cloudipam/internal/migrate"
+	"github.com/Nevana/cloudipam/internal/testdb"
 )
 
 func TestUpPendingAndRollback(t *testing.T) {

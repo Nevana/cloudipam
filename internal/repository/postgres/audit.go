@@ -10,8 +10,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
-	"github.com/Nevana/cloudIPAM/internal/reqctx"
+	"github.com/Nevana/cloudipam/internal/domain"
+	"github.com/Nevana/cloudipam/internal/reqctx"
 )
 
 const auditSelect = `

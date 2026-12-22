@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
-	"github.com/Nevana/cloudIPAM/internal/repository/postgres"
+	"github.com/Nevana/cloudipam/internal/domain"
+	"github.com/Nevana/cloudipam/internal/repository/postgres"
 )
 
 // ─── Hyperscalers ───────────────────────────────────────────────────────────

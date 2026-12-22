@@ -9,8 +9,8 @@ package service
 import (
 	"context"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
-	"github.com/Nevana/cloudIPAM/internal/repository/postgres"
+	"github.com/Nevana/cloudipam/internal/domain"
+	"github.com/Nevana/cloudipam/internal/repository/postgres"
 )
 
 // Observer receives business events for metrics. The metrics package

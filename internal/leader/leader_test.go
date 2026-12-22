@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Nevana/cloudIPAM/internal/testdb"
+	"github.com/Nevana/cloudipam/internal/testdb"
 )
 
 func TestOnlyOneLeaderAndHandover(t *testing.T) {

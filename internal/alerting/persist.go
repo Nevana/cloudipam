@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
+	"github.com/Nevana/cloudipam/internal/domain"
 )
 
 // Store keeps the latest result in the database, so replicas that do not

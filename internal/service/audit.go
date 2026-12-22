@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
+	"github.com/Nevana/cloudipam/internal/domain"
 )
 
 const maxExport = 100_000

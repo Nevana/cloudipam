@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
-	"github.com/Nevana/cloudIPAM/internal/iam"
-	"github.com/Nevana/cloudIPAM/internal/repository/postgres"
+	"github.com/Nevana/cloudipam/internal/domain"
+	"github.com/Nevana/cloudipam/internal/iam"
+	"github.com/Nevana/cloudipam/internal/repository/postgres"
 )
 
 func TestAlertsSilencedFilterAndTarget(t *testing.T) {

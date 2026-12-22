@@ -9,7 +9,7 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/Nevana/cloudIPAM/internal/metrics"
+	"github.com/Nevana/cloudipam/internal/metrics"
 )
 
 func TestParseRate(t *testing.T) {

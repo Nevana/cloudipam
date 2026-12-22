@@ -1,4 +1,4 @@
-{{- $name := include "cloud-ipam.fullname" . -}}
+{{- $name := include "cloudipam.fullname" . -}}
 {{- $sel := dict "root" $ "component" "api" -}}
 {{- with .Values.api.autoscaling }}
 {{- if .enabled }}
@@ -6,7 +6,7 @@ apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
   name: {{ $name }}-api
-  labels: {{- include "cloud-ipam.labels" $sel | nindent 4 }}
+  labels: {{- include "cloudipam.labels" $sel | nindent 4 }}
 spec:
   scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: {{ $name }}-api}
   minReplicas: {{ .minReplicas }}
@@ -22,9 +22,9 @@ apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
   name: {{ $name }}-api
-  labels: {{- include "cloud-ipam.labels" $sel | nindent 4 }}
+  labels: {{- include "cloudipam.labels" $sel | nindent 4 }}
 spec:
   minAvailable: {{ .Values.api.pdb.minAvailable }}
   selector:
-    matchLabels: {{- include "cloud-ipam.selectorLabels" $sel | nindent 6 }}
+    matchLabels: {{- include "cloudipam.selectorLabels" $sel | nindent 6 }}
 {{- end }}

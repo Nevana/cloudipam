@@ -3,14 +3,14 @@ package service
 import (
 	"testing"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
+	"github.com/Nevana/cloudipam/internal/domain"
 )
 
 func validSettings() *domain.Settings {
 	return &domain.Settings{
 		UtilizationWarningThreshold: 0.8, UtilizationCriticalThreshold: 0.95,
 		AlertEvalIntervalSeconds: 60, AuditRetentionDays: 400,
-		ElasticIndex: "cloud-ipam-audit", SplunkSourcetype: "cloud-ipam:audit",
+		ElasticIndex: "cloudipam-audit", SplunkSourcetype: "cloudipam:audit",
 		LogExportBatchSize: 500, LogExportIntervalSeconds: 10,
 	}
 }

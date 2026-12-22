@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version without v (for example 0.1.0-rc.1)
+        description: Version, for example 0.1.0-alpha.1
         required: true
 
 permissions:
@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       V: ${{ inputs.version }}
-      IDENTITY: ^https://github.com/Nevana/cloudipam/.github/workflows/release.yml@refs/tags/v
+      IDENTITY: ^https://github.com/Nevana/cloudipam/.github/workflows/release.yml@refs/tags/[0-9]
       ISSUER: https://token.actions.githubusercontent.com
     steps:
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -30,24 +30,24 @@ jobs:
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
       - name: Verify signatures
         run: |
-          for ref in "ghcr.io/nevana/cloud-ipam:$V" "ghcr.io/nevana/charts/cloud-ipam:$V"; do
+          for ref in "ghcr.io/nevana/cloudipam:$V" "ghcr.io/nevana/charts/cloudipam:$V"; do
             cosign verify "$ref" --certificate-identity-regexp "$IDENTITY" \
               --certificate-oidc-issuer "$ISSUER" >/dev/null
           done
           # a wrong identity must fail
-          if cosign verify "ghcr.io/nevana/cloud-ipam:$V" \
+          if cosign verify "ghcr.io/nevana/cloudipam:$V" \
             --certificate-identity-regexp '^https://example.invalid/' \
             --certificate-oidc-issuer "$ISSUER" >/dev/null 2>&1; then
             echo "wrong identity verified"; exit 1
           fi
       - name: SBOM
         run: |
-          docker buildx imagetools inspect "ghcr.io/nevana/cloud-ipam:$V" --format '{{ json .SBOM }}' >sbom.json
+          docker buildx imagetools inspect "ghcr.io/nevana/cloudipam:$V" --format '{{ json .SBOM }}' >sbom.json
           jq -r '.. | .packages? // empty | length' sbom.json
           grep -c 'pkg:golang' sbom.json || true
           jq -r '[.. | .name? // empty] | map(select(test("^(github.com|golang.org)/"))) | length' sbom.json
       - name: Pull the chart
         run: |
           helm registry login ghcr.io -u "${{ github.actor }}" -p "${{ secrets.GITHUB_TOKEN }}"
-          helm pull "oci://ghcr.io/nevana/charts/cloud-ipam" --version "$V"
-          helm show chart "oci://ghcr.io/nevana/charts/cloud-ipam" --version "$V" | grep -E '^(version|appVersion):'
+          helm pull "oci://ghcr.io/nevana/charts/cloudipam" --version "$V"
+          helm show chart "oci://ghcr.io/nevana/charts/cloudipam" --version "$V" | grep -E '^(version|appVersion):'

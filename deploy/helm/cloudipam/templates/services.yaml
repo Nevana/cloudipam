@@ -1,15 +1,15 @@
-{{- $name := include "cloud-ipam.fullname" . -}}
+{{- $name := include "cloudipam.fullname" . -}}
 apiVersion: v1
 kind: Service
 metadata:
   name: {{ $name }}-api
-  labels: {{- include "cloud-ipam.labels" (dict "root" $ "component" "api") | nindent 4 }}
+  labels: {{- include "cloudipam.labels" (dict "root" $ "component" "api") | nindent 4 }}
   {{- with .Values.service.annotations }}
   annotations: {{- toYaml . | nindent 4 }}
   {{- end }}
 spec:
   type: {{ .Values.service.type }}
-  selector: {{- include "cloud-ipam.selectorLabels" (dict "root" $ "component" "api") | nindent 4 }}
+  selector: {{- include "cloudipam.selectorLabels" (dict "root" $ "component" "api") | nindent 4 }}
   ports: [{name: http, port: {{ .Values.service.port }}, targetPort: http}]
 {{- if .Values.worker.enabled }}
 ---
@@ -18,8 +18,8 @@ apiVersion: v1
 kind: Service
 metadata:
   name: {{ $name }}-worker
-  labels: {{- include "cloud-ipam.labels" (dict "root" $ "component" "worker") | nindent 4 }}
+  labels: {{- include "cloudipam.labels" (dict "root" $ "component" "worker") | nindent 4 }}
 spec:
-  selector: {{- include "cloud-ipam.selectorLabels" (dict "root" $ "component" "worker") | nindent 4 }}
+  selector: {{- include "cloudipam.selectorLabels" (dict "root" $ "component" "worker") | nindent 4 }}
   ports: [{name: http, port: 8080, targetPort: http}]
 {{- end }}

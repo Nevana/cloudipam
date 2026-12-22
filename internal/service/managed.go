@@ -9,9 +9,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
-	"github.com/Nevana/cloudIPAM/internal/repository/postgres"
-	"github.com/Nevana/cloudIPAM/internal/reqctx"
+	"github.com/Nevana/cloudipam/internal/domain"
+	"github.com/Nevana/cloudipam/internal/repository/postgres"
+	"github.com/Nevana/cloudipam/internal/reqctx"
 )
 
 // ManageSettings applies the settings the deployment owns (IPAM_MANAGED_SETTINGS:

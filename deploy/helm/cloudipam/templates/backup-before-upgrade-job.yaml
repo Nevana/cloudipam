@@ -4,8 +4,8 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: {{ include "cloud-ipam.fullname" . }}-backup-before-upgrade
-  labels: {{- include "cloud-ipam.labels" (dict "root" $ "component" "backup") | nindent 4 }}
+  name: {{ include "cloudipam.fullname" . }}-backup-before-upgrade
+  labels: {{- include "cloudipam.labels" (dict "root" $ "component" "backup") | nindent 4 }}
   annotations:
     helm.sh/hook: pre-upgrade
     helm.sh/hook-weight: "-5"
@@ -15,6 +15,6 @@ spec:
   activeDeadlineSeconds: 1800
   template:
     metadata:
-      labels: {{- include "cloud-ipam.labels" (dict "root" $ "component" "backup") | nindent 8 }}
-    spec: {{- include "cloud-ipam.backupPod" . | nindent 6 }}
+      labels: {{- include "cloudipam.labels" (dict "root" $ "component" "backup") | nindent 8 }}
+    spec: {{- include "cloudipam.backupPod" . | nindent 6 }}
 {{- end }}

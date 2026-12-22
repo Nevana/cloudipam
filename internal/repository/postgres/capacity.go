@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
+	"github.com/Nevana/cloudipam/internal/domain"
 )
 
 // Forecasts returns the forecast of each given block or stage that has

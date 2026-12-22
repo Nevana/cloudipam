@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
-	"github.com/Nevana/cloudIPAM/internal/repository/postgres"
+	"github.com/Nevana/cloudipam/internal/domain"
+	"github.com/Nevana/cloudipam/internal/repository/postgres"
 )
 
 // fakeSource keeps events and per-sink cursors in memory and behaves like
@@ -89,7 +89,7 @@ func (f *fakeSource) at(sink string) int {
 }
 
 func baseSettings() domain.Settings {
-	return domain.Settings{ElasticIndex: "audit", SplunkSourcetype: "cloud-ipam:audit", LogExportBatchSize: 2, LogExportIntervalSeconds: 10}
+	return domain.Settings{ElasticIndex: "audit", SplunkSourcetype: "cloudipam:audit", LogExportBatchSize: 2, LogExportIntervalSeconds: 10}
 }
 
 func quiet() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
@@ -147,7 +147,7 @@ func TestEncodeElasticIsIdempotentBulk(t *testing.T) {
 	if err := json.Unmarshal([]byte(lines[3]), &doc); err != nil {
 		t.Fatal(err)
 	}
-	if doc["@timestamp"] != "2023-11-14T22:13:22Z" || doc["service"] != "cloud-ipam" || doc["actor"] != "alice" {
+	if doc["@timestamp"] != "2023-11-14T22:13:22Z" || doc["service"] != "cloudipam" || doc["actor"] != "alice" {
 		t.Fatalf("document: %s", lines[3])
 	}
 }
@@ -217,7 +217,7 @@ func TestProbe(t *testing.T) {
 
 func TestEncodeSplunkEvents(t *testing.T) {
 	src := newSource(2, baseSettings())
-	body, err := EncodeSplunk(src.events, "ipam", "cloud-ipam:audit", "host-1")
+	body, err := EncodeSplunk(src.events, "ipam", "cloudipam:audit", "host-1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,7 +235,7 @@ func TestEncodeSplunkEvents(t *testing.T) {
 			t.Fatal(err)
 		}
 		n++
-		if ev.Index != "ipam" || ev.Host != "host-1" || ev.Sourcetype != "cloud-ipam:audit" || ev.Event["id"] != float64(n) {
+		if ev.Index != "ipam" || ev.Host != "host-1" || ev.Sourcetype != "cloudipam:audit" || ev.Event["id"] != float64(n) {
 			t.Fatalf("event %d: %+v", n, ev)
 		}
 	}

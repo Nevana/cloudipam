@@ -19,9 +19,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
-	"github.com/Nevana/cloudIPAM/internal/metrics"
-	"github.com/Nevana/cloudIPAM/internal/repository/postgres"
+	"github.com/Nevana/cloudipam/internal/domain"
+	"github.com/Nevana/cloudipam/internal/metrics"
+	"github.com/Nevana/cloudipam/internal/repository/postgres"
 )
 
 // Source is the storage the exporter needs; *postgres.Store implements it.
@@ -380,7 +380,7 @@ func document(e *domain.AuditEvent) Document {
 	if e.Action == "update" {
 		e.Changes = domain.DiffRows(e.Before, e.After)
 	}
-	return Document{Timestamp: e.OccurredAt.UTC(), Service: "cloud-ipam", AuditEvent: e}
+	return Document{Timestamp: e.OccurredAt.UTC(), Service: "cloudipam", AuditEvent: e}
 }
 
 // EncodeElastic builds a bulk request body. Each event is created with its
@@ -433,7 +433,7 @@ func EncodeSplunk(events []*domain.AuditEvent, index, sourcetype, host string) (
 	for _, e := range events {
 		ev := hecEvent{
 			Time: float64(e.OccurredAt.UnixMilli()) / 1000, Host: host,
-			Source: "cloud-ipam", Sourcetype: sourcetype, Index: index, Event: document(e),
+			Source: "cloudipam", Sourcetype: sourcetype, Index: index, Event: document(e),
 		}
 		if err := enc.Encode(ev); err != nil {
 			return nil, err

@@ -50,7 +50,7 @@ cd cloudipam
 docker compose up --build -d
 ```
 
-Open <http://localhost:8080> and sign in as `admin@cloud-ipam.local` with the
+Open <http://localhost:8080> and sign in as `admin@cloudipam.local` with the
 password `change-me-on-first-login`. The
 [tutorial](docs/tutorials/getting-started.md) continues from here: it loads demo
 data and makes your first allocation.

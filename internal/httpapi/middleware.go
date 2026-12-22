@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
-	"github.com/Nevana/cloudIPAM/internal/metrics"
-	"github.com/Nevana/cloudIPAM/internal/reqctx"
+	"github.com/Nevana/cloudipam/internal/domain"
+	"github.com/Nevana/cloudipam/internal/metrics"
+	"github.com/Nevana/cloudipam/internal/reqctx"
 )
 
 type statusRecorder struct {

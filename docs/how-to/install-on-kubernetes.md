@@ -11,12 +11,12 @@ the service.
   SQL, RDS, Azure Flexible Server) or a CloudNativePG `Cluster`. Do not put a
   transaction-mode pooler in front of it.
 - An `ipamd` image your cluster can pull: a release image such as
-  `ghcr.io/nevana/cloud-ipam:<version>`, or your own build (`make image`) pushed
+  `ghcr.io/nevana/cloudipam:<version>`, or your own build (`make image`) pushed
   to your registry.
 
 ## Quick install
 
-The chart in [`deploy/helm/cloud-ipam`](../../deploy/helm/cloud-ipam) runs
+The chart in [`deploy/helm/cloudipam`](../../deploy/helm/cloudipam) runs
 cloudipam from the `ipamd` image. The chart never holds secret values, so
 put the database URL in a Secret first:
 
@@ -25,7 +25,7 @@ kubectl create namespace ipam
 kubectl -n ipam create secret generic ipam-db \
   --from-literal=DATABASE_URL='postgres://ipam:<password>@db.example.internal:5432/ipam?sslmode=require'
 
-helm upgrade --install ipam deploy/helm/cloud-ipam -n ipam \
+helm upgrade --install ipam deploy/helm/cloudipam -n ipam \
   --set publicURL=https://ipam.example.com \
   --set image.tag=0.1.0 \
   --set backup.target.bucket=acme-ipam-backups
@@ -37,7 +37,7 @@ with the same values, after you verify its signature (see
 [Verify a release](verify-a-release.md#verify-signatures-and-the-sbom)):
 
 ```sh
-helm upgrade --install ipam oci://ghcr.io/nevana/charts/cloud-ipam \
+helm upgrade --install ipam oci://ghcr.io/nevana/charts/cloudipam \
   --version <version> -n ipam
 ```
 
@@ -88,7 +88,7 @@ Sign in as `admin@example.com` (the chart's `bootstrapAdmin.email`). Without
        spec:
          secretStoreRef: {name: vault, kind: ClusterSecretStore}
          target: {name: ipam-db, creationPolicy: Orphan}
-         data: [{secretKey: DATABASE_URL, remoteRef: {key: cloud-ipam/db, property: url}}]
+         data: [{secretKey: DATABASE_URL, remoteRef: {key: cloudipam/db, property: url}}]
    ```
 
    As `pre-install,pre-upgrade` hooks the Secrets exist before the migrate Job
@@ -118,7 +118,7 @@ evaluation, audit export, housekeeping). It is the smallest install and suits a
 single team or a trial:
 
 ```sh
-helm upgrade --install ipam deploy/helm/cloud-ipam -n ipam \
+helm upgrade --install ipam deploy/helm/cloudipam -n ipam \
   --set publicURL=https://ipam.example.com \
   --set image.tag=0.1.0 \
   --set backup.target.bucket=acme-ipam-backups \

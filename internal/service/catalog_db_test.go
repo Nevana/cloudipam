@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
+	"github.com/Nevana/cloudipam/internal/domain"
 )
 
 func TestHyperscalerLifecycle(t *testing.T) {

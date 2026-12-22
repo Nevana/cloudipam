@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
-	"github.com/Nevana/cloudIPAM/internal/repository/postgres"
+	"github.com/Nevana/cloudipam/internal/domain"
+	"github.com/Nevana/cloudipam/internal/repository/postgres"
 )
 
 var roleNameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)

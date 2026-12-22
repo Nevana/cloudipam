@@ -6,7 +6,8 @@ a version gets fixes and how breaking changes are announced.
 ## Versioning
 
 Versions follow [SemVer](https://semver.org/): `MAJOR.MINOR.PATCH`, tagged
-`vMAJOR.MINOR.PATCH`.
+without a `v`. A suffix marks a pre-release, for example `0.1.0-alpha.1`:
+anything may still change before the final version.
 
 - **MAJOR**: breaking API, configuration or migration changes.
 - **MINOR**: compatible features.

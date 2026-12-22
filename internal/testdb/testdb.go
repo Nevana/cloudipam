@@ -13,8 +13,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/Nevana/cloudIPAM/internal/migrate"
-	"github.com/Nevana/cloudIPAM/migrations"
+	"github.com/Nevana/cloudipam/internal/migrate"
+	"github.com/Nevana/cloudipam/migrations"
 )
 
 // EnvURL names the variable holding the URL of a PostgreSQL server (any

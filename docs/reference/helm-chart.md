@@ -3,7 +3,7 @@
 This page lists what the Helm chart deploys. Every value is in `values.yaml`,
 and `values.schema.json` rejects bad values before anything is applied.
 
-The chart in [`deploy/helm/cloud-ipam`](../../deploy/helm/cloud-ipam) runs
+The chart in [`deploy/helm/cloudipam`](../../deploy/helm/cloudipam) runs
 cloudipam on Kubernetes from the one ipamd image, in separate roles.
 
 | Workload | Kind | What |

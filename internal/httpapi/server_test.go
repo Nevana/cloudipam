@@ -10,7 +10,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/Nevana/cloudIPAM/internal/metrics"
+	"github.com/Nevana/cloudipam/internal/metrics"
 )
 
 func TestUIRoutesServeTheAppShell(t *testing.T) {

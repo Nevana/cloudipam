@@ -1,4 +1,4 @@
-// Command ipamd is the cloud-ipam service: REST API, embedded UI, metrics and
+// Command ipamd is the cloudipam service: REST API, embedded UI, metrics and
 // alert evaluation in a single static binary.
 //
 //	ipamd               run the server (applies pending migrations first);
@@ -31,20 +31,20 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/Nevana/cloudIPAM/api"
-	"github.com/Nevana/cloudIPAM/internal/alerting"
-	"github.com/Nevana/cloudIPAM/internal/auth"
-	"github.com/Nevana/cloudIPAM/internal/httpapi"
-	"github.com/Nevana/cloudIPAM/internal/iam"
-	"github.com/Nevana/cloudIPAM/internal/leader"
-	"github.com/Nevana/cloudIPAM/internal/logexport"
-	"github.com/Nevana/cloudIPAM/internal/metrics"
-	"github.com/Nevana/cloudIPAM/internal/migrate"
-	"github.com/Nevana/cloudIPAM/internal/repository/postgres"
-	"github.com/Nevana/cloudIPAM/internal/service"
-	"github.com/Nevana/cloudIPAM/internal/webhook"
-	"github.com/Nevana/cloudIPAM/migrations"
-	"github.com/Nevana/cloudIPAM/web"
+	"github.com/Nevana/cloudipam/api"
+	"github.com/Nevana/cloudipam/internal/alerting"
+	"github.com/Nevana/cloudipam/internal/auth"
+	"github.com/Nevana/cloudipam/internal/httpapi"
+	"github.com/Nevana/cloudipam/internal/iam"
+	"github.com/Nevana/cloudipam/internal/leader"
+	"github.com/Nevana/cloudipam/internal/logexport"
+	"github.com/Nevana/cloudipam/internal/metrics"
+	"github.com/Nevana/cloudipam/internal/migrate"
+	"github.com/Nevana/cloudipam/internal/repository/postgres"
+	"github.com/Nevana/cloudipam/internal/service"
+	"github.com/Nevana/cloudipam/internal/webhook"
+	"github.com/Nevana/cloudipam/migrations"
+	"github.com/Nevana/cloudipam/web"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
@@ -88,7 +88,7 @@ func loadConfig() (config, error) {
 		role:        env("IPAM_ROLE", legacyRole()),
 		publicURL:   env("IPAM_PUBLIC_URL", "http://localhost:8080"),
 
-		adminEmail:   env("IPAM_BOOTSTRAP_ADMIN_EMAIL", "admin@cloud-ipam.local"),
+		adminEmail:   env("IPAM_BOOTSTRAP_ADMIN_EMAIL", "admin@cloudipam.local"),
 		adminPass:    os.Getenv("IPAM_BOOTSTRAP_ADMIN_PASSWORD"),
 		metricsToken: os.Getenv("IPAM_METRICS_TOKEN"),
 		managed:      os.Getenv("IPAM_MANAGED_SETTINGS"),
@@ -152,7 +152,7 @@ func main() {
 		os.Exit(2)
 	}
 	log := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.logLevel})).
-		With("service", "cloud-ipam", "version", version)
+		With("service", "cloudipam", "version", version)
 	slog.SetDefault(log)
 
 	cmd := ""
@@ -187,7 +187,7 @@ func openPool(ctx context.Context, cfg config) (*pgxpool.Pool, error) {
 		return nil, fmt.Errorf("parse IPAM_DATABASE_URL: %w", err)
 	}
 	pc.MaxConns = cfg.maxConns
-	pc.ConnConfig.RuntimeParams["application_name"] = "cloud-ipam"
+	pc.ConnConfig.RuntimeParams["application_name"] = "cloudipam"
 	return pgxpool.NewWithConfig(ctx, pc)
 }
 

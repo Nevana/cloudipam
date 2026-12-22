@@ -2,7 +2,7 @@
 # IpamCrossOrgOverlap) are evaluated by the service itself and pushed to
 # Alertmanager; these rules cover trends and the service's own health.
 groups:
-  - name: cloud-ipam
+  - name: cloudipam
     rules:
       - alert: IpamExhaustionPredicted
         expr: predict_linear(ipam_utilization_ratio[6h], 7 * 86400) >= 1
@@ -26,7 +26,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "cloud-ipam is using more than 90% of its database connections"
+          summary: "cloudipam is using more than 90% of its database connections"
 
       - alert: IpamHighErrorRate
         expr: sum(rate(ipam_http_requests_total{status=~"5.."}[5m])) / sum(rate(ipam_http_requests_total[5m])) > 0.05
@@ -34,15 +34,15 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "More than 5% of cloud-ipam requests fail with 5xx"
+          summary: "More than 5% of cloudipam requests fail with 5xx"
 
       - alert: IpamDown
-        expr: up{job="cloud-ipam"} == 0
+        expr: up{job="cloudipam"} == 0
         for: 2m
         labels:
           severity: critical
         annotations:
-          summary: "cloud-ipam is not being scraped"
+          summary: "cloudipam is not being scraped"
 
       - alert: IpamAlertEvaluatorStale
         expr: time() - ipam_alert_eval_last_success_timestamp_seconds > 3 * ipam_alert_eval_interval_seconds
@@ -50,15 +50,15 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "The cloud-ipam alert evaluator on {{ $labels.instance }} has not succeeded for {{ $value | humanizeDuration }}; capacity alerts and gauges are stale"
+          summary: "The cloudipam alert evaluator on {{ $labels.instance }} has not succeeded for {{ $value | humanizeDuration }}; capacity alerts and gauges are stale"
 
       - alert: IpamAlertEvaluatorMissing
-        expr: absent(ipam_alert_eval_last_success_timestamp_seconds{job="cloud-ipam"})
+        expr: absent(ipam_alert_eval_last_success_timestamp_seconds{job="cloudipam"})
         for: 15m
         labels:
           severity: warning
         annotations:
-          summary: "No cloud-ipam replica reports a successful alert evaluation; the worker may be down"
+          summary: "No cloudipam replica reports a successful alert evaluation; the worker may be down"
 
       - alert: IpamAlertmanagerPushFailing
         expr: increase(ipam_alertmanager_push_total{result!="ok"}[15m]) > 0
@@ -76,7 +76,7 @@ groups:
         annotations:
           summary: "Audit log export to {{ $labels.sink }} from {{ $labels.instance }} is failing; audit retention is held back until it recovers"
 
-  - name: cloud-ipam-backup
+  - name: cloudipam-backup
     rules:
       # Needs kube-state-metrics. `absent` also fires for a job that never succeeded or was deleted. Drop the export and restore-check rules if you do not run those jobs.
       # The Helm chart renames cronjob="ipam-…" to its release's CronJobs.

@@ -28,7 +28,7 @@ def call(method, path, body=None):
         return e.code, e.headers
 
 
-check("sign in", call("POST", "/v1/auth/login", {"email": "admin@cloud-ipam.local", "password": ADMIN_PW})[0] == 200)
+check("sign in", call("POST", "/v1/auth/login", {"email": "admin@cloudipam.local", "password": ADMIN_PW})[0] == 200)
 time.sleep(5)  # let the bucket refill after the sign-in
 codes = [call("GET", "/v1/auth/me")[0] for _ in range(10)]
 check("burst of 5 passes, then 429", codes[:5] == [200] * 5 and codes[-1] == 429, codes)

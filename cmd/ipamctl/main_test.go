@@ -19,7 +19,7 @@ func exec(t *testing.T, stdin string, args ...string) (string, string, error) {
 	return out.String(), errb.String(), err
 }
 
-// server answers like cloud-ipam for the few endpoints the tests use.
+// server answers like cloudipam for the few endpoints the tests use.
 func server(t *testing.T) *httptest.Server {
 	t.Helper()
 	mux := http.NewServeMux()

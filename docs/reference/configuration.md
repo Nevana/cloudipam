@@ -23,7 +23,7 @@ Elastic and Splunk connections under Admin → Integrations, or via `PATCH
 | `IPAM_RATE_LIMIT` | `on` (default) or `off`. Token-bucket limit on `/v1` routes; probes, `/metrics` and the UI files are never limited. A request must pass a per-principal bucket (the user, or the token for API tokens) and a per-client-IP bucket. Writes (`POST`, `PATCH`, `PUT`, `DELETE`) cost 5 tokens. Over the limit: `429`, `Retry-After`; every `/v1` response carries `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset`. Counted in memory per replica, so the effective limit is `replicas × limit`. Super admins are not exempt. Without `IPAM_TRUSTED_PROXIES`, every client behind a proxy shares the proxy's IP bucket. Counted in `ipam_http_rate_limited_total{key}`. |
 | `IPAM_RATE_LIMIT_PRINCIPAL` | `20/s,100` (requests per second, burst) |
 | `IPAM_RATE_LIMIT_IP` | `50/s,200` |
-| `IPAM_BOOTSTRAP_ADMIN_EMAIL` | `admin@cloud-ipam.local` (super admin created when none exists) |
+| `IPAM_BOOTSTRAP_ADMIN_EMAIL` | `admin@cloudipam.local` (super admin created when none exists) |
 | `IPAM_BOOTSTRAP_ADMIN_PASSWORD` | unset: a random password is generated and logged once |
 | `IPAM_METRICS_TOKEN` | unset: `/metrics` is open; set to require `Authorization: Bearer <token>` |
 | `IPAM_MFA_KEY` | unset: local users cannot set up two-factor sign-in. 32 random bytes, base64 (`openssl rand -base64 32`); seals the TOTP secrets in the database. Losing or changing it locks out everyone who uses two-factor until a super admin resets them. See [IAM](../how-to/configure-sign-in.md#two-factor-sign-in). |

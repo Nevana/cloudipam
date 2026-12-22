@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
-	"github.com/Nevana/cloudIPAM/internal/reqctx"
+	"github.com/Nevana/cloudipam/internal/domain"
+	"github.com/Nevana/cloudipam/internal/reqctx"
 )
 
 const maxBody = 1 << 20
@@ -94,7 +94,7 @@ func writeProblem(w http.ResponseWriter, r *http.Request, log *slog.Logger, err 
 		status = http.StatusInternalServerError
 	}
 	p := Problem{
-		Type:      "https://cloud-ipam.dev/problems/" + strings.ToLower(strings.ReplaceAll(string(e.Code), "_", "-")),
+		Type:      "https://cloudipam.dev/problems/" + strings.ToLower(strings.ReplaceAll(string(e.Code), "_", "-")),
 		Title:     titleOf[e.Code],
 		Status:    status,
 		Detail:    e.Detail,

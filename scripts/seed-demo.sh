@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Seeds a running cloud-ipam with a small multi-cloud demo estate and a few
+# Seeds a running cloudipam with a small multi-cloud demo estate and a few
 # demo users with role bindings.
 #   IPAM_ADMIN_PASSWORD=… ./scripts/seed-demo.sh        # signs in as the bootstrap admin
 #   IPAM_TOKEN=ipam_t_… ./scripts/seed-demo.sh          # or uses an API token
@@ -15,7 +15,7 @@ else
   : "${IPAM_ADMIN_PASSWORD:?set IPAM_ADMIN_PASSWORD (bootstrap admin) or IPAM_TOKEN}"
   JAR=$(mktemp)
   trap 'rm -f "$JAR"' EXIT
-  jq -n --arg e "${IPAM_ADMIN_EMAIL:-admin@cloud-ipam.local}" --arg p "$IPAM_ADMIN_PASSWORD" '{email: $e, password: $p}' |
+  jq -n --arg e "${IPAM_ADMIN_EMAIL:-admin@cloudipam.local}" --arg p "$IPAM_ADMIN_PASSWORD" '{email: $e, password: $p}' |
     curl -sS -c "$JAR" -X POST "$URL/v1/auth/login" -H 'Content-Type: application/json' -d @- | jq -e .user >/dev/null ||
     { echo "admin sign-in failed" >&2; exit 1; }
   AUTH=(-b "$JAR")

@@ -85,7 +85,7 @@ end in `cloudipam.dev`.
    metadata:
      name: provider-cloudipam
    spec:
-     package: ghcr.io/nevana/provider-cloudipam:v0.1.0
+     package: ghcr.io/nevana/provider-cloudipam:0.1.0-alpha.1
    ```
 
 2. Store the token and point the provider at the server:

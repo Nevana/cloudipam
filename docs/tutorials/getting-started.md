@@ -27,7 +27,7 @@ about five minutes.
    IPAM_ADMIN_PASSWORD=change-me-on-first-login ./scripts/seed-demo.sh
    ```
 
-3. Open <http://localhost:8080> and sign in as `admin@cloud-ipam.local` with the
+3. Open <http://localhost:8080> and sign in as `admin@cloudipam.local` with the
    password `change-me-on-first-login`. Change it under your avatar →
    *Settings* → *Security*.
 

@@ -1,4 +1,4 @@
-# cloud-ipam developer tasks. Run `make` or `make help` for the list.
+# cloudipam developer tasks. Run `make` or `make help` for the list.
 #
 # Integrations, one section each:
 #   Local dev (Docker Compose)  make dev (PostgreSQL in Docker, ipamd with `go run`)
@@ -22,7 +22,7 @@ COMPOSE_IT = $(COMPOSE) -f docker-compose.yml -f docker-compose.integrations.yml
 IT_SERVICES = it-elastic it-splunk it-alertmanager
 export IPAM_IT_ELASTIC_PORT IPAM_IT_SPLUNK_HEC_PORT IPAM_IT_SPLUNK_MGMT_PORT IPAM_IT_ALERTMANAGER_PORT IPAM_IT_SPLUNK_PASSWORD
 GO      ?= go
-CHART   := deploy/helm/cloud-ipam
+CHART   := deploy/helm/cloudipam
 KUBECONFORM := github.com/yannh/kubeconform/cmd/kubeconform@v0.8.0
 HELM_SCHEMA := github.com/losisin/helm-values-schema-json/v2@v2.6.1
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
@@ -31,7 +31,7 @@ LDFLAGS := -s -w -X main.version=$(VERSION)
 # Shared with docker-compose.yml, so the native server and the stack agree.
 IPAM_DB_PASSWORD    ?= ipam
 IPAM_DB_PORT        ?= 5432
-IPAM_ADMIN_EMAIL    ?= admin@cloud-ipam.local
+IPAM_ADMIN_EMAIL    ?= admin@cloudipam.local
 IPAM_ADMIN_PASSWORD ?= change-me-on-first-login
 IPAM_HTTP_PORT      ?= 8080
 IPAM_VERSION        ?= $(VERSION)
@@ -46,7 +46,7 @@ COMPOSE_VARS := IPAM_DB_PASSWORD IPAM_DB_PORT IPAM_ADMIN_EMAIL IPAM_ADMIN_PASSWO
 	IPAM_LOG_EXPORT_ELASTIC_API_KEY IPAM_LOG_EXPORT_SPLUNK_TOKEN \
 	IPAM_IT_ELASTIC_PORT IPAM_IT_SPLUNK_HEC_PORT IPAM_IT_SPLUNK_MGMT_PORT IPAM_IT_ALERTMANAGER_PORT IPAM_IT_SPLUNK_PASSWORD
 # shortcut: a value containing a single quote breaks the file; fine for local dev.
-compose_env = $(shell f=.env.$(or $(COMPOSE_PROJECT_NAME),cloud-ipam).compose; umask 077; \
+compose_env = $(shell f=.env.$(or $(COMPOSE_PROJECT_NAME),cloudipam).compose; umask 077; \
 	{ cat .env 2>/dev/null; echo; printf '%s\n' $(foreach v,$(COMPOSE_VARS),$(if $($(v)),'$(v)=$($(v))')); } > $$f; echo $$f)
 
 DB_URL  := postgres://ipam:$(IPAM_DB_PASSWORD)@127.0.0.1:$(IPAM_DB_PORT)/ipam?sslmode=disable
@@ -85,8 +85,8 @@ bin/fakeidp:
 	$(GO) build -o $@ ./test/fakeidp
 
 .PHONY: image
-image: ## Build the Docker image cloud-ipam:<git describe>
-	$(CONTAINER) build --build-arg VERSION=$(VERSION) -t cloud-ipam:$(VERSION) .
+image: ## Build the Docker image cloudipam:<git describe>
+	$(CONTAINER) build --build-arg VERSION=$(VERSION) -t cloudipam:$(VERSION) .
 
 .PHONY: clean
 clean: ## Remove build output
@@ -241,7 +241,7 @@ lint-actions: ## Lint GitHub Actions workflows (actionlint)
 .PHONY: lint-yaml
 lint-yaml: ## Lint compose, workflow, and Helm CI YAML (yamllint)
 	yamllint docker-compose.yml docker-compose.integrations.yml .github \
-		deploy/helm/cloud-ipam/ci hadolint.yaml
+		deploy/helm/cloudipam/ci hadolint.yaml
 
 .PHONY: lint-openapi
 lint-openapi: ## Lint the OpenAPI contract (spectral; fails on errors only)

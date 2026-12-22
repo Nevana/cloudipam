@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
+	"github.com/Nevana/cloudipam/internal/domain"
 )
 
 // filtersOf lists the filters each list endpoint supports, by route pattern.

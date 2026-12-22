@@ -7,10 +7,10 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/Nevana/cloudIPAM/internal/domain"
-	"github.com/Nevana/cloudIPAM/internal/repository/postgres"
-	"github.com/Nevana/cloudIPAM/internal/reqctx"
-	"github.com/Nevana/cloudIPAM/internal/testdb"
+	"github.com/Nevana/cloudipam/internal/domain"
+	"github.com/Nevana/cloudipam/internal/repository/postgres"
+	"github.com/Nevana/cloudipam/internal/reqctx"
+	"github.com/Nevana/cloudipam/internal/testdb"
 )
 
 const adminEmail, adminPW = "admin@example.com", "correct horse battery"
