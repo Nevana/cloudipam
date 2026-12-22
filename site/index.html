@@ -372,7 +372,8 @@ output "cidr" {
 <dl class="facts">
 <div><dt>Runs</dt><dd>When you apply. Changes made elsewhere are never overwritten, you get a conflict to review.</dd></div>
 <div><dt>Existing networks</dt><dd>Import them, or read them with 9 data sources, including <code>next_available</code> and <code>lookup</code>.</dd></div>
-<div><dt>Works with</dt><dd>OpenTofu 1.6+</dd></div>
+<div><dt>Install</dt><dd>From GHCR as an OCI image, version 0.1.0-alpha.1. The <a href="https://github.com/Nevana/terraform-provider-cloudipam#install">README</a> has the <code>oci_mirror</code> settings.</dd></div>
+<div><dt>Works with</dt><dd>OpenTofu 1.10+</dd></div>
 <div><dt>Source</dt><dd><a href="https://github.com/Nevana/terraform-provider-cloudipam">terraform-provider-cloudipam</a>, Apache 2.0</dd></div></dl></div>
 <div>
 <h3>Crossplane</h3>
@@ -393,6 +394,7 @@ spec:
 <div><dt>Runs</dt><dd>Continuously in your cluster. It compares every minute and corrects drift.</dd></div>
 <div><dt>Existing networks</dt><dd>Set the policy <code>Observe</code> to read an object without managing it.</dd></div>
 <div><dt>Self-service</dt><dd>A sample composition gives teams a <code>SubnetAllocation</code> with just a stage and a size.</dd></div>
+<div><dt>Install</dt><dd>As the package <code>ghcr.io/nevana/provider-cloudipam:0.1.0-alpha.1</code>, see the <a href="https://github.com/Nevana/provider-cloudipam#install">README</a>.</dd></div>
 <div><dt>Works with</dt><dd>Crossplane v2, namespaced resources</dd></div>
 <div><dt>Source</dt><dd><a href="https://github.com/Nevana/provider-cloudipam">provider-cloudipam</a>, Apache 2.0</dd></div></dl></div>
 </div>
@@ -542,7 +544,7 @@ helm upgrade --install ipam \
   --version 0.1.0-alpha.1 -n ipam \
   --set publicURL=https://ipam.example.com \
   --set backup.target.bucket=acme-ipam-backups</pre></div></div></div>
-<p class="status"><strong>Where it stands:</strong> cloudipam is a prototype. The first version, <a href="https://github.com/Nevana/cloudipam/releases/tag/0.1.0-alpha.1">0.1.0-alpha.1</a>, is an early preview for testing. The OpenTofu and Crossplane providers have no release yet, so build those from source for now. The <a href="https://github.com/Nevana/cloudipam/blob/main/docs/explanation/limitations.md">known limitations</a> are written down.</p>
+<p class="status"><strong>Where it stands:</strong> cloudipam is a prototype. The first version, <a href="https://github.com/Nevana/cloudipam/releases/tag/0.1.0-alpha.1">0.1.0-alpha.1</a>, is an early preview for testing. The OpenTofu and Crossplane providers have the same version. The <a href="https://github.com/Nevana/cloudipam/blob/main/docs/explanation/limitations.md">known limitations</a> are written down.</p>
 <div class="actions"><a class="btn go" href="https://github.com/Nevana/cloudipam/blob/main/docs/tutorials/getting-started.md">Start the tutorial</a><a class="btn alt" href="https://github.com/Nevana/cloudipam/blob/main/docs/how-to/install-on-kubernetes.md">Read the Kubernetes guide</a></div>
 </div></section>
 </main>
