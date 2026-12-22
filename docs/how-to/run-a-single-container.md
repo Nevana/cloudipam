@@ -6,11 +6,10 @@ is for small trials and for hosts that already run PostgreSQL.
 ## Prerequisites
 
 - A PostgreSQL 17 database and a container engine.
-- A cloudipam image: build it from a checkout of the repository with
-  `docker build -t cloudipam:local .`, or use a release image
-  (`ghcr.io/nevana/cloudipam:<version>`) from the
-  [releases page](https://github.com/Nevana/cloudipam/releases) once there is
-  one.
+- A cloudipam image: the command below uses a release image; the
+  [releases page](https://github.com/Nevana/cloudipam/releases) lists the
+  versions. To build it from a checkout instead, run
+  `docker build -t cloudipam:local .` and use that name.
 
 ## Start the container
 
@@ -22,7 +21,7 @@ docker run --rm -p 8080:8080 \
   -e IPAM_DATABASE_URL='postgres://ipam:<password>@db.example.internal:5432/ipam?sslmode=require' \
   -e IPAM_PUBLIC_URL=http://localhost:8080 \
   -e IPAM_BOOTSTRAP_ADMIN_PASSWORD='<first password>' \
-  cloudipam:local
+  ghcr.io/nevana/cloudipam:0.1.0-alpha.1
 ```
 
 Open <http://localhost:8080> and sign in as `admin@cloudipam.local` (or set

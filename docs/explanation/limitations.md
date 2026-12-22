@@ -1,6 +1,6 @@
 # Known limitations
 
-cloudipam is a prototype. This page lists what it does not do yet and where it
+cloudipam is an alpha. This page lists what it does not do yet and where it
 has limits.
 
 - **IAM scope.** SCIM provisioning is not implemented yet. Entra ID users in too

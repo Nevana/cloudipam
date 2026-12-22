@@ -219,7 +219,7 @@ lint: lint-tools lint-md lint-sh lint-editorconfig lint-docker lint-actions lint
 
 .PHONY: lint-md
 lint-md: ## Lint tracked Markdown files (markdownlint-cli2) and check their relative links
-	git ls-files -z '*.md' | xargs -0 markdownlint-cli2
+	git ls-files -z '*.md' ':!.github/release-notes' | xargs -0 markdownlint-cli2
 	python3 scripts/check-md-links.py
 
 .PHONY: lint-sh
