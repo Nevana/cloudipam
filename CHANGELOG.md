@@ -5,6 +5,14 @@ Notable changes per release. The project follows
 contain breaking changes. The full notes, with artifacts and checksums, are on
 the [releases page](https://github.com/Nevana/cloudipam/releases).
 
+## 0.1.0-alpha.3 (2026-12-23)
+
+- Web UI on phones: a tidier top bar and Explorer toolbar; the Zen switch is in
+  the account menu.
+- Fix: the bottom bar on phones highlights the active tab for users without
+  Admin.
+- Live demo at <https://demo.cloudipam.dev>, with sample data in the browser.
+
 ## 0.1.0-alpha.2 (2026-12-22)
 
 - Access-control fix: the user and group directory (`GET /v1/iam/users`,
