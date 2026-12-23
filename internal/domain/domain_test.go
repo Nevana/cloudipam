@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"math/big"
 	"net/netip"
+	"strings"
 	"testing"
 	"time"
 )
@@ -210,5 +211,40 @@ func TestLogSink(t *testing.T) {
 	}
 	if e := s.LogSink(SinkElastic); e.Enabled() || !e.TokenConfigured() {
 		t.Errorf("unconfigured elastic: %+v", e)
+	}
+}
+
+func TestSettingsClientView(t *testing.T) {
+	url := "http://alertmanager:9093"
+	full := &Settings{
+		UtilizationWarningThreshold: 0.7, UtilizationCriticalThreshold: 0.9,
+		ProtectNewBlocks: true, TrashRetentionDays: 14, AuditRetentionDays: 400,
+		AlertmanagerURL: &url, ElasticURL: &url, Revision: 5,
+		Webhooks:      []Webhook{{Name: "ops"}},
+		ManagedFields: []string{"audit_retention_days"},
+	}
+	cv := full.ClientView()
+	if cv.UtilizationWarningThreshold != 0.7 || cv.UtilizationCriticalThreshold != 0.9 ||
+		!cv.ProtectNewBlocks || cv.TrashRetentionDays != 14 || cv.Revision != 5 {
+		t.Errorf("client view dropped a field the UI needs: %+v", cv)
+	}
+	if cv.Rev() != 5 {
+		t.Errorf("Rev() = %d, want 5", cv.Rev())
+	}
+	// The reduced view must not carry deployment configuration. Marshalling it
+	// is the real contract: the admin keys must be absent, not merely zeroed.
+	b, err := json.Marshal(cv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"alertmanager_url", "elastic_url", "audit_retention_days", "webhooks", "require_mfa_local_admins"} {
+		if strings.Contains(string(b), key) {
+			t.Errorf("client view exposes %q: %s", key, b)
+		}
+	}
+	for _, key := range []string{"utilization_warning_threshold", "protect_new_blocks", "trash_retention_days", "managed_fields", "revision"} {
+		if !strings.Contains(string(b), key) {
+			t.Errorf("client view is missing %q: %s", key, b)
+		}
 	}
 }

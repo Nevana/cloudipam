@@ -14,6 +14,7 @@ import (
 	"github.com/Nevana/cloudipam/internal/domain"
 	"github.com/Nevana/cloudipam/internal/iam"
 	"github.com/Nevana/cloudipam/internal/metrics"
+	"github.com/Nevana/cloudipam/internal/reqctx"
 	"github.com/Nevana/cloudipam/internal/service"
 )
 
@@ -228,6 +229,13 @@ func New(cfg Config) http.Handler {
 			return err
 		}
 		setETag(w, st)
+		// Only super admins manage settings (PATCH is super-admin only), so
+		// only they see the deployment configuration. Everyone else gets the
+		// reduced view the UI needs, without alerting, log-export, webhook or
+		// MFA-policy details.
+		if p := reqctx.Principal(r.Context()); p == nil || !p.SuperAdmin {
+			return writeJSON(w, http.StatusOK, st.ClientView())
+		}
 		return writeJSON(w, http.StatusOK, st)
 	})
 	h("PATCH /v1/settings", func(w http.ResponseWriter, r *http.Request) error {

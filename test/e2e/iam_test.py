@@ -376,6 +376,14 @@ expect(ua, "alice cannot grant at root", "PUT", "/v1/iam/policy", {"resource": {
 expect(ua, "non-admin lists identity providers", "GET", "/v1/iam/identity-providers", status=403, code="PERMISSION_DENIED")
 expect(ua, "non-admin creates hyperscaler", "POST", "/v1/hyperscalers", {"slug": "x", "display_name": "X"}, 403, "PERMISSION_DENIED")
 expect(ua, "non-admin updates settings", "PATCH", "/v1/settings", {"alert_eval_interval_seconds": 30}, 403, "PERMISSION_DENIED")
+b, _ = expect(ua, "non-admin reads reduced settings", "GET", "/v1/settings")
+check("  keeps the fields the UI needs for everyone",
+      {"utilization_warning_threshold", "utilization_critical_threshold", "protect_new_blocks", "trash_retention_days"} <= b.keys(), list(b.keys()))
+check("  hides deployment configuration",
+      not ({"alertmanager_url", "audit_retention_days", "webhooks", "elastic_url", "splunk_hec_url", "require_mfa_local_admins"} & b.keys()), list(b.keys()))
+b, _ = expect(api, "super admin reads full settings", "GET", "/v1/settings")
+check("  super admin sees deployment configuration",
+      {"alertmanager_url", "audit_retention_days", "webhooks"} <= b.keys(), list(b.keys()))
 expect(ua, "non-admin tests a webhook", "POST", "/v1/settings/integrations/webhook:ops/test", status=403, code="PERMISSION_DENIED")
 expect(ua, "non-admin tests google sign-in", "POST", "/v1/settings/integrations/google/test", status=403, code="PERMISSION_DENIED")
 expect(ua, "non-admin sets webhooks", "PATCH", "/v1/settings", {"webhooks": []}, 403, "PERMISSION_DENIED")

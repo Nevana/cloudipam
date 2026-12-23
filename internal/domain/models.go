@@ -100,6 +100,38 @@ type Settings struct {
 
 func (s Settings) Rev() int64 { return s.Revision }
 
+// SettingsClientView is the subset of Settings returned to signed-in users who
+// are not super admins. It holds only what the UI needs for every user — the
+// utilization thresholds, the new-block protection default and the trash
+// retention window — and none of the deployment configuration (alerting, log
+// export, webhooks, MFA policy, …). The three fields the Settings schema
+// requires (revision, updated_at, managed_fields) are kept so the response
+// still validates against that schema.
+type SettingsClientView struct {
+	UtilizationWarningThreshold  float64   `json:"utilization_warning_threshold"`
+	UtilizationCriticalThreshold float64   `json:"utilization_critical_threshold"`
+	ProtectNewBlocks             bool      `json:"protect_new_blocks"`
+	TrashRetentionDays           int       `json:"trash_retention_days"`
+	Revision                     int64     `json:"revision"`
+	UpdatedAt                    time.Time `json:"updated_at"`
+	ManagedFields                []string  `json:"managed_fields"`
+}
+
+func (s SettingsClientView) Rev() int64 { return s.Revision }
+
+// ClientView reduces full settings to the fields a non-admin may see.
+func (s *Settings) ClientView() *SettingsClientView {
+	return &SettingsClientView{
+		UtilizationWarningThreshold:  s.UtilizationWarningThreshold,
+		UtilizationCriticalThreshold: s.UtilizationCriticalThreshold,
+		ProtectNewBlocks:             s.ProtectNewBlocks,
+		TrashRetentionDays:           s.TrashRetentionDays,
+		Revision:                     s.Revision,
+		UpdatedAt:                    s.UpdatedAt,
+		ManagedFields:                []string{},
+	}
+}
+
 // TrashEntry is a deleted org, block or stage (with its subtree) that can still be restored.
 type TrashEntry struct {
 	ID        string    `json:"id"`
