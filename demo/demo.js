@@ -25,7 +25,22 @@
     if (e.target.closest?.('.demo-hide')) document.querySelector('.demo-bar').remove();
     // A phone shows the tree or the node: the link of the note goes to the node.
     if (e.target.closest?.('.demo-try')) document.body.classList.add('show-detail');
+    if (e.target.closest?.('.demo-about')) intro().showModal();
+    // The dialog itself is only hit outside its content: on the backdrop.
+    if (e.target === intro() || e.target.closest?.('.demo-start')) intro().close();
   }, true);
+
+  // What the demo leaves out, once per visit; the "?" in the note shows it again.
+  const intro = () => document.getElementById('demo-intro');
+  addEventListener('DOMContentLoaded', () => {
+    try {
+      if (sessionStorage.getItem('demo.intro')) return;
+      sessionStorage.setItem('demo.intro', 'shown');
+    } catch { /* private mode: shown on every load */ }
+    intro().showModal();
+  });
+  // The web UI's shortcuts would act on the page behind the dialog.
+  addEventListener('keydown', (e) => { if (intro()?.open) e.stopPropagation(); }, true);
 
   // ── Data, moved in time so the recording always ends now ──
   let D;

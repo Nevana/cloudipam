@@ -6,6 +6,10 @@ Nothing a visitor enters leaves the browser, and a reload resets it. The visitor
 has the role `roles/ipam.allocator`: read everything, and create, change and
 delete subnetworks and secondary ranges.
 
+A dialog says at the start of each visit what the demo leaves out; the `?` in
+the note under the top bar opens it again. Its text is in `demo/build.py`: adapt
+it when the demo can do more or less.
+
 ## How it is built
 
 `make demo` builds `demo/dist`. It needs Docker, Go, Python 3 and Node.js:
