@@ -887,7 +887,8 @@ dialog .members { margin-top: 8px; }
 }
 .status-panel:has(.kpi) { background: linear-gradient(155deg, color-mix(in srgb, var(--accent) 7%, var(--bg-1)), var(--bg-1) 65%); }
 .kpi:has(.ring) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; }
-.kpi .ring { grid-column: 2; grid-row: 1 / span 3; width: 64px; height: 64px; transform: rotate(-90deg); }
+.kpi:has(.ring) > * { grid-column: 1; } /* also when a narrow tile hides the ring */
+.kpi:has(.ring) > .ring { grid-column: 2; grid-row: 1 / span 3; width: 64px; height: 64px; transform: rotate(-90deg); }
 .ring circle { fill: none; stroke-width: 3.2; }
 .ring .track { stroke: var(--bg-3); }
 .ring .val { stroke: var(--fill); stroke-linecap: round; }

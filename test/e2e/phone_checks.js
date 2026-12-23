@@ -109,9 +109,12 @@ async function phoneChecks({ browser, BASE, OUT, check, email, password }) {
     await p.waitForSelector('#tree-filter-panel:not([hidden]) #tf-label');
     await at('explorer filters');
     await p.tap('#tree-filter-toggle');
-    check(`${label}: a row opens details from its own button`, await (async () => {
-      await p.locator('#tree .row:has(.k-block) .row-open').first().tap();
-      return p.locator('#detail h1').isVisible();
+    check(`${label}: a row opens its own details from its button, also when another is selected`, await (async () => {
+      const row = p.locator('#tree .row:not(.selected):has(.k-block)').first();
+      const id = await row.getAttribute('data-id');
+      await row.locator('.row-open').tap();
+      await p.waitForFunction((i) => document.querySelector('#detail .d-meta')?.textContent.includes(i), id, { timeout: 5000 }).catch(() => {});
+      return await p.locator('#detail h1').isVisible() && (await p.locator('#detail .d-meta').textContent()).includes(id);
     })());
     await at('block detail', '#detail h1');
     await p.tap('#detail .back-tree');

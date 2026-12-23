@@ -5280,7 +5280,7 @@ function wire() {
     const row = e.target.closest('.row');
     if (!row) return;
     const id = row.dataset.id;
-    if (e.target.closest('.row-open')) { document.body.classList.add('show-detail'); return; }
+    if (e.target.closest('.row-open')) { if (id !== S.selected) select(id); document.body.classList.add('show-detail'); return; }
     if (e.target.dataset.toggle) { toggle(id); return; }
     // A click selects the node and opens or closes it. On a phone a node with
     // children stays in the tree to be browsed; "Details" or a leaf opens the page.

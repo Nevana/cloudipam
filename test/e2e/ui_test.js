@@ -401,6 +401,17 @@ async function openStatus(p) {
 
   // ── status view (g s), links and the activity deep link
   check('g s opens the Dashboard with rows', await openStatus(page));
+  for (const width of [861, 1000, 1200]) {
+    await page.setViewportSize({ width, height: 860 });
+    check(`the utilization tiles keep their figure on one line at ${width}px`, await page.evaluate(() => {
+      const tiles = [...document.querySelectorAll('.kpi:has(.ring)')];
+      return tiles.length > 0 && tiles.every((k) => {
+        const [v, sub] = ['.v', '.sub'].map((s) => k.querySelector(s).getBoundingClientRect());
+        return v.height < 40 && v.bottom <= sub.top + 1;
+      });
+    }));
+  }
+  await page.setViewportSize({ width: 1440, height: 860 });
   await page.waitForSelector('#status-body:not(.grow)'); // panels rise in one by one; hover once they are in place
   const figures = () => page.locator('.kpi .v > span, .fam .fv, .alert-counts > span').allTextContents();
   const counted = await figures();
