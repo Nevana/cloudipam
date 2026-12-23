@@ -1,0 +1,26 @@
+/* The note under the top bar; everything else is the web UI's own app.css. */
+body:has(.demo-bar) { grid-template-rows: 52px auto minmax(0, 1fr) 28px; }
+.signed-out .demo-bar { display: none; }
+.demo-bar { display: flex; align-items: center; gap: 12px; padding: 6px 16px; border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg)); font-size: 13px; }
+.demo-bar > span { flex: 1; min-width: 0; }
+.demo-bar > span > a { color: inherit; font-weight: 600; }
+.demo-bar .btn { flex: none; text-decoration: none; }
+#demo-intro { width: min(480px, calc(100vw - 32px)); }
+#demo-intro h2, #demo-intro h3 { margin: 0; }
+#demo-intro h3 { font-size: 13px; }
+#demo-intro p { margin: 0 0 12px; }
+#demo-intro ul { margin: 4px 0 12px; padding-left: 20px; }
+#demo-intro .m-foot .btn { text-decoration: none; }
+/* Importing changes orgs, blocks and stages, which visitors may not. */
+#import-btn { display: none; }
+@media (max-width: 860px), (max-height: 500px) and (pointer: coarse) {
+  body:has(.demo-bar) { grid-template-rows: calc(var(--bar) + var(--sat)) auto minmax(0, 1fr); }
+  .demo-bar { gap: 8px; padding: 4px calc(8px + var(--sar)) 4px calc(14px + var(--sal)); }
+  .demo-bar .btn, .demo-bar > span > a { min-height: 40px; display: inline-flex; align-items: center; }
+  .demo-bar .btn.icon { min-width: 40px; justify-content: center; }
+  .demo-bar .long { display: none; }
+  #demo-intro { width: 100vw; }
+  #demo-intro .m-head { padding: 14px 16px; }
+  #demo-intro .m-foot .btn { flex: 1; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+}

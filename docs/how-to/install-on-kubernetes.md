@@ -27,7 +27,7 @@ kubectl -n ipam create secret generic ipam-db \
 
 helm upgrade --install ipam deploy/helm/cloudipam -n ipam \
   --set publicURL=https://ipam.example.com \
-  --set image.tag=0.1.0-alpha.1 \
+  --set image.tag=0.1.0-alpha.2 \
   --set backup.target.bucket=acme-ipam-backups
 helm test ipam -n ipam
 ```
@@ -38,7 +38,7 @@ with the same values, after you verify its signature (see
 
 ```sh
 helm upgrade --install ipam oci://ghcr.io/nevana/charts/cloudipam \
-  --version 0.1.0-alpha.1 -n ipam
+  --version 0.1.0-alpha.2 -n ipam
 ```
 
 Pass `image.digest=sha256:...` instead of `image.tag` to pin the image by
@@ -120,7 +120,7 @@ single team or a trial:
 ```sh
 helm upgrade --install ipam deploy/helm/cloudipam -n ipam \
   --set publicURL=https://ipam.example.com \
-  --set image.tag=0.1.0-alpha.1 \
+  --set image.tag=0.1.0-alpha.2 \
   --set backup.target.bucket=acme-ipam-backups \
   --set worker.enabled=false \
   --set api.autoscaling.enabled=false \

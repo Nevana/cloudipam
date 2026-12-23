@@ -1,0 +1,11 @@
+{
+  // Hosts demo/dist on Cloudflare Workers as static files, no Worker code.
+  // Build with `make demo`, then deploy from this folder: npx wrangler@4 deploy
+  "name": "cloudipam-demo",
+  "compatibility_date": "2026-12-17",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "demo.cloudipam.dev", "custom_domain": true }],
+  // The UI has real paths (/dashboard, /explorer/…): they all load index.html.
+  "assets": { "directory": "dist", "not_found_handling": "single-page-application" }
+}
