@@ -87,7 +87,23 @@ async function phoneChecks({ browser, BASE, OUT, check, email, password }) {
 
     await p.goto(BASE + '/explorer');
     await at('explorer tree', '#tree .row');
+    check(`${label}: search, alerts and account are the same size and evenly spaced`, await p.evaluate(() => {
+      const [a, b, c] = ['#palette-btn', '#alerts-pill', '#user-btn'].map((s) => document.querySelector(s).getBoundingClientRect());
+      return a.width === b.width && b.width === c.width && a.top === b.top && b.top === c.top && Math.abs((b.left - a.right) - (c.left - b.right)) < 1;
+    }));
+    check(`${label}: the filter's placeholder fits its field`, await p.evaluate(() => {
+      const el = document.querySelector('#filter'), s = getComputedStyle(el), c = document.createElement('canvas').getContext('2d');
+      c.font = s.font;
+      return c.measureText(el.placeholder).width <= el.offsetWidth - 2 - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+    }));
+    await p.tap('#tree-more');
+    check(`${label}: ⋯ offers Expand all, Collapse all and Import`, (await p.locator('#tree-tools button').allInnerTexts()).map((t) => t.trim()).join() === 'Expand all,Collapse all,Import');
+    await at('explorer more menu', '#tree-tools.open');
+    await p.tap('#tree-more');
+    check(`${label}: ⋯ closes its menu again`, !(await p.locator('#tree-tools').isVisible()) && (await p.getAttribute('#tree-more', 'aria-expanded')) === 'false');
+    await p.tap('#tree-more');
     await p.tap('#expand-all');
+    check(`${label}: choosing an action closes the ⋯ menu`, !(await p.locator('#tree-tools').isVisible()));
     await at('explorer expanded', '#tree .row .row-open');
     await p.tap('#tree-filter-toggle');
     await p.waitForSelector('#tree-filter-panel:not([hidden]) #tf-label');
@@ -117,13 +133,14 @@ async function phoneChecks({ browser, BASE, OUT, check, email, password }) {
         await at('stage map list');
         await p.tap('.map-toggle');
         // Zen by touch: the same page with only the essentials, and back.
-        await p.tap('#view-switch');
+        const zen = async () => { await p.tap('#user-btn'); await p.tap('#user-menu [role=menuitemcheckbox]'); };
+        await zen();
         await p.waitForFunction(() => document.documentElement.dataset.view === 'zen' && !document.querySelector('#detail[aria-busy]')
           && !document.documentElement.classList.contains('zen-moving')); // the transition has finished
         check(`${label}: Zen hides the stage's details`, !(await p.locator('#detail .d-meta').isVisible()) && (await p.locator('#detail h2:has-text("History")').count()) === 0
           && (await p.locator('#detail .map').isVisible()));
         await at('stage detail zen', '#detail h1');
-        await p.tap('#view-switch');
+        await zen();
         await p.waitForSelector('#detail h2:has-text("History")');
       }
       await p.tap('#detail .back-tree');
@@ -150,7 +167,7 @@ async function phoneChecks({ browser, BASE, OUT, check, email, password }) {
     check(`${label}: the avatar carries no mark while the server is ready`, !(await p.evaluate(() => document.documentElement.classList.contains('server-down'))));
     await p.route('**/readyz', (r) => r.fulfill({ status: 503, contentType: 'application/json', body: '{"status":"fail","checks":{"database":{"status":"down","error":"test outage","latency_ms":1}}}' }));
     await p.tap('#user-btn');
-    check(`${label}: the account menu has Settings, Help, System status and Sign out`, (await p.locator('#user-menu button').allTextContents()).join() === 'Settings,Help,System status,Sign out');
+    check(`${label}: the account menu has Zen mode, Settings, Help, System status and Sign out`, (await p.locator('#user-menu button').allTextContents()).join() === 'Zen mode,Settings,Help,System status,Sign out');
     await p.tap('#user-menu button:text-is("System status")');
     await p.waitForSelector('#modal[open] .sys');
     check(`${label}: a server that is not ready puts a red dot on the avatar`, await p.evaluate(() => document.documentElement.classList.contains('server-down')

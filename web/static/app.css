@@ -316,6 +316,7 @@ dialog .btn.danger { color: var(--crit); }
 .btn.danger.solid { background: var(--crit); border-color: var(--crit); color: var(--accent-ink); }
 .btn.small { padding: 3px 10px; font-size: 12.5px; }
 .btn.small kbd { display: none; }
+.tree-tools { display: contents; } /* a menu on phones */
 .seg-btns { display: inline-flex; }
 .seg-btns .btn { border-radius: 0; }
 .seg-btns .btn:first-child { border-radius: var(--radius) 0 0 var(--radius); }
@@ -404,7 +405,7 @@ a.btn { text-decoration: none; color: inherit; }
 .d-path a i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .d-path .sep { color: var(--fg-faint); }
 .d-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.map-toggle, .map-rows, .back-tree, .row-open, .back-page, .d-more, .act-filters-btn, .sheet-head, .pchip, .mv { display: none; }
+.phone-only, #tree-more, .map-toggle, .map-rows, .back-tree, .row-open, .back-page, .d-more, .act-filters-btn, .sheet-head, .pchip, .mv { display: none; }
 /* Touch screens have no keyboard to use the key hints with. */
 @media (hover: none) { .btn kbd, .search kbd, #sb-right, .m-foot .hint, .help-keys { display: none; } }
 /* Fingers need bigger targets than a mouse pointer (WCAG 2.5.8 asks 24px; 40px is comfortable). */
@@ -711,6 +712,7 @@ td.wrap { white-space: normal; overflow-wrap: anywhere; }
 .menu .who b { display: block; }
 .menu .who span { color: var(--fg-faint); font-size: 12px; }
 .menu button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 7px 12px; border-radius: var(--radius); cursor: pointer; }
+.menu .phone-only { display: none; }
 .menu button:hover { background: var(--bg-2); }
 .badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 0 8px; border-radius: 999px; background: var(--accent-soft); color: var(--badge-ink); line-height: 18px; }
 .badge.muted { background: var(--bg-2); color: var(--fg-dim); }
@@ -1178,16 +1180,18 @@ table.plain tbody tr:hover { background: none; }
   .statusbar { display: none; }
 
   .topbar { flex-wrap: nowrap; gap: 4px; padding: var(--sat) calc(8px + var(--sar)) 0 calc(8px + var(--sal)); }
-  .brand-name { display: none; }
-  .brand.home { min-width: 40px; min-height: 40px; justify-content: center; margin: 0; padding: 0; }
-  .search { flex: none; margin-left: auto; width: 40px; height: 40px; padding: 0; justify-content: center; }
+  .brand.home { min-width: 40px; min-height: 40px; margin: 0; padding: 0 8px 0 4px; }
+  .search { flex: none; margin-left: auto; width: 40px; height: 40px; padding: 0; justify-content: center; background: none; color: var(--fg-dim); }
+  .search .search-icon { width: 14px; height: 14px; }
   .search > span:not(.search-icon), .search kbd { display: none; }
-  .status { margin-left: 0; gap: 2px; }
+  .status { margin-left: 0; gap: 4px; }
   .topbar { display: flex; }
   .search { border-radius: var(--radius); }
   #alerts-pill, #user-btn { width: 40px; height: 40px; }
+  /* The target stays 40px; the circle is drawn smaller, in line with the icons beside it. */
+  #user-btn { border: 4px solid transparent; background-clip: padding-box; }
   .bell-n { top: 4px; right: 2px; }
-  #view-switch { height: 40px; padding-right: 4px; margin-right: 0; border-right: 0; }
+  #view-switch { display: none; } /* in the account menu instead */
   /* No status bar here: a red dot on the avatar says the server is not ready (System status is in its menu). */
   .server-down #user-btn { position: relative; }
   .server-down #user-btn::after { content: ""; position: absolute; top: 3px; right: 3px; width: 9px; height: 9px; border-radius: 50%; background: var(--crit); box-shadow: 0 0 0 2px var(--bg-1); }
@@ -1199,12 +1203,13 @@ table.plain tbody tr:hover { background: none; }
   .views a:active { transform: scale(.92); }
   .views a.active { background: none; color: var(--accent); font-weight: 600; box-shadow: none; }
   /* One highlight slides between the tabs: a pill behind the label and a line on top. */
-  .views::before { content: ""; position: absolute; top: 0; bottom: var(--sab); left: var(--sal); width: calc((100% - var(--sal) - var(--sar)) / 5);
+  .views::before { content: ""; position: absolute; top: 0; bottom: var(--sab); left: var(--sal); width: calc((100% - var(--sal) - var(--sar)) / var(--n, 5));
     transform: translateX(calc(var(--i, 0) * 100%)); transition: transform var(--dur) var(--ease); pointer-events: none;
     background: radial-gradient(60% 55% at 50% 50%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 100%);
     border-top: 2px solid var(--accent); }
   .menu { top: calc(var(--bar) + var(--sat)); right: calc(8px + var(--sar)); }
   .menu button { padding: 12px; }
+  .menu .view-switch { display: flex; justify-content: space-between; height: auto; color: inherit; font: inherit; }
   #toasts { left: 12px; right: 12px; bottom: calc(var(--tabs) + var(--sab) + 12px); }
   .toast { max-width: none; }
 
@@ -1230,6 +1235,20 @@ table.plain tbody tr:hover { background: none; }
   dialog.side .m-body { overflow: auto; }
   .themes { grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .theme-card .meta span { display: none; }
+
+  /* Explorer: the filter gets the room, New org is a plus, and the rest is a menu under ⋯. */
+  .tree-pane .pane-head { position: relative; }
+  .pane-head .phone-only { display: inline-block; }
+  .pane-head svg.phone-only { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  #tree-more { display: inline-flex; }
+  #tree-more path { stroke-width: 2.4; }
+  #new-org { width: 40px; padding: 0; }
+  #new-org .t { display: none; }
+  .tree-tools { display: none; position: absolute; top: calc(100% - 8px); right: 12px; z-index: 6; min-width: 200px; padding: 6px;
+    background: var(--bg-1); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow); animation: rise-in var(--dur) var(--ease); }
+  .tree-tools.open, .tree-tools .seg-btns { display: block; }
+  .tree-tools .btn, .tree-tools .seg-btns .btn { display: flex; justify-content: flex-start; gap: 12px; width: 100%; height: auto; min-height: 44px; margin: 0; padding: 0 12px;
+    border: 0; border-radius: var(--radius); background: none; color: inherit; font-size: 14px; }
 
   /* Explorer: a two-line row with its own open button. */
   .tree { --indent-step: 12px; padding-left: 4px; padding-right: 4px; }

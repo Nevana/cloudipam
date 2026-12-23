@@ -119,17 +119,18 @@ is remembered per browser.
 The top bar has three parts: the views on the left, the search in the middle,
 and on the right the Zen switch (in the Explorer and on the dashboard), the
 alerts bell and your avatar. Settings, help and the system status are in the
-avatar's menu (or `,` and `?`). The bell's
-badge counts active capacity and overlap alerts that no silence hides (orange
-for warnings, red when one is critical; no badge when there are none). Its list
-offers **Silence** per alert and shows the silenced ones collapsed below; Admin
-→ *Alert silences* (also open to anyone who may silence an alert) manages them,
-and a block or stage page shows its silences with an on/off switch. The server's
-health (database reachable, migrations applied) is at the bottom left of the
-status bar, not an alert indicator; click it for the system status, including
-the last capacity evaluation. On a phone, a red dot on the avatar says the
-server is not ready. Cards, buttons and panel headings (the ⓘ marks) explain
-themselves on hover or keyboard focus.
+avatar's menu (or `,` and `?`). The bell's badge counts active capacity and
+overlap alerts that no silence hides (orange for warnings, red when one is
+critical; no badge when there are none). Its list offers **Silence** per alert
+and shows the silenced ones collapsed below; Admin → *Alert silences* (also open
+to anyone who may silence an alert) manages them, and a block or stage page
+shows its silences with an on/off switch. The server's health (database
+reachable, migrations applied) is at the bottom left of the status bar, not an
+alert indicator; click it for the system status, including the last capacity
+evaluation. On a phone, a red dot on the avatar says the server is not ready;
+there the Zen switch is in the avatar's menu, and the Explorer's *Expand all*,
+*Collapse all* and *Import* are behind **⋯**. Cards, buttons and panel headings
+(the ⓘ marks) explain themselves on hover or keyboard focus.
 
 Forms and editors open as a panel from the right, so the tree and the resource
 you change stay in view: creating and editing nodes, access, users and groups,
