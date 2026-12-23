@@ -1,7 +1,7 @@
 name: site
 
 # Deploys site/ to https://cloudipam.dev. Never runs for pull requests, so code
-# from outside cannot reach the Cloudflare token. Skipped until it is set up:
+# from outside cannot reach the Cloudflare token. Setup:
 # docs/contributing/website.md.
 on:
   push:
@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main' && vars.DEPLOY_SITE == 'true'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # Holds the secrets and only accepts deployments from main.
