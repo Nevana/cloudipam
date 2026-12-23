@@ -10,4 +10,5 @@
 - [ ] `make test-e2e` (API, IAM, audit, import/export)
 - [ ] `make test-ui` (UI)
 - [ ] `api/openapi.yaml` updated for API changes
+- [ ] `CHANGELOG.md` updated for changes that users notice
 - [ ] PR title follows Conventional Commits

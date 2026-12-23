@@ -34,8 +34,7 @@ anything may still change before the final version.
   MINOR.
 - Commits that break compatibility carry `!` or a `BREAKING CHANGE:` footer
   ([Conventional Commits](https://www.conventionalcommits.org/)).
-- The release notes of a MAJOR list them in a "Breaking changes" section with
-  the upgrade steps.
+- The release notes mark them with "Breaking:" and give the upgrade steps.
 
 ## API compatibility
 
