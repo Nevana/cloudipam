@@ -30,6 +30,22 @@ change of the API or the rules, adapt `demo/demo.js`.
 `demo.js` moves all recorded times forward, so the sample data looks recent
 however old the build is.
 
+## Record the README tour
+
+The README shows a tour of the web UI, once on a desktop and once on a phone,
+each in dark and light. `demo/video.js` clicks through it on a throwaway server
+with the same sample networks:
+
+```bash
+make demo-video
+```
+
+This replaces `docs/images/demo-*.gif`. It also needs ffmpeg and
+[Playwright](https://playwright.dev) with Chromium; `PLAYWRIGHT_MODULE` names
+the path of a Playwright that Node.js does not find by itself. Record again when
+a release changes how these screens look, and watch the result before you commit
+it.
+
 ## Look at it locally
 
 ```bash

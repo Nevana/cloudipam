@@ -360,5 +360,9 @@ test-ui: db-up bin/ipamd ## UI smoke test with Playwright (screenshots in ./shot
 demo: db-up bin/ipamd ## Build the browser demo in demo/dist and check it against a real server
 	./scripts/demo.sh
 
+.PHONY: demo-video
+demo-video: db-up bin/ipamd ## Record the web UI tour in the README (docs/images/demo-*.gif)
+	./scripts/demo.sh video
+
 .PHONY: test-all
 test-all: check test-godb test-sql test-e2e ## Everything except the UI test

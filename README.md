@@ -80,9 +80,24 @@ with the Helm chart.
   dashboard, and webhooks for Slack, Teams and your own endpoints.
 
 <!-- markdownlint-disable MD013 MD033 -->
-<p align="center">
-  <img src="docs/images/demo.gif" width="800" alt="The web UI: dashboard with allocation map, explorer, activity view, API reference and an import dry run">
-</p>
+<div align="center">
+  <details name="tour" open>
+    <summary><b>Desktop</b></summary>
+    <br>
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-desktop-dark.gif">
+      <img src="docs/images/demo-desktop-light.gif" width="800" alt="The web UI on a desktop: the dashboard with the allocation map, a new subnetwork payments that gets the next free /24, a search for one of its addresses, and the activity log">
+    </picture>
+  </details>
+  <details name="tour">
+    <summary><b>Mobile</b></summary>
+    <br>
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-mobile-dark.gif">
+      <img src="docs/images/demo-mobile-light.gif" width="300" alt="The web UI on a phone: the dashboard with the allocation map, a new subnetwork payments that gets the next free /24, a search for one of its addresses, and the activity log">
+    </picture>
+  </details>
+</div>
 <!-- markdownlint-enable MD013 MD033 -->
 
 ## How it works
