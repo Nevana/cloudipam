@@ -4,9 +4,23 @@ name: release
 # Helm chart to GHCR, both signed with cosign (keyless, GitHub OIDC). ci.yml
 # calls this with prerelease: true after a merge to main, which publishes
 # MAJOR.MINOR.(PATCH+1)-dev.<run number> the same way.
+#
+# Run the workflow by hand (Actions -> release -> Run workflow, from main) to cut
+# a release without pushing a tag locally: it checks the release notes exist,
+# creates and pushes the tag, and publishes the same artifacts. A tag pushed by
+# a workflow with GITHUB_TOKEN does not trigger this workflow again, so the same
+# run does the release. A manual run signs as release.yml@refs/heads/main, a
+# tag push as release.yml@refs/tags/<version>; docs/how-to/verify-a-release.md
+# accepts both.
 on:
   push:
     tags: ['[0-9]+.[0-9]+.[0-9]+*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, e.g. 0.1.0-alpha.4 (no leading v). Run from main; needs .github/release-notes/<version>.md.
+        type: string
+        required: true
   workflow_call:
     inputs:
       prerelease:
@@ -31,8 +45,18 @@ jobs:
         id: v
         env:
           PRERELEASE: ${{ inputs.prerelease }}
+          DISPATCH_VERSION: ${{ inputs.version }}
         run: |
-          if [[ $PRERELEASE == true ]]; then
+          if [[ $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
+            version=$DISPATCH_VERSION
+            [[ $GITHUB_REF_NAME == main ]] \
+              || { echo "run this workflow from main, not $GITHUB_REF_NAME"; exit 1; }
+            test -f ".github/release-notes/$version.md" \
+              || { echo "no release notes at .github/release-notes/$version.md"; exit 1; }
+            if git rev-parse -q --verify "refs/tags/$version" >/dev/null; then
+              echo "tag $version already exists"; exit 1
+            fi
+          elif [[ $PRERELEASE == true ]]; then
             last=$(git describe --tags --abbrev=0 --match '[0-9]*.[0-9]*.[0-9]*' --exclude '*-*' 2>/dev/null \
               || echo 0.0.0)
             IFS=. read -r major minor patch <<<"$last"
@@ -89,12 +113,12 @@ jobs:
           digest=$(sed -n 's/^Digest: //p' <<<"$out")
           charts="${{ steps.v.outputs.charts }}"
           cosign sign --yes "${charts#oci://}/cloudipam@$digest" # cosign takes the name without oci://
-      - if: github.ref_type == 'tag'
+      - if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
       - name: Build the ipamctl binaries
-        if: github.ref_type == 'tag'
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         env:
           VERSION: ${{ steps.v.outputs.version }}
         run: |
@@ -108,8 +132,15 @@ jobs:
             scripts/third-party-licenses.sh ./cmd/ipamctl >dist/ipamctl/THIRD_PARTY_LICENSES
           cp LICENSE dist/ipamctl/
           (cd dist/ipamctl && sha256sum ipamctl_* LICENSE THIRD_PARTY_LICENSES >SHA256SUMS)
+      - name: Create and push the tag
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          git tag "$VERSION" "$GITHUB_SHA"
+          git push origin "refs/tags/$VERSION" # GITHUB_TOKEN tag push: does not re-trigger this workflow
       - name: GitHub Release
-        if: github.ref_type == 'tag'
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.v.outputs.version }}
@@ -118,4 +149,4 @@ jobs:
           notes=".github/release-notes/$VERSION.md"
           if [[ -f $notes ]]; then flags+=(--notes-file "$notes"); else flags+=(--generate-notes); fi
           [[ $VERSION == *-* ]] && flags+=(--prerelease)
-          gh release create "$GITHUB_REF_NAME" "${flags[@]}" dist/ipamctl/*
+          gh release create "$VERSION" "${flags[@]}" dist/ipamctl/*
