@@ -3,7 +3,7 @@ openapi: 3.1.0
 info:
   title: cloudipam
   version: 0.1.0
-  summary: API-first IP Address Management for multi-cloud estates.
+  summary: Self-hosted, API-first IP address management for your clouds and data centre.
   description: |
     ## Hierarchy
 

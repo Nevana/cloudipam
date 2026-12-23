@@ -1,6 +1,6 @@
 apiVersion: v2
 name: cloudipam
-description: IP address management for cloud estates. API, worker, migrations and backups from one image.
+description: Self-hosted IP address management for your clouds and data centre. API, worker, migrations and backups from one image.
 type: application
 version: 0.1.0-alpha.1 # chart SemVer
 appVersion: "0.1.0-alpha.1" # ipamd version, the default image tag
