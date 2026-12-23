@@ -4935,9 +4935,10 @@ function apiSchemaPage(name) {
 // ─── View switching, theme, keyboard ────────────────────────────────────────
 
 function setView(v, { url = 'push' } = {}) {
-  const tabs = [...document.querySelectorAll('.views [data-view]')].map((b) => b.dataset.view);
+  const tabs = [...document.querySelectorAll('.views [data-view]:not([hidden])')].map((b) => b.dataset.view); // Admin is hidden without the rights
   if (document.body.dataset.view && S.view !== v) document.body.dataset.dir = tabs.indexOf(v) > tabs.indexOf(S.view) ? 'fwd' : 'back';
   $('.views').style.setProperty('--i', Math.max(0, tabs.indexOf(v)));
+  $('.views').style.setProperty('--n', tabs.length);
   S.view = v;
   document.body.classList.remove('show-filters');
   document.body.dataset.view = v; // the status bar's tree keys only show in the tree

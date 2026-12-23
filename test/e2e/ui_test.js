@@ -1238,6 +1238,11 @@ async function openStatus(p) {
   for (let i = 0; i < 4 && !(await phone.locator('#tree .row:has-text("prod")').count()); i++) await phone.locator('#tree .caret.shut').first().click();
   const prodCaret = phone.locator('#tree .row:has-text("prod") .caret').first();
   if (await prodCaret.evaluate((el) => el.classList.contains('open'))) await prodCaret.click(); // this context remembers open nodes
+  check('the tab highlight sits on the active tab without Admin', await phone.evaluate(async () => {
+    const bar = document.querySelector('.views'), a = bar.querySelector('.active').getBoundingClientRect(), s = getComputedStyle(bar, '::before');
+    await Promise.all(document.getAnimations().map((x) => (x.effect.getComputedTiming().endTime === Infinity ? null : x.finished.catch(() => {}))));
+    return bar.querySelector('[data-view=admin]').hidden && Math.abs(new DOMMatrix(s.transform).m41 - a.left) < 1 && Math.abs(parseFloat(s.width) - a.width) < 1;
+  }));
   check('no horizontal page scroll at 390px', !(await phone.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)));
   await phone.screenshot({ path: `${OUT}/06-phone.png` });
   await phone.click('#tree .row:has-text("prod") .name');

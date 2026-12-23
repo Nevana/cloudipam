@@ -1203,7 +1203,7 @@ table.plain tbody tr:hover { background: none; }
   .views a:active { transform: scale(.92); }
   .views a.active { background: none; color: var(--accent); font-weight: 600; box-shadow: none; }
   /* One highlight slides between the tabs: a pill behind the label and a line on top. */
-  .views::before { content: ""; position: absolute; top: 0; bottom: var(--sab); left: var(--sal); width: calc((100% - var(--sal) - var(--sar)) / 5);
+  .views::before { content: ""; position: absolute; top: 0; bottom: var(--sab); left: var(--sal); width: calc((100% - var(--sal) - var(--sar)) / var(--n, 5));
     transform: translateX(calc(var(--i, 0) * 100%)); transition: transform var(--dur) var(--ease); pointer-events: none;
     background: radial-gradient(60% 55% at 50% 50%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 100%);
     border-top: 2px solid var(--accent); }
