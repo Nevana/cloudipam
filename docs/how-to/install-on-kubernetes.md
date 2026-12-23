@@ -448,6 +448,7 @@ apply the grants again.
 
 ## Next steps
 
+- [Harden for a public deployment](harden-for-public-deployment.md)
 - [Back up and restore](back-up-and-restore.md)
 - [Upgrade](upgrade.md)
 - [Verify a release before you deploy](verify-a-release.md)

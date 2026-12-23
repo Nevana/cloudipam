@@ -32,3 +32,4 @@ migrations at startup.
 
 - [Configuration reference](../reference/configuration.md)
 - [Install on Kubernetes](install-on-kubernetes.md)
+- [Harden for a public deployment](harden-for-public-deployment.md)
