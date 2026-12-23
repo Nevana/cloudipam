@@ -1465,9 +1465,16 @@ paths:
       tags: [admin]
       operationId: getSettings
       summary: Get global settings
+      description: >
+        Super admins get the full settings. Other signed-in users get a reduced
+        view with only the fields the UI needs for everyone — the utilization
+        thresholds, `protect_new_blocks` and `trash_retention_days` (plus
+        `revision`, `updated_at` and an empty `managed_fields`) — so deployment
+        configuration such as alerting, log export, webhooks and the MFA policy
+        is not exposed to users who cannot administer it.
       responses:
         '200':
-          description: Current settings
+          description: Current settings (reduced for non-super-admins; see above)
           headers: { ETag: { $ref: '#/components/headers/ETag' } }
           content:
             application/json:
