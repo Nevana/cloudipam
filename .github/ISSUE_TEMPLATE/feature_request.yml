@@ -73,7 +73,7 @@ body:
     id: dod
     attributes:
       label: Definition of Done
-      description: For maintainers, please leave it as it is. Lines that do not apply are removed, the rest is ticked before closing.
+      description: For maintainers, please leave it as it is. Lines that do not apply are removed, the rest ticked.
       value: |
         - [ ] All acceptance criteria are met
         - [ ] Unit tests next to the code; `make check` passes
