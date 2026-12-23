@@ -2,6 +2,7 @@
 # Builds the browser demo into demo/dist: starts a throwaway cloudipam, fills it
 # with sample networks, records its answers and checks that demo/demo.js gives
 # the same ones. Used by `make demo`, which starts PostgreSQL and builds ipamd.
+# `demo.sh video` (`make demo-video`) records the README's tour of the web UI instead.
 # Env: COMPOSE (default "docker compose"), IPAM_DB_PASSWORD, IPAM_DB_PORT, DEMO_PORT (18081),
 #      PSQL (a psql command for the server, default: psql in the compose `db` service).
 set -euo pipefail
@@ -34,18 +35,36 @@ start() {
   cat "$TMP/ipamd.log" >&2
   return 1
 }
-trap 'stop; sql -d postgres -c "DROP DATABASE IF EXISTS $DB WITH (FORCE)" || true; rm -rf "$TMP"' EXIT
+evaluated() { # waits until the alerts and forecasts are there
+  for _ in $(seq 60); do
+    [ "$("${psql[@]}" -d "$DB" -Atc "SELECT count(*) FROM ipam.evaluation")" = 0 ] || break
+    sleep 0.5
+  done
+}
+trap 'stop; sql -d postgres -c "DROP DATABASE IF EXISTS ipam_demo WITH (FORCE)" -c "DROP DATABASE IF EXISTS ipam_demo_video WITH (FORCE)" || true; rm -rf "$TMP"' EXIT
 
 sql -d postgres -c "DROP DATABASE IF EXISTS $DB WITH (FORCE)" -c "CREATE DATABASE $DB"
 start
 python3 demo/seed.py "$BASE" "$ADMIN_PW"
 stop
 sql -d "$DB" <demo/age.sql
+
+if [ "${1:-}" = video ]; then
+  DB=ipam_demo_video
+  for device in desktop mobile; do
+    for mode in dark light; do # each on a fresh copy, because the tour adds a subnetwork
+      sql -d postgres -c "DROP DATABASE IF EXISTS $DB WITH (FORCE)" -c "CREATE DATABASE $DB TEMPLATE ipam_demo"
+      start
+      evaluated
+      node demo/video.js "$BASE" "$device" "$mode" "docs/images/demo-$device-$mode.gif"
+      stop
+    done
+  done
+  exit
+fi
+
 start # evaluates the alerts and forecasts with the new history
-for _ in $(seq 60); do
-  [ "$("${psql[@]}" -d "$DB" -Atc "SELECT count(*) FROM ipam.evaluation")" = 0 ] || break
-  sleep 0.5
-done
+evaluated
 python3 demo/record.py "$BASE" "$TMP/data.json"
 curl -fsS "$BASE/openapi.json" -o "$TMP/openapi.json"
 node demo/check.mjs "$BASE" "$TMP/data.json"
