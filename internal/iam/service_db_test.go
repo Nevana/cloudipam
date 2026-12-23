@@ -160,6 +160,59 @@ func TestPolicyGrantAndEtag(t *testing.T) {
 	}
 }
 
+// TestDirectoryListingAccess locks the user and group directory to super
+// admins and users who can grant access. A signed-in user without that grant
+// must not enumerate accounts (emails, super-admin and MFA status), and
+// read-only access (viewer, getPolicy but not setPolicy) is not enough either.
+func TestDirectoryListingAccess(t *testing.T) {
+	s := newService(t)
+	admin, _ := login(t, s, adminEmail, adminPW)
+	pw := "another long password"
+
+	if _, err := s.CreateUser(admin, domain.UserCreate{Email: "nobody@example.com", Password: &pw}); err != nil {
+		t.Fatal(err)
+	}
+	owner, err := s.CreateUser(admin, domain.UserCreate{Email: "owner@example.com", Password: &pw})
+	if err != nil {
+		t.Fatal(err)
+	}
+	viewer, err := s.CreateUser(admin, domain.UserCreate{Email: "viewer@example.com", Password: &pw})
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := domain.ResourceRef{Kind: domain.LevelRoot}
+	if _, err := s.SetPolicy(admin, domain.PolicyUpdate{Resource: root, Bindings: []domain.Binding{
+		{Role: "roles/ipam.owner", Members: []domain.Member{{Type: "user", ID: owner.ID}}},
+		{Role: "roles/ipam.viewer", Members: []domain.Member{{Type: "user", ID: viewer.ID}}},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Super admin and a user who can grant access (owner holds setPolicy) pass.
+	if _, err := s.ListUsers(admin, domain.PageRequest{Limit: 100}, ""); err != nil {
+		t.Errorf("admin ListUsers: %v", err)
+	}
+	ownerCtx, _ := login(t, s, "owner@example.com", pw)
+	if _, err := s.ListUsers(ownerCtx, domain.PageRequest{Limit: 100}, ""); err != nil {
+		t.Errorf("access-granting owner ListUsers: %v", err)
+	}
+	if _, err := s.ListGroups(ownerCtx); err != nil {
+		t.Errorf("access-granting owner ListGroups: %v", err)
+	}
+
+	// A viewer (getPolicy only, no setPolicy) and a user with no grant at all
+	// are both denied, on users and groups alike.
+	for name, email := range map[string]string{"viewer": "viewer@example.com", "nobody": "nobody@example.com"} {
+		ctx, _ := login(t, s, email, pw)
+		if _, err := s.ListUsers(ctx, domain.PageRequest{Limit: 100}, ""); !domain.IsCode(err, domain.CodePermissionDenied) {
+			t.Errorf("%s ListUsers must be denied: %v", name, err)
+		}
+		if _, err := s.ListGroups(ctx); !domain.IsCode(err, domain.CodePermissionDenied) {
+			t.Errorf("%s ListGroups must be denied: %v", name, err)
+		}
+	}
+}
+
 func TestTokensAndPasswordChange(t *testing.T) {
 	s := newService(t)
 	ctx, ctxToken := login(t, s, adminEmail, adminPW)

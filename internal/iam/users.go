@@ -11,10 +11,28 @@ import (
 
 // ─── Users ──────────────────────────────────────────────────────────────────
 
-// ListUsers is open to any signed-in user so that owners can pick members
-// when granting roles; it exposes no credentials.
+// requireDirectory guards the user and group lists. Super admins pass, and so
+// does anyone who can grant roles somewhere (ipam.iam.setPolicy), because the
+// access-policy member picker reads these lists to offer candidates. Everyone
+// else is denied: the directory reveals every account's email, super-admin and
+// MFA status, which must not be exposed to users who hold no access at all.
+func (s *Service) requireDirectory(ctx context.Context) error {
+	a, err := s.Access(ctx)
+	if err != nil {
+		return err
+	}
+	if a.SuperAdmin() || a.HoldsAnywhere(domain.PermIAMSetPolicy) {
+		return nil
+	}
+	return domain.Errorf(domain.CodePermissionDenied,
+		"only super admins or users who can grant access may list the directory")
+}
+
+// ListUsers lists accounts for the access-policy member picker; it is limited
+// to super admins and users who can grant roles (see requireDirectory) and
+// exposes no credentials.
 func (s *Service) ListUsers(ctx context.Context, p domain.PageRequest, provider string) (domain.Page[*domain.User], error) {
-	if _, err := principal(ctx); err != nil {
+	if err := s.requireDirectory(ctx); err != nil {
 		return domain.Page[*domain.User]{}, err
 	}
 	return s.store.Read().ListUsers(ctx, p, provider, false)
@@ -158,7 +176,7 @@ func (s *Service) DeleteUser(ctx context.Context, id string) error {
 // ─── Groups ─────────────────────────────────────────────────────────────────
 
 func (s *Service) ListGroups(ctx context.Context) ([]*domain.Group, error) {
-	if _, err := principal(ctx); err != nil {
+	if err := s.requireDirectory(ctx); err != nil {
 		return nil, err
 	}
 	gs, err := s.store.Read().ListGroups(ctx)

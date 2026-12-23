@@ -5,6 +5,13 @@ Notable changes per release. The project follows
 contain breaking changes. The full notes, with artifacts and checksums, are on
 the [releases page](https://github.com/Nevana/cloudipam/releases).
 
+## 0.1.0-alpha.2 (2026-12-22)
+
+- Access-control fix: the user and group directory (`GET /v1/iam/users`,
+  `GET /v1/iam/groups`) is no longer readable by every signed-in user; it now
+  requires a super admin or a user who can grant access (`ipam.iam.setPolicy`).
+- Website and documentation polish, including refreshed web UI screenshots.
+
 ## 0.1.0-alpha.1 (2026-12-22)
 
 First public release, an alpha: anything may still change before 0.1.0.
