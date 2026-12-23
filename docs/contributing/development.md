@@ -119,6 +119,12 @@ Commits follow [Conventional Commits
 (`0.1.0`). Do not commit `bin/`, `dist/`, `shots/`, `.env` files or
 `.claude/worktrees/`. See `AGENTS.md` for the full rules.
 
+Release notes start as a copy of
+[`TEMPLATE.md`](../../.github/release-notes/TEMPLATE.md), saved as
+`.github/release-notes/<version>.md` and merged before the tag is pushed. The
+release workflow publishes that file; without one, GitHub lists the merged pull
+requests instead.
+
 ## Next steps
 
 - [Tests](testing.md)

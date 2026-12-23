@@ -6,6 +6,8 @@
   release.
 - Conventional Commits (enforced by commitlint); mark breaking changes with `!`.
   One logical change per commit. Run `make lint-commits` before pushing.
+- Release notes: copy `.github/release-notes/TEMPLATE.md` to `<version>.md` there
+  and merge it before the tag; the release workflow publishes that file.
 - Do not rewrite pushed shared commits unless asked.
 
 ## Issues
