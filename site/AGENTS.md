@@ -76,7 +76,7 @@ site/
   storage keys) stay as they are in the code.
 - The provider is presented for OpenTofu; it is not in the Terraform Registry.
 - Never show something as installable before it is published.
-- cloudipam is a prototype: do not claim production use. Update the status in
+- cloudipam is in alpha: do not claim production use. Update the status in
   the install section with every release, also of the two providers.
 - The license is AGPL-3.0 (providers: Apache 2.0). There is no Impressum and no
   Datenschutz page.

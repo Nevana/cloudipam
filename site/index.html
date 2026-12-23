@@ -535,7 +535,8 @@ ipamctl import -f estate.yaml --dry-run</pre></div>
 <p>Builds cloudipam from source and starts it with PostgreSQL. Then open <code>http://localhost:8080</code>.</p>
 <div class="code-box"><button class="copy js-only" type="button">Copy</button><pre>git clone https://github.com/Nevana/cloudipam
 cd cloudipam
-docker compose up --build -d</pre></div></div>
+docker compose up --build -d</pre></div>
+<p class="sign-in">Sign in as <code>admin@cloudipam.local</code> with the password <code>change-me-on-first-login</code>, then change it.</p></div>
 <div>
 <h3>Kubernetes with Helm</h3>
 <p>Bring a PostgreSQL 17. The chart adds replicas, migrations and tested backups.</p>
@@ -547,14 +548,14 @@ helm upgrade --install ipam \
   --version 0.1.0-alpha.3 -n ipam \
   --set publicURL=https://ipam.example.com \
   --set backup.target.bucket=acme-ipam-backups</pre></div></div></div>
-<p class="status"><strong>Where it stands:</strong> cloudipam is a prototype. The current version, <a href="https://github.com/Nevana/cloudipam/releases/tag/0.1.0-alpha.3">0.1.0-alpha.3</a>, is an early preview for testing. The OpenTofu and Crossplane providers are at 0.1.0-alpha.1. The <a href="https://github.com/Nevana/cloudipam/blob/main/docs/explanation/limitations.md">known limitations</a> are written down.</p>
+<p class="status"><strong>Where it stands:</strong> cloudipam is in alpha. The current version, <a href="https://github.com/Nevana/cloudipam/releases/tag/0.1.0-alpha.3">0.1.0-alpha.3</a>, is an early preview for testing. The OpenTofu and Crossplane providers are at 0.1.0-alpha.1. The <a href="https://github.com/Nevana/cloudipam/blob/main/docs/explanation/limitations.md">known limitations</a> are written down.</p>
 <div class="actions"><a class="btn go" href="https://demo.cloudipam.dev">Open the live demo</a><a class="btn alt" href="https://github.com/Nevana/cloudipam/blob/main/docs/tutorials/getting-started.md">Start the tutorial</a><a class="btn alt" href="https://github.com/Nevana/cloudipam/blob/main/docs/how-to/install-on-kubernetes.md">Read the Kubernetes guide</a></div>
 </div></section>
 </main>
 <footer>
 <div class="container">
 <div><b>cloudipam</b>
-<p>IP address management for multi-cloud estates. Free software under the <a class="inline" href="https://github.com/Nevana/cloudipam/blob/main/LICENSE">GNU AGPL-3.0</a>.</p>
+<p>Self-hosted IP address management for your clouds and data centre. Free software under the <a class="inline" href="https://github.com/Nevana/cloudipam/blob/main/LICENSE">GNU AGPL-3.0</a>.</p>
 <p>Product names are trademarks of their owners. cloudipam is not affiliated with them.</p></div>
 <div><b>Code</b><a href="https://github.com/Nevana/cloudipam">Server and web UI</a><a href="https://github.com/Nevana/terraform-provider-cloudipam">OpenTofu provider</a><a href="https://github.com/Nevana/provider-cloudipam">Crossplane provider</a></div>
 <div><b>Docs</b><a href="https://github.com/Nevana/cloudipam/blob/main/docs/README.md">All documentation</a><a href="https://github.com/Nevana/cloudipam/blob/main/docs/explanation/architecture.md">Architecture</a><a href="https://github.com/Nevana/cloudipam/blob/main/docs/reference/api.md">API</a></div>
