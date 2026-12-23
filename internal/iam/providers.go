@@ -47,6 +47,9 @@ func (s *Service) PublicProviders(ctx context.Context) ([]domain.PublicProvider,
 		}
 		out = append(out, pp)
 	}
+	if s.demoUser != "" {
+		out = append(out, domain.PublicProvider{ID: "demo", Kind: "demo", DisplayName: "Demo"})
+	}
 	return out, nil
 }
 

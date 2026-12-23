@@ -41,6 +41,7 @@ Steps for one task. Each page assumes you know the basics.
 | [Harden for a public deployment](how-to/harden-for-public-deployment.md) | TLS, the admin password, trusted proxies and `/metrics` before going public |
 | [Back up and restore](how-to/back-up-and-restore.md) | Set up dumps, test them, restore |
 | [Upgrade and roll back](how-to/upgrade.md) | Move between versions |
+| [Run a public demo](how-to/run-a-public-demo.md) | Let strangers read a sample server without a password |
 | [Verify a release](how-to/verify-a-release.md) | Check signatures and the SBOM |
 
 ## Reference

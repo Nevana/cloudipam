@@ -164,6 +164,7 @@ const HINTS = {
   PERMISSION_DENIED: 'Your roles do not allow this; ask an owner of the resource for access.',
   LAST_SUPER_ADMIN: 'Make someone else a super admin first.',
   TOO_MANY_REQUESTS: 'Wait a moment, then try again.',
+  DEMO_RESTRICTED: 'Install cloudipam to try it yourself.',
   MFA_REQUIRED: 'Set up an authenticator first: avatar menu → Settings → Security.',
   UNAVAILABLE: 'The server cannot be reached right now; check the connection and try again.',
   INTERNAL: 'Something failed on the server; try again, and check the server log if it keeps failing.',
@@ -2647,7 +2648,7 @@ const canCreateOrg = () => !!S.me?.is_super_admin || S.rootPerms.has('ipam.orgs.
 async function loadMe() {
   const me = await api('GET', '/v1/auth/session');
   // can_silence_alerts sits beside the user; it decides the Silence buttons and the Admin view.
-  S.me = me?.user ? { ...me.user, can_silence_alerts: !!me.can_silence_alerts } : null;
+  S.me = me?.user ? { ...me.user, can_silence_alerts: !!me.can_silence_alerts, demo: !!me.demo } : null;
   return !!S.me;
 }
 
@@ -2663,15 +2664,36 @@ async function showLogin(error) {
   box.textContent = error || '';
   let providers = [{ id: 'local', kind: 'local' }];
   try { providers = (await api('GET', '/v1/auth/providers')).items; } catch { /* keep the local form */ }
-  const federated = providers.filter((p) => p.kind !== 'local');
+  const demo = providers.some((p) => p.kind === 'demo');
+  const federated = providers.filter((p) => p.kind !== 'local' && p.kind !== 'demo');
   const local = providers.some((p) => p.kind === 'local');
   const mark = { google: 'G', entra: 'M', okta: 'O', auth0: 'A', keycloak: 'K', gitlab: 'GL', oidc: '→' };
-  $('#login-federated').replaceChildren(...federated.map((p) => h('a', {
+  $('#login-federated').replaceChildren(...(demo ? [h('button', { type: 'button', class: 'btn primary', onclick: openDemo }, 'Open the demo')] : []), ...federated.map((p) => h('a', {
     class: 'btn', href: `${p.login_url}?redirect=${encodeURIComponent(location.pathname)}`,
   }, h('span', { class: `idp-mark idp-${p.kind}` }, mark[p.kind] || '→'), `Continue with ${p.display_name}`)));
-  $('#login-divider').hidden = !(federated.length && local);
+  $('#login-divider').hidden = !((demo || federated.length) && local);
   $('#login-form').hidden = !local;
-  (local ? $('#login-form input[name=email]') : $('#login-federated a'))?.focus();
+  (local && !demo ? $('#login-form input[name=email]') : $('#login-federated .btn'))?.focus();
+}
+
+async function openDemo() {
+  try {
+    await api('POST', '/v1/auth/demo');
+    await startApp();
+  } catch (err) {
+    const box = $('#login-error');
+    box.hidden = false;
+    box.textContent = err.message;
+  }
+}
+
+// drawDemoBar says under the top bar what the shared demo account (IPAM_DEMO) is.
+function drawDemoBar() {
+  $('.demo-bar.shared')?.remove();
+  if (!S.me.demo) return;
+  $('main').before(h('aside', { class: 'demo-bar shared', 'aria-label': 'About this demo' },
+    h('span', null, 'Demo: look around, nothing can be changed.', h('span', { class: 'long' }, ' Everyone shares this account.')),
+    h('button', { type: 'button', class: 'btn small', onclick: () => openSettings({ section: 'tokens' }) }, 'Use the API')));
 }
 
 function initials(u) {
@@ -2795,7 +2817,7 @@ async function tokensPanel(base = '/v1/iam/tokens', intro = 'Tokens act as you. 
   const list = h('div');
   const name = h('input', { name: 'token-name', 'aria-label': 'Token name', placeholder: 'ci-pipeline', autocomplete: 'off' });
   let create;
-  const days = h('input', { name: 'token-days', 'aria-label': 'Valid for days', type: 'number', min: 1, max: 365, value: 90, style: { width: '84px' } });
+  const days = h('input', { name: 'token-days', 'aria-label': 'Valid for days', type: 'number', min: 1, max: S.me.demo ? 1 : 365, value: S.me.demo ? 1 : 90, style: { width: '84px' } });
   const paint = async (created) => show((await api('GET', base)).items, created);
   const show = (items, created) => {
     list.replaceChildren(...[
@@ -2817,7 +2839,7 @@ async function tokensPanel(base = '/v1/iam/tokens', intro = 'Tokens act as you. 
   };
   const el = h('div', null,
       h('p', { class: 'dim', style: { marginTop: 0 } }, intro, 'Send them as ', h('code', null, 'Authorization: Bearer <token>'), '.'),
-      h('div', { class: 'toolbar' }, name, h('span', { class: 'dim' }, 'valid for'), days, h('span', { class: 'dim' }, 'days'),
+      h('div', { class: 'toolbar wrap' }, name, h('span', { class: 'dim' }, 'valid for'), days, h('span', { class: 'dim' }, 'days'),
         create = h('button', {
           class: 'btn primary', onclick: async () => {
             try {
@@ -3998,7 +4020,7 @@ async function renderStatusView() {
       h('span', { class: 'dash-tools' },
         h('button', { type: 'button', class: 'btn small dash-reset', 'data-tip': 'Put the default panels back in their default places.', hidden: !dashLayout, onclick: resetDashLayout }, 'Reset layout'),
         h('button', { type: 'button', class: 'btn small dash-add', 'aria-expanded': String(dashAddOpen), 'data-tip': 'Pick panels that are not on the dashboard yet.', onclick: () => toggleDashAdd() }, '+ Add panel'),
-        h('button', { type: 'button', class: 'btn small dash-edit', 'aria-pressed': String(dashEdit), 'data-tip': 'Rearrange the dashboard: move, resize, remove and add panels.', onclick: toggleDashEdit }, dashEdit ? 'Done' : 'Edit'))),
+        S.me.demo ? null : h('button', { type: 'button', class: 'btn small dash-edit', 'aria-pressed': String(dashEdit), 'data-tip': 'Rearrange the dashboard: move, resize, remove and add panels.', onclick: toggleDashEdit }, dashEdit ? 'Done' : 'Edit'))),
     ...(nothing && s.evaluation.state !== 'unavailable'
       ? [h('div', { class: 'empty' }, h('h3', null, 'Nothing to show'), h('p', null, 'You have no access to blocks or stages yet.'))]
       : [
@@ -5027,7 +5049,7 @@ async function openSettings({ section = 'appearance', forced = false } = {}) {
   let tokens;
   let pending; // the tokens panel built by the last build()
   const tabs = [['appearance', 'Appearance'],
-    ...(S.me.provider === 'local' ? [['security', 'Security']] : []), ['tokens', 'API tokens']];
+    ...(S.me.provider === 'local' && !S.me.demo ? [['security', 'Security']] : []), ['tokens', 'API tokens']];
 
   const seg = (key, options) => h('div', { class: 'seg-toggle', role: 'radiogroup' },
     options.map(([value, label]) => h('button', {
@@ -5463,6 +5485,7 @@ async function startApp() {
 
 async function openApp() {
   renderUserButton();
+  drawDemoBar();
   if (S.me.mfa_setup_required) { openSettings({ section: 'security', forced: true }); return; }
   const [roles, root] = await Promise.all([
     api('GET', '/v1/iam/roles'),

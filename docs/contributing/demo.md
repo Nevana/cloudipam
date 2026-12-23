@@ -10,6 +10,9 @@ A dialog says at the start of each visit what the demo leaves out; the `?` in
 the note under the top bar opens it again. Its text is in `demo/build.py`: adapt
 it when the demo can do more or less.
 
+A visitor cannot use the API, `ipamctl` or the providers here. That needs a real
+server in demo mode: [Run a public demo](../how-to/run-a-public-demo.md).
+
 ## How it is built
 
 `make demo` builds `demo/dist`. It needs Docker, Go, Python 3 and Node.js:

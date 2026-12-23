@@ -31,6 +31,7 @@ const (
 	CodeLastSuperAdmin   Code = "LAST_SUPER_ADMIN"
 	CodeTooManyRequests  Code = "TOO_MANY_REQUESTS"
 	CodeMFARequired      Code = "MFA_REQUIRED"
+	CodeDemoRestricted   Code = "DEMO_RESTRICTED"
 )
 
 // FieldError points at one invalid input field.

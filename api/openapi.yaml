@@ -1809,7 +1809,7 @@ paths:
       security: [{}]
       responses:
         '200':
-          description: Enabled providers. Federated ones appear only when fully configured.
+          description: Enabled providers. Federated ones appear only when fully configured. `demo` appears when the server runs in demo mode.
           content:
             application/json:
               schema:
@@ -1847,6 +1847,29 @@ paths:
                   - $ref: '#/components/schemas/Me'
                   - $ref: '#/components/schemas/MfaChallenge'
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /v1/auth/demo:
+    post:
+      tags: [auth]
+      operationId: loginDemo
+      summary: Sign in to the public demo without a password
+      description: |
+        Only with `IPAM_DEMO=on`; otherwise `404`. Sets the `ipam_session` cookie (12 h) for the shared demo account. It
+        can read everything a viewer can. Every write answers `403 DEMO_RESTRICTED`, except creating and revoking API
+        tokens: they live one day at most, and each visitor sees only their own. At most 60 sign-ins per client address
+        within ten minutes.
+      security: [{}]
+      responses:
+        '200':
+          description: Signed in
+          headers:
+            Set-Cookie: { schema: { type: string }, description: '`ipam_session=…; HttpOnly; SameSite=Lax`' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         default: { $ref: '#/components/responses/Error' }
 
@@ -4018,6 +4041,7 @@ components:
         - LAST_SUPER_ADMIN
         - TOO_MANY_REQUESTS
         - MFA_REQUIRED
+        - DEMO_RESTRICTED
         - INTERNAL
         - UNAVAILABLE
     FieldError:
@@ -4418,6 +4442,7 @@ components:
         auth_method: { type: string, enum: [session, api_token] }
         mfa_setup_required: { type: boolean, description: 'Policy asks for two-factor sign-in and you have none: only `/v1/auth/*` answers until you set it up (`403 MFA_REQUIRED`).' }
         can_silence_alerts: { type: boolean, description: 'You hold `ipam.alerts.silence` on some block or stage (super admins always).' }
+        demo: { type: boolean, description: 'This is the shared read-only account of a public demo (`IPAM_DEMO`).' }
     MfaChallenge:
       type: object
       required: [mfa_required, challenge]
@@ -4505,7 +4530,7 @@ components:
       required: [id, kind, display_name]
       properties:
         id: { $ref: '#/components/schemas/Slug' }
-        kind: { type: string, enum: [local, google, entra, okta, auth0, keycloak, gitlab, oidc] }
+        kind: { type: string, enum: [local, google, entra, okta, auth0, keycloak, gitlab, oidc, demo] }
         display_name: { type: string }
         login_url: { type: string, description: Absent for local. }
     IdentityProvider:

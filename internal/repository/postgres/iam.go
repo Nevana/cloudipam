@@ -628,10 +628,12 @@ type SessionRow struct {
 	LastUsed  *time.Time
 }
 
-func (r *Repo) CreateSession(ctx context.Context, userID, kind string, name *string, hash []byte, expires time.Time) (string, error) {
+// CreateSession stores a session or API token; createdBy is the session that
+// created the token, or "".
+func (r *Repo) CreateSession(ctx context.Context, userID, kind string, name *string, createdBy string, hash []byte, expires time.Time) (string, error) {
 	return insertID(ctx, r.q, `
-		INSERT INTO ipam.sessions (token_hash, user_id, kind, name, expires_at) VALUES ($1, $2::uuid, $3, $4, $5)
-		RETURNING id::text`, hash, userID, kind, name, expires)
+		INSERT INTO ipam.sessions (token_hash, user_id, kind, name, expires_at, created_by) VALUES ($1, $2::uuid, $3, $4, $5, nullif($6, '')::uuid)
+		RETURNING id::text`, hash, userID, kind, name, expires, createdBy)
 }
 
 // SessionByHash returns a live (unexpired, unrevoked) session or nil.
@@ -670,11 +672,14 @@ func (r *Repo) RevokeUserSessions(ctx context.Context, userID string) error {
 	return mapErr(err)
 }
 
-func (r *Repo) ListTokens(ctx context.Context, userID string) ([]*domain.APIToken, error) {
+// ListTokens returns a user's live API tokens; a scope (a session id) limits them
+// to that token itself and those the session created.
+func (r *Repo) ListTokens(ctx context.Context, userID, scope string) ([]*domain.APIToken, error) {
 	rows, err := r.q.Query(ctx, `
 		SELECT id::text, coalesce(name, ''), created_at, expires_at, last_used_at FROM ipam.sessions
 		WHERE user_id = $1::uuid AND kind = 'api_token' AND revoked_at IS NULL AND expires_at > now()
-		ORDER BY created_at DESC`, userID)
+		  AND ($2 = '' OR id = nullif($2, '')::uuid OR created_by = nullif($2, '')::uuid)
+		ORDER BY created_at DESC`, userID, scope)
 	return collect(rows, err, func(row pgx.Row) (*domain.APIToken, error) {
 		var t domain.APIToken
 		err := row.Scan(&t.ID, &t.Name, &t.CreatedAt, &t.ExpiresAt, &t.LastUsedAt)
@@ -682,10 +687,11 @@ func (r *Repo) ListTokens(ctx context.Context, userID string) ([]*domain.APIToke
 	})
 }
 
-func (r *Repo) RevokeToken(ctx context.Context, userID, id string) error {
+func (r *Repo) RevokeToken(ctx context.Context, userID, id, scope string) error {
 	tag, err := r.q.Exec(ctx, `
 		UPDATE ipam.sessions SET revoked_at = now()
-		WHERE id = $1::uuid AND user_id = $2::uuid AND kind = 'api_token' AND revoked_at IS NULL`, id, userID)
+		WHERE id = $1::uuid AND user_id = $2::uuid AND kind = 'api_token' AND revoked_at IS NULL
+		  AND ($3 = '' OR id = nullif($3, '')::uuid OR created_by = nullif($3, '')::uuid)`, id, userID, scope)
 	if err != nil {
 		return mapErr(err)
 	}

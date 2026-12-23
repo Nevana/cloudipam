@@ -2,7 +2,7 @@
 # Runs end-to-end suites, each against its own freshly created database and a
 # bin/ipamd started for it on 127.0.0.1:18080. Used by `make test-e2e` and
 # `make test-ui`; expects the compose `db` service to be running.
-#   ./scripts/e2e.sh api audit transfer logexport webhook ratelimit cli iam managed ui
+#   ./scripts/e2e.sh api audit transfer logexport webhook ratelimit cli iam managed demo ui
 # (integrations needs the real services: use `make test-integrations`)
 # Env: COMPOSE (default "nerdctl compose" if installed, else "docker compose"), IPAM_DB_PASSWORD, IPAM_DB_PORT,
 #      E2E_PORT (18080), E2E_WEBHOOK_PORT (18090), E2E_IDP_PORT (9999), SHOTS (./shots, UI screenshots), PLAYWRIGHT_MODULE.
@@ -44,7 +44,8 @@ MANAGED_IAM='{"identity_providers": [{"id": "corp", "kind": "keycloak", "display
   "service_accounts": [{"name": "sa-backup", "roles": ["roles/ipam.viewer"], "token_env": "IPAM_E2E_SA_TOKEN"}]}'
 
 start_server() { # start_server <suite>; suites run with roomy limits, ratelimit with tight ones
-  local RL_PRINCIPAL RL_IP MS="" MI=""
+  local RL_PRINCIPAL RL_IP MS="" MI="" DEMO=off
+  case "$1" in demo | ui) DEMO=on ;; esac
   [ "$1" = ratelimit ] && { RL_PRINCIPAL=1/s,5; RL_IP=1000/s,10000; }
   [ "$1" = managed ] && { MS=$MANAGED_SETTINGS; MI=$MANAGED_IAM; }
   IPAM_DATABASE_URL="postgres://ipam:$DB_PASSWORD@127.0.0.1:$DB_PORT/$DB?sslmode=disable" \
@@ -55,6 +56,7 @@ start_server() { # start_server <suite>; suites run with roomy limits, ratelimit
   IPAM_RATE_LIMIT_PRINCIPAL="${RL_PRINCIPAL:-1000/s,10000}" \
   IPAM_RATE_LIMIT_IP="${RL_IP:-1000/s,10000}" \
   IPAM_MFA_KEY="$MFA_KEY" \
+  IPAM_DEMO="$DEMO" \
   FAKE_IDP_SECRET=s3cret \
   IPAM_LOG_EXPORT_E2E_SPLUNK_TOKEN=e2e-hec-token \
   IPAM_LOG_EXPORT_E2E_REAL_SPLUNK_TOKEN=11111111-1111-1111-1111-111111111111 \
@@ -109,6 +111,13 @@ for suite in "$@"; do
       sleep 0.5
       python3 test/e2e/iam_test.py "$BASE" "$ADMIN_PW" "http://127.0.0.1:$IDP_PORT" || fail=1
       ;;
+    demo) # with demo mode, then after a restart without it
+      export DEMO_TOKEN_FILE="$LOGS/demo-token"
+      python3 test/e2e/demo_test.py "$BASE" "$ADMIN_PW" bin/ipamctl on || fail=1
+      stop
+      start_server demo-off
+      python3 test/e2e/demo_test.py "$BASE" "$ADMIN_PW" bin/ipamctl off || fail=1
+      ;;
     ui)
       IPAM_URL="$BASE" IPAM_ADMIN_PASSWORD="$ADMIN_PW" ./scripts/seed-demo.sh >/dev/null
       # A month of history, so the trend charts have a line and a forecast to draw.
@@ -127,7 +136,7 @@ SQL
       mkdir -p "${SHOTS:-shots}"
       ADMIN_PASSWORD="$ADMIN_PW" node test/e2e/ui_test.js "$BASE" "${SHOTS:-shots}" || fail=1
       ;;
-    *) echo "unknown suite: $suite (api, audit, transfer, logexport, webhook, ratelimit, cli, integrations, iam, managed, ui)" >&2; fail=1 ;;
+    *) echo "unknown suite: $suite (api, audit, transfer, logexport, webhook, ratelimit, cli, integrations, iam, managed, demo, ui)" >&2; fail=1 ;;
   esac
   [ "$fail" = 0 ] || { echo "--- ipamd log ($suite):"; tail -n 40 "$LOGS/ipamd-$suite.log"; }
   stop

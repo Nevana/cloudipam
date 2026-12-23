@@ -36,6 +36,7 @@ var statusOf = map[domain.Code]int{
 	domain.CodeLastSuperAdmin:    http.StatusConflict,
 	domain.CodeTooManyRequests:   http.StatusTooManyRequests,
 	domain.CodeMFARequired:       http.StatusForbidden,
+	domain.CodeDemoRestricted:    http.StatusForbidden,
 }
 
 var titleOf = map[domain.Code]string{
@@ -60,6 +61,7 @@ var titleOf = map[domain.Code]string{
 	domain.CodeLastSuperAdmin:    "At least one super admin must remain",
 	domain.CodeTooManyRequests:   "Too many requests",
 	domain.CodeMFARequired:       "Multi-factor authentication is required",
+	domain.CodeDemoRestricted:    "Not available in the demo",
 }
 
 // Problem is the RFC 9457 body (schema Problem in the spec).

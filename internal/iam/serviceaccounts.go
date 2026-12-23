@@ -139,7 +139,7 @@ func (s *Service) ListServiceAccountTokens(ctx context.Context, id string) ([]*d
 	if _, err := serviceAccount(ctx, s.store.Read(), id, false); err != nil {
 		return nil, err
 	}
-	return s.store.Read().ListTokens(ctx, id)
+	return s.store.Read().ListTokens(ctx, id, "")
 }
 
 func (s *Service) CreateServiceAccountToken(ctx context.Context, id string, in domain.TokenCreate) (*domain.APIToken, error) {
@@ -168,7 +168,7 @@ func (s *Service) RevokeServiceAccountToken(ctx context.Context, id, tokenID str
 		return err
 	}
 	if s.managed.accounts[id] { // the deployment re-creates its token at the next start: rotate the Secret instead
-		toks, err := s.store.Read().ListTokens(ctx, id)
+		toks, err := s.store.Read().ListTokens(ctx, id, "")
 		if err != nil {
 			return err
 		}
@@ -178,7 +178,7 @@ func (s *Service) RevokeServiceAccountToken(ctx context.Context, id, tokenID str
 			}
 		}
 	}
-	if err := s.store.Read().RevokeToken(ctx, id, tokenID); err != nil {
+	if err := s.store.Read().RevokeToken(ctx, id, tokenID, ""); err != nil {
 		return err
 	}
 	s.security(ctx, "TOKEN_REVOKED", p.Email, p.UserID, p.Email, map[string]any{"token_id": tokenID, "service_account_id": id})

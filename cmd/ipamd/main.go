@@ -66,6 +66,7 @@ type config struct {
 	rateLimit    *httpapi.RateLimit // IPAM_RATE_LIMIT*; nil when off
 	managed      string             // IPAM_MANAGED_SETTINGS: settings the deployment owns, as JSON
 	managedIAM   string             // IPAM_MANAGED_IAM: identity providers, groups and service accounts the deployment owns
+	demo         bool               // IPAM_DEMO: anyone may sign in to a shared read-only account
 	mfaKey       []byte             // IPAM_MFA_KEY: seals TOTP secrets; nil turns two-factor enrollment off
 }
 
@@ -93,6 +94,12 @@ func loadConfig() (config, error) {
 		metricsToken: os.Getenv("IPAM_METRICS_TOKEN"),
 		managed:      os.Getenv("IPAM_MANAGED_SETTINGS"),
 		managedIAM:   os.Getenv("IPAM_MANAGED_IAM"),
+	}
+	switch v := env("IPAM_DEMO", "off"); v {
+	case "on", "off":
+		c.demo = v == "on"
+	default:
+		return c, errors.New("IPAM_DEMO must be on or off")
 	}
 	if k := os.Getenv("IPAM_MFA_KEY"); k != "" {
 		var err error
@@ -275,6 +282,12 @@ func serve(cfg config, log *slog.Logger) error {
 			if err := ids.ManageIAM(ctx, cfg.managedIAM); err != nil {
 				return err
 			}
+		}
+		if err := ids.ManageDemo(ctx, cfg.demo); err != nil {
+			return err
+		}
+		if cfg.demo {
+			log.Warn("IPAM_DEMO is on: anyone who can reach this server can read all networks without a password")
 		}
 	}
 	if cfg.role == "web" {
