@@ -61,10 +61,23 @@ async function phoneChecks({ browser, BASE, OUT, check, email, password }) {
     };
     await p.goto(BASE + '/');
     await p.waitForSelector('#login-screen:not([hidden])');
+    // The shared read-only account of demo mode (IPAM_DEMO, on for this suite).
+    await at('demo sign-in', '#login-federated button:text-is("Open the demo")');
+    await p.tap('#login-federated button');
+    await p.waitForSelector('#view-status:not([hidden]) .status-panel');
+    await at('demo dashboard', '.demo-bar.shared');
+    check(`${label}: the demo cannot edit the dashboard`, (await p.locator('.dash-edit').count()) === 0);
+    await p.tap('.demo-bar button');
+    await at('demo API tokens', 'dialog[open] input[name=token-name]');
+    check(`${label}: the demo has no password settings`, (await p.locator('dialog [role=tab]:text-is("Security")').count()) === 0);
+    await ctx.clearCookies();
+    await p.goto(BASE + '/');
+    await p.waitForSelector('#login-screen:not([hidden])');
     await p.fill('#login-form input[name=email]', email);
     await p.fill('#login-form input[name=password]', password);
     await p.tap('#login-form button[type=submit]');
     await p.waitForSelector('#view-status:not([hidden]) .status-panel');
+    check(`${label}: no demo note for other accounts`, (await p.locator('.demo-bar').count()) === 0);
     await at('dashboard', '.status-panel');
     check(`${label}: a "Closest to full" row stays on one line`, await p.evaluate(() => [...document.querySelectorAll('.status-row.link .name:has(.par)')].every((n) => n.getBoundingClientRect().height < 26)));
     const tabs = await p.evaluate(() => { const v = document.querySelector('.views').getBoundingClientRect(); return { top: v.top, bottom: v.bottom, vh: innerHeight }; });

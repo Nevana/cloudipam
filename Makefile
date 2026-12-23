@@ -312,8 +312,8 @@ test-sql: db-up bin/ipamd ## SQL invariant tests, each on a freshly migrated dat
 	exit $$fail
 
 .PHONY: test-e2e
-test-e2e: db-up bin/ipamd bin/fakeidp bin/ipamctl ## API, audit, import/export, log export, IAM and managed-deployment end-to-end tests, each on a fresh database
-	./scripts/e2e.sh api audit transfer logexport webhook ratelimit cli iam managed
+test-e2e: db-up bin/ipamd bin/fakeidp bin/ipamctl ## API, audit, import/export, log export, IAM, managed-deployment and demo-mode end-to-end tests, each on a fresh database
+	./scripts/e2e.sh api audit transfer logexport webhook ratelimit cli iam managed demo
 
 .PHONY: test-integrations
 test-integrations: db-up bin/ipamd ## Elastic, Splunk and Alertmanager end-to-end against the real services in Docker (slow: Splunk starts in minutes)

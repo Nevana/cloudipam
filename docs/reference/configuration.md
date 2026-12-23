@@ -27,6 +27,7 @@ Elastic and Splunk connections under Admin → Integrations, or via `PATCH
 | `IPAM_BOOTSTRAP_ADMIN_PASSWORD` | unset: a random password is generated and logged once |
 | `IPAM_METRICS_TOKEN` | unset: `/metrics` is open; set to require `Authorization: Bearer <token>` |
 | `IPAM_MFA_KEY` | unset: local users cannot set up two-factor sign-in. 32 random bytes, base64 (`openssl rand -base64 32`); seals the TOTP secrets in the database. Losing or changing it locks out everyone who uses two-factor until a super admin resets them. See [IAM](../how-to/configure-sign-in.md#two-factor-sign-in). |
+| `IPAM_DEMO` | `off` (default) or `on`: anyone who can reach the server may sign in without a password and read all networks. Nothing can be changed that way. See [Run a public demo](../how-to/run-a-public-demo.md). |
 | *(any name)* | OIDC client secrets, referenced by name from identity provider settings |
 | `IPAM_LOG_EXPORT_*` | Elastic API key and Splunk HEC token, referenced by name from the log export settings |
 | `IPAM_WEBHOOK_*` | Webhook URLs (Slack and Teams URLs are secrets) and signing secrets, referenced by name from the webhook targets ([Webhooks](../how-to/set-up-webhooks.md)) |

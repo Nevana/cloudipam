@@ -133,6 +133,13 @@ body {
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
 }
+/* The note of a demo under the top bar: the shared account (IPAM_DEMO) and the browser demo (demo/). */
+body:has(.demo-bar) { grid-template-rows: 52px auto minmax(0, 1fr) 28px; }
+.signed-out .demo-bar { display: none; }
+.demo-bar { display: flex; align-items: center; gap: 12px; padding: 6px 16px; border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg)); font-size: 13px; }
+.demo-bar > span { flex: 1; min-width: 0; }
+.demo-bar .btn { flex: none; }
 button, input, select, textarea { font: inherit; color: inherit; }
 ::placeholder { color: var(--fg-faint); opacity: 1; }
 ::selection { background: var(--accent); color: var(--accent-ink); }
@@ -410,8 +417,8 @@ a.btn { text-decoration: none; color: inherit; }
 @media (hover: none) { .btn kbd, .search kbd, #sb-right, .m-foot .hint, .help-keys { display: none; } }
 /* Fingers need bigger targets than a mouse pointer (WCAG 2.5.8 asks 24px; 40px is comfortable). */
 @media (pointer: coarse) {
-  .btn, .seg-toggle button, .icon.x, .views a, #alerts-pill, input, select { min-height: 40px; }
-  .icon.x, .status .icon, #health, #user-btn, #view-switch { min-width: 40px; min-height: 40px; }
+  .btn, .seg-toggle button, .icon.x, .icon.edit, .views a, #alerts-pill, input, select { min-height: 40px; }
+  .icon.x, .icon.edit, .status .icon, #health, #user-btn, #view-switch { min-width: 40px; min-height: 40px; }
   /* iOS zooms the page when an input under 16px gets focus. */
   input, select, textarea { font-size: 16px; }
   input[type="checkbox"], input[type="radio"] { min-height: 0; }
@@ -685,7 +692,7 @@ td.wrap { white-space: normal; overflow-wrap: anywhere; }
 .signed-out .topbar > :not(.brand), .signed-out main, .signed-out .statusbar { display: none; }
 /* the app draws the first view before showing it; a session that is gone ends in the login screen instead */
 .booting main, .booting .statusbar { visibility: hidden; }
-.login-screen { position: fixed; inset: 0; display: grid; place-items: center; background: var(--bg); z-index: 5; padding: 16px; }
+.login-screen { position: fixed; inset: 0; display: grid; place-items: safe center; overflow: auto; background: var(--bg); z-index: 5; padding: 16px; }
 .login-card { width: min(400px, 100%); background: var(--bg-1); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 28px; box-shadow: var(--shadow); }
 .login-card h1 { font-family: var(--font-head); font-size: 20px; margin: 18px 0 14px; font-weight: 600; }
 .login-card form { display: grid; gap: 12px; }
@@ -1208,6 +1215,10 @@ table.plain tbody tr:hover { background: none; }
     transform: translateX(calc(var(--i, 0) * 100%)); transition: transform var(--dur) var(--ease); pointer-events: none;
     background: radial-gradient(60% 55% at 50% 50%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 100%);
     border-top: 2px solid var(--accent); }
+  body:has(.demo-bar) { grid-template-rows: calc(var(--bar) + var(--sat)) auto minmax(0, 1fr); }
+  .demo-bar { gap: 8px; padding: 4px calc(8px + var(--sar)) 4px calc(14px + var(--sal)); }
+  .demo-bar .btn { min-height: 40px; }
+  .demo-bar .long { display: none; }
   .menu { top: calc(var(--bar) + var(--sat)); right: calc(8px + var(--sar)); }
   .menu button { padding: 12px; }
   .menu .view-switch { display: flex; justify-content: space-between; height: auto; color: inherit; font: inherit; }

@@ -89,6 +89,6 @@ func (r *Repo) SyncManagedToken(ctx context.Context, userID, name string, hash [
 	if err != nil || tag.RowsAffected() > 0 {
 		return false, mapErr(err)
 	}
-	_, err = r.CreateSession(ctx, userID, "api_token", &name, hash, expires)
+	_, err = r.CreateSession(ctx, userID, "api_token", &name, "", hash, expires)
 	return err == nil, err
 }

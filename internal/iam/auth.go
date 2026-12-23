@@ -43,9 +43,10 @@ func (s *Service) Authenticate(ctx context.Context, token string) (*domain.Princ
 	if u.IsServiceAccount {
 		email = "serviceAccount:" + u.DisplayName // the audit actor
 	}
+	demo := s.demoUser != "" && u.ID == s.demoUser
 	p := &domain.Principal{
-		UserID: u.ID, Email: email, DisplayName: u.DisplayName, Provider: u.Provider,
-		SuperAdmin: u.IsSuperAdmin, GroupIDs: groups, SessionID: sess.ID, ViaToken: sess.Kind == "api_token",
+		UserID: u.ID, Email: email, DisplayName: u.DisplayName, Provider: u.Provider, Demo: demo,
+		SuperAdmin: u.IsSuperAdmin && !demo, GroupIDs: groups, SessionID: sess.ID, ViaToken: sess.Kind == "api_token",
 	}
 	if u.Provider == "local" && u.IsSuperAdmin && !p.ViaToken && !u.MFAEnabled {
 		if p.MFASetupRequired, err = r.RequireMFAForLocalAdmins(ctx); err != nil {
@@ -58,17 +59,21 @@ func (s *Service) Authenticate(ctx context.Context, token string) (*domain.Princ
 // reserveAttempt counts one password check against key and fails with
 // TOO_MANY_REQUESTS once loginMaxFailures are used up inside loginWindow.
 func (s *Service) reserveAttempt(ctx context.Context, key []byte) error {
+	return s.reserve(ctx, key, loginMaxFailures, "too many failed sign-ins")
+}
+
+func (s *Service) reserve(ctx context.Context, key []byte, limit int, reason string) error {
 	var ok bool
 	var oldest time.Time
 	if err := s.store.InTx(ctx, func(r *postgres.Repo) (err error) {
-		ok, oldest, err = r.ReserveLoginAttempt(ctx, key, loginWindow, loginMaxFailures)
+		ok, oldest, err = r.ReserveLoginAttempt(ctx, key, loginWindow, limit)
 		return
 	}); err != nil {
 		return err
 	}
 	if !ok {
-		return domain.Errorf(domain.CodeTooManyRequests, "too many failed sign-ins; try again in %s",
-			time.Until(oldest.Add(loginWindow)).Round(time.Second))
+		return domain.Errorf(domain.CodeTooManyRequests, "%s; try again in %s",
+			reason, time.Until(oldest.Add(loginWindow)).Round(time.Second))
 	}
 	return nil
 }
@@ -81,6 +86,7 @@ type LoginResult struct {
 	Token     string
 	User      *domain.User
 	Challenge string
+	Demo      bool
 }
 
 const mfaChallengeTTL = 5 * time.Minute
@@ -167,7 +173,7 @@ func (s *Service) openSession(ctx context.Context, userID string, ttl time.Durat
 	}
 	var u *domain.User
 	err = s.store.InTx(ctx, func(r *postgres.Repo) error {
-		if _, err := r.CreateSession(ctx, userID, "session", nil, hash, time.Now().Add(ttl)); err != nil {
+		if _, err := r.CreateSession(ctx, userID, "session", nil, "", hash, time.Now().Add(ttl)); err != nil {
 			return err
 		}
 		if err := r.TouchLogin(ctx, userID); err != nil {
@@ -210,7 +216,7 @@ func (s *Service) Me(ctx context.Context) (*domain.Me, error) {
 		return nil, err
 	}
 	return &domain.Me{User: u, AuthMethod: method, MFASetupRequired: p.MFASetupRequired,
-		CanSilenceAlerts: a.HoldsAnywhere(domain.PermAlertsSilence)}, nil
+		CanSilenceAlerts: !p.Demo && a.HoldsAnywhere(domain.PermAlertsSilence), Demo: p.Demo}, nil
 }
 
 // Dashboard returns the caller's saved layout (nil: the default applies) and
@@ -298,7 +304,7 @@ func (s *Service) ListTokens(ctx context.Context) ([]*domain.APIToken, error) {
 	if err != nil {
 		return nil, err
 	}
-	return s.store.Read().ListTokens(ctx, p.UserID)
+	return s.store.Read().ListTokens(ctx, p.UserID, tokenScope(p))
 }
 
 func (s *Service) CreateToken(ctx context.Context, in domain.TokenCreate) (*domain.APIToken, error) {
@@ -327,6 +333,9 @@ func (s *Service) newToken(ctx context.Context, owner, ownerName string, in doma
 		in.ExpiresInDays = defaultTokenTTL
 	}
 	f.Range("expires_in_days", in.ExpiresInDays, 1, maxTokenTTL)
+	if p.Demo {
+		in.ExpiresInDays = min(in.ExpiresInDays, demoTokenMaxDays)
+	}
 	if err := f.Err(); err != nil {
 		return nil, err
 	}
@@ -335,7 +344,7 @@ func (s *Service) newToken(ctx context.Context, owner, ownerName string, in doma
 		return nil, err
 	}
 	expires := time.Now().Add(time.Duration(in.ExpiresInDays) * 24 * time.Hour)
-	id, err := s.store.Read().CreateSession(ctx, owner, "api_token", &in.Name, hash, expires)
+	id, err := s.store.Read().CreateSession(ctx, owner, "api_token", &in.Name, p.SessionID, hash, expires)
 	if err != nil {
 		return nil, err
 	}
@@ -352,7 +361,7 @@ func (s *Service) RevokeToken(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	if err := s.store.Read().RevokeToken(ctx, p.UserID, id); err != nil {
+	if err := s.store.Read().RevokeToken(ctx, p.UserID, id, tokenScope(p)); err != nil {
 		return err
 	}
 	s.security(ctx, "TOKEN_REVOKED", p.Email, p.UserID, p.Email, map[string]any{"token_id": id})

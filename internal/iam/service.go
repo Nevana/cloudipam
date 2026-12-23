@@ -20,11 +20,12 @@ const (
 )
 
 type Service struct {
-	store   *postgres.Store
-	oidc    *auth.OIDC
-	log     *slog.Logger
-	mfaKey  []byte  // IPAM_MFA_KEY; nil turns enrollment off
-	managed managed // IPAM_MANAGED_IAM; set once at startup
+	store    *postgres.Store
+	oidc     *auth.OIDC
+	log      *slog.Logger
+	mfaKey   []byte  // IPAM_MFA_KEY; nil turns enrollment off
+	managed  managed // IPAM_MANAGED_IAM; set once at startup
+	demoUser string  // id of the shared demo account (IPAM_DEMO); "": demo mode is off
 }
 
 // SetMFAKey enables TOTP enrollment with the key that seals the secrets.

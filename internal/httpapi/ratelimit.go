@@ -133,6 +133,9 @@ func (a *api) rateLimiter() (byIP, byPrincipal func(http.Handler) http.Handler) 
 			case p.ViaToken:
 				return "t:" + p.SessionID
 			}
+			if p.Demo { // visitors share the account, so one must not use up the others' requests
+				return "s:" + p.SessionID
+			}
 			return "u:" + p.UserID
 		})
 }

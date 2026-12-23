@@ -65,9 +65,28 @@ func (a *api) authenticate(next http.Handler) http.Handler {
 			writeProblem(w, r, a.Log, domain.Errorf(domain.CodeMFARequired, "set up two-factor sign-in under /v1/auth/mfa/totp first"))
 			return
 		}
+		if p.Demo && !demoAllows(r) {
+			writeProblem(w, r, a.Log, domain.Errorf(domain.CodeDemoRestricted, "the demo account is read-only"))
+			return
+		}
 		r = r.WithContext(reqctx.WithPrincipal(ctx, p))
 		next.ServeHTTP(w, r)
 	})
+}
+
+// demoAllows lists what the shared demo account may send besides reads: signing
+// in and out, checks that change nothing, and its own short-lived API tokens.
+// Everything else is refused here, so a new endpoint is closed by default.
+func demoAllows(r *http.Request) bool {
+	if safeMethod(r.Method) {
+		return true
+	}
+	switch r.Method + " " + r.URL.Path {
+	case "POST /v1/auth/demo", "POST /v1/auth/login", "POST /v1/auth/login/mfa", "POST /v1/auth/logout",
+		"POST /v1/iam/test-permissions", "POST /v1/validate/cidr", "POST /v1/iam/tokens":
+		return true
+	}
+	return r.Method == http.MethodDelete && strings.HasPrefix(r.URL.Path, "/v1/iam/tokens/")
 }
 
 // startSession sets the cookie for a finished sign-in and answers with the user.
@@ -77,7 +96,7 @@ func (a *api) startSession(w http.ResponseWriter, res *iam.LoginResult, remember
 		ttl = iam.RememberTTL
 	}
 	setSessionCookie(w, res.Token, a.SecureCookies, ttl)
-	return writeJSON(w, http.StatusOK, domain.Me{User: res.User, AuthMethod: "session"})
+	return writeJSON(w, http.StatusOK, domain.Me{User: res.User, AuthMethod: "session", Demo: res.Demo})
 }
 
 func bearer(r *http.Request) string {
@@ -212,6 +231,13 @@ func (a *api) routeAuth(pub, h func(string, apiFunc)) {
 			return err
 		}
 		return a.startSession(w, res, in.Remember)
+	})
+	pub("POST /v1/auth/demo", func(w http.ResponseWriter, r *http.Request) error {
+		res, err := s.DemoLogin(r.Context(), clientIP(r, a.TrustedProxies))
+		if err != nil {
+			return err
+		}
+		return a.startSession(w, res, false)
 	})
 	h("GET /v1/auth/mfa", func(w http.ResponseWriter, r *http.Request) error {
 		st, err := s.MFAStatus(r.Context())

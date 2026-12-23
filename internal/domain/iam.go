@@ -66,6 +66,8 @@ type Principal struct {
 	ViaToken    bool
 	// MFASetupRequired: the policy asks this local super admin for two-factor sign-in and none is set up.
 	MFASetupRequired bool
+	// Demo: a visitor of the public demo (IPAM_DEMO); the HTTP layer refuses their writes.
+	Demo bool
 }
 
 // ServiceAccount is a principal for automation: it has no password, owns API
@@ -284,6 +286,8 @@ type Me struct {
 	MFASetupRequired bool `json:"mfa_setup_required"`
 	// CanSilenceAlerts: the caller holds ipam.alerts.silence somewhere, so the UI offers the silences view.
 	CanSilenceAlerts bool `json:"can_silence_alerts"`
+	// Demo: this is the shared read-only demo account.
+	Demo bool `json:"demo"`
 }
 
 // ─── Inputs ─────────────────────────────────────────────────────────────────
