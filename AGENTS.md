@@ -72,6 +72,11 @@ Other agents may share the machine. Before starting containers or the server:
 - Check each changed screen at 390×844 and 360×740 with touch emulation, plus
   landscape: no sideways scroll, tap targets ≥ 40×40px, inputs ≥ 16px text, no
   overlap. Extend the phone checks in `test/e2e/ui_test.js` for new screens.
+- After every `web/` change also bring the browser demo in line, in the same
+  pull request: run `make demo`, open the changed screens in `demo/dist` and
+  adapt `demo/demo.js` (API answers), `demo/seed.py` (sample data) and the
+  "You can" / "Not in the demo" lists in `demo/build.py` where needed. See
+  [docs/contributing/demo.md](docs/contributing/demo.md).
 
 ## Ponytail
 
