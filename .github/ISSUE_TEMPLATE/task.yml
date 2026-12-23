@@ -43,13 +43,14 @@ body:
       label: Area
       options:
         [API, UI, IAM, Import/export, Audit, Database/migrations, Integrations,
-         CLI, Deployment, Release, Docs, Other]
+         CLI, Deployment, Release, Docs, Website and demo, Other]
     validations:
       required: true
   - type: textarea
     id: dor
     attributes:
       label: Definition of Ready
+      description: For maintainers, please leave it as it is. Ticked before work starts.
       value: |
         - [ ] Problem and proposed solution are clear and agreed
         - [ ] Acceptance criteria are complete and testable
@@ -59,7 +60,7 @@ body:
     id: dod
     attributes:
       label: Definition of Done
-      description: Remove the lines that do not apply, then tick the rest before closing.
+      description: For maintainers, please leave it as it is. Lines that do not apply are removed, the rest is ticked before closing.
       value: |
         - [ ] All acceptance criteria are met
         - [ ] `make check` and `make lint` pass

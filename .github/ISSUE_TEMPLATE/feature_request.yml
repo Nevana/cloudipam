@@ -8,8 +8,8 @@ body:
       value: |
         Title: `feat(<scope>): <description>` like a Conventional Commit, for
         example `feat(api): filter list endpoints by label`. Scopes: `api`,
-        `ui`, `iam`, `audit`, `transfer`, `db`, `integrations`, `cli`,
-        `deploy`, `release`. Write each section so that someone new to the
+        `web`, `iam`, `audit`, `transfer`, `db`, `integrations`, `cli`,
+        `deploy`, `release`, `site`, `demo`. Write each section so that someone new to the
         project can implement it without asking you.
   - type: textarea
     id: problem
@@ -54,14 +54,14 @@ body:
       label: Area
       options:
         [API, UI, IAM, Import/export, Audit, Database/migrations, Integrations,
-         CLI, Deployment, Release, Docs, Other]
+         CLI, Deployment, Release, Docs, Website and demo, Other]
     validations:
       required: true
   - type: textarea
     id: dor
     attributes:
       label: Definition of Ready
-      description: Tick these before work starts.
+      description: For maintainers, please leave it as it is. Ticked before work starts.
       value: |
         - [ ] Problem and proposed solution are clear and agreed
         - [ ] Acceptance criteria are complete and testable
@@ -73,7 +73,7 @@ body:
     id: dod
     attributes:
       label: Definition of Done
-      description: Remove the lines that do not apply, then tick the rest before closing.
+      description: For maintainers, please leave it as it is. Lines that do not apply are removed, the rest is ticked before closing.
       value: |
         - [ ] All acceptance criteria are met
         - [ ] Unit tests next to the code; `make check` passes
