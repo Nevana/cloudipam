@@ -25,6 +25,7 @@ internal/metrics/              Prometheus registry and DB pool collector
 internal/migrate/              embedded migrations: load, apply, count pending
 internal/reqctx/               request id and actor carried in the context
 web/static/                    vanilla HTML/CSS/JS UI (embedded)
+demo/                          the browser demo at demo.cloudipam.dev: the web UI with recorded sample data
 deploy/helm/cloudipam/        the Helm chart (API, worker, jobs, monitoring, network policies)
 test/alertmanager/            Alertmanager config for make test-integrations
 scripts/                       e2e runner, demo seed, backup and Helm test scripts

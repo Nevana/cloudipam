@@ -356,5 +356,9 @@ test-helm: ## Install the Helm chart into a kind cluster (KIND_CLUSTER) and test
 test-ui: db-up bin/ipamd ## UI smoke test with Playwright (screenshots in ./shots)
 	./scripts/e2e.sh ui
 
+.PHONY: demo
+demo: db-up bin/ipamd ## Build the browser demo in demo/dist and check it against a real server
+	./scripts/demo.sh
+
 .PHONY: test-all
 test-all: check test-godb test-sql test-e2e ## Everything except the UI test

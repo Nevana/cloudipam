@@ -19,6 +19,7 @@
 
 <p align="center">
   <a href="https://cloudipam.dev">Website</a> ·
+  <a href="https://demo.cloudipam.dev">Live demo</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="docs/README.md">Documentation</a> ·
   <a href="#opentofu-and-crossplane">OpenTofu and Crossplane</a> ·
@@ -36,14 +37,17 @@ It is a single Go binary with a REST API and a web UI. All it needs is a
 PostgreSQL database.
 
 > [!NOTE]
-> The current release, `0.1.0-alpha.1`, is an alpha: anything may still change
+> The current release, `0.1.0-alpha.2`, is an alpha: anything may still change
 > before 0.1.0. Read the [known limitations](docs/explanation/limitations.md)
 > before you rely on it.
 
 ## Quick start
 
-You need Git and Docker with Compose. The first start builds the image from
-source.
+To look around first, open the [live demo](https://demo.cloudipam.dev): the real
+web UI with sample networks, running only in your browser.
+
+To run it yourself, you need Git and Docker with Compose. The first start builds
+the image from source.
 
 ```sh
 git clone https://github.com/Nevana/cloudipam.git
