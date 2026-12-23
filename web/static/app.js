@@ -2703,6 +2703,9 @@ function toggleUserMenu() {
   m.replaceChildren(...[
     h('div', { class: 'who' }, h('b', null, u.display_name || u.email), h('span', null, `${u.email} · ${u.provider}`),
       u.is_super_admin ? h('div', { style: { marginTop: '6px' } }, h('span', { class: 'badge' }, 'Super admin')) : null),
+    // Phones have no room for the top bar's Zen switch, so it is here, on the same views.
+    $('#view-switch').hidden ? null : h('button', { class: 'view-switch phone-only', role: 'menuitemcheckbox', 'aria-checked': String(prefs.view === 'zen'),
+      onclick: () => { closeMenu(m); $('#view-switch').click(); } }, 'Zen mode', h('span', { class: 'track', 'aria-hidden': 'true' }, h('span', { class: 'thumb' }))),
     item('Settings', () => openSettings()),
     item('Help', openHelp),
     item('System status', openSystemStatus),
@@ -5300,6 +5303,12 @@ function wire() {
   $('#import-btn').addEventListener('click', openImport);
   $('#expand-all').addEventListener('click', () => setAllExpanded(true));
   $('#collapse-all').addEventListener('click', () => setAllExpanded(false));
+  // On a phone these three sit in a menu under ⋯; any click closes it again.
+  document.addEventListener('click', (e) => {
+    const open = !!e.target.closest('#tree-more') && !$('#tree-tools').classList.contains('open');
+    $('#tree-tools').classList.toggle('open', open);
+    $('#tree-more').setAttribute('aria-expanded', String(open));
+  });
   $('#palette-btn').addEventListener('click', openPalette);
   $('#alerts-pill').addEventListener('click', openAlerts);
   const last = (store.get('ipam.alerts') || '').split(',').map(Number);
