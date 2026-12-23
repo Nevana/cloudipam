@@ -7,9 +7,9 @@ body:
     attributes:
       value: |
         Title: `fix(<scope>): <description>` like a Conventional Commit, for
-        example `fix(ui): keep the filter sheet open after a search`. Scopes:
-        `api`, `ui`, `iam`, `audit`, `transfer`, `db`, `integrations`, `cli`,
-        `deploy`, `release`.
+        example `fix(web): keep the filter sheet open after a search`. Scopes:
+        `api`, `web`, `iam`, `audit`, `transfer`, `db`, `integrations`, `cli`,
+        `deploy`, `release`, `site`, `demo`.
   - type: textarea
     id: problem
     attributes:
@@ -39,7 +39,7 @@ body:
       label: Area
       options:
         [API, UI, IAM, Import/export, Audit, Database/migrations, Integrations,
-         CLI, Deployment, Release, Docs, Other]
+         CLI, Deployment, Release, Docs, Website and demo, Other]
     validations:
       required: true
   - type: textarea
@@ -60,6 +60,7 @@ body:
     id: dor
     attributes:
       label: Definition of Ready
+      description: For maintainers, please leave it as it is. Ticked before work starts.
       value: |
         - [ ] The bug reproduces on the stated version or on `main`
         - [ ] Expected behaviour is clear and agreed
@@ -68,7 +69,7 @@ body:
     id: dod
     attributes:
       label: Definition of Done
-      description: Remove the lines that do not apply, then tick the rest before closing.
+      description: For maintainers, please leave it as it is. Lines that do not apply are removed, the rest ticked.
       value: |
         - [ ] Root cause fixed once in the shared code, not per caller
         - [ ] Regression test added; `make check` passes

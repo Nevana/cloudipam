@@ -1,6 +1,8 @@
 <!-- markdownlint-disable-next-line MD041 -->
 ## What and why
 
+<!-- Link the issue: "Closes #123". -->
+
 ## Checks
 
 - [ ] `make check` passes
