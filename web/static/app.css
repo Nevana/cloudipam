@@ -692,7 +692,7 @@ td.wrap { white-space: normal; overflow-wrap: anywhere; }
 .signed-out .topbar > :not(.brand), .signed-out main, .signed-out .statusbar { display: none; }
 /* the app draws the first view before showing it; a session that is gone ends in the login screen instead */
 .booting main, .booting .statusbar { visibility: hidden; }
-.login-screen { position: fixed; inset: 0; display: grid; place-items: center; background: var(--bg); z-index: 5; padding: 16px; }
+.login-screen { position: fixed; inset: 0; display: grid; place-items: safe center; overflow: auto; background: var(--bg); z-index: 5; padding: 16px; }
 .login-card { width: min(400px, 100%); background: var(--bg-1); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 28px; box-shadow: var(--shadow); }
 .login-card h1 { font-family: var(--font-head); font-size: 20px; margin: 18px 0 14px; font-weight: 600; }
 .login-card form { display: grid; gap: 12px; }
