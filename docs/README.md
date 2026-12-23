@@ -38,6 +38,7 @@ Steps for one task. Each page assumes you know the basics.
 | [Set up webhooks](how-to/set-up-webhooks.md) | Notify Slack, Teams or an HTTPS endpoint |
 | [Ship audit logs](how-to/ship-audit-logs.md) | Send audit events to Elastic or Splunk |
 | [Monitor with Prometheus and Grafana](how-to/monitor-with-prometheus.md) | Scrape metrics, load rules and the dashboard |
+| [Harden for a public deployment](how-to/harden-for-public-deployment.md) | TLS, the admin password, trusted proxies and `/metrics` before going public |
 | [Back up and restore](how-to/back-up-and-restore.md) | Set up dumps, test them, restore |
 | [Upgrade and roll back](how-to/upgrade.md) | Move between versions |
 | [Verify a release](how-to/verify-a-release.md) | Check signatures and the SBOM |
