@@ -115,7 +115,11 @@ jobs:
           VERSION: ${{ steps.v.outputs.version }}
         run: |
           flags=(--verify-tag)
-          notes=".github/release-notes/$VERSION.md"
-          if [[ -f $notes ]]; then flags+=(--notes-file "$notes"); else flags+=(--generate-notes); fi
+          # Without a section in CHANGELOG.md, GitHub lists the merged pull requests.
+          if scripts/release-notes.sh "$VERSION" >dist/notes.md; then
+            flags+=(--notes-file dist/notes.md)
+          else
+            flags+=(--generate-notes)
+          fi
           [[ $VERSION == *-* ]] && flags+=(--prerelease)
           gh release create "$GITHUB_REF_NAME" "${flags[@]}" dist/ipamctl/*

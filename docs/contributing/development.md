@@ -119,6 +119,12 @@ Commits follow [Conventional Commits
 (`0.1.0`). Do not commit `bin/`, `dist/`, `shots/`, `.env` files or
 `.claude/worktrees/`. See `AGENTS.md` for the full rules.
 
+Changes that users notice go into [`CHANGELOG.md`](../../CHANGELOG.md) under
+Unreleased, in the same pull request; the comment at its top has the rules. To
+release, rename Unreleased to the version and date and merge that before the tag
+is pushed: the release workflow publishes this section as the release notes.
+Preview them with `scripts/release-notes.sh <version>`.
+
 ## Next steps
 
 - [Tests](testing.md)

@@ -1,37 +1,80 @@
 # Changelog
 
-Notable changes per release. The project follows
-[Semantic Versioning](https://semver.org/); until 1.0 a minor release may
-contain breaking changes. The full notes, with artifacts and checksums, are on
-the [releases page](https://github.com/Nevana/cloudipam/releases).
+<!-- markdownlint-configure-file { "MD013": false, "MD024": { "siblings_only": true } } -->
 
-## 0.1.0-alpha.3 (2026-12-23)
+All notable changes to cloudipam are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html); until 1.0 a minor release may contain breaking changes.
 
-- Web UI on phones: a tidier top bar and Explorer toolbar; the Zen switch is in
-  the account menu.
-- Fix: the bottom bar on phones highlights the active tab for users without
-  Admin.
-- Live demo at <https://demo.cloudipam.dev>, with sample data in the browser.
+<!--
+The release workflow publishes the section of a version as its release notes.
 
-## 0.1.0-alpha.2 (2026-12-22)
+- Add a line under Unreleased in the pull request that makes the change, with a link to it.
+- Use Added, Changed, Deprecated, Removed, Fixed and Security, in this order. Leave out empty ones.
+- Write for people who run or use cloudipam: what changes for them, not how it was built. Skip website, CI, tests and refactoring.
+- Say everything once and link the docs for details, with full URLs. Keep each entry on one line: release notes show line breaks.
+- Start what breaks compatibility with **Breaking:** and say what to do before the upgrade.
+- For a release, rename Unreleased to the version and date, start with one or two sentences (what it brings, who should upgrade soon), add a new empty Unreleased, and update the links at the end of the file.
+-->
 
-- Access-control fix: the user and group directory (`GET /v1/iam/users`,
-  `GET /v1/iam/groups`) is no longer readable by every signed-in user; it now
-  requires a super admin or a user who can grant access (`ipam.iam.setPolicy`).
-- Website and documentation polish, including refreshed web UI screenshots.
+## [Unreleased]
 
-## 0.1.0-alpha.1 (2026-12-22)
+## [0.1.0-alpha.4] - 2026-12-24
 
-First public release, an alpha: anything may still change before 0.1.0.
+You can now open a cloudipam server to the public as a read-only demo. Upgrade soon if people without admin rights use your server: they could read its settings until now.
 
-- Address rules enforced by PostgreSQL: no overlapping ranges, containment, safe
-  under concurrent writers; auto-allocation for IPv4 and IPv6.
-- IAM with roles, groups, service accounts, API tokens and single sign-on; audit
-  trail with export to Elastic and Splunk.
-- Web UI with dashboard, explorer, activity view, themes and API reference.
-- Import and export, webhooks, capacity forecasting, alerts and alert silences,
-  Prometheus metrics, OpenAPI 3.1.
-- Helm chart, multi-platform image and the `ipamctl` client. Image and chart are
-  signed; the image has an SBOM and provenance.
-- Licensed under the GNU AGPL-3.0. The image (`/licenses`) and the `ipamctl`
-  downloads carry the license texts of the third-party code compiled into them.
+### Added
+
+- **Read-only demo mode.** With `IPAM_DEMO=on`, visitors explore the web UI, the API and `ipamctl` without an account and cannot change your data. Use a separate server with made-up data, because visitors can read all of it. See [Run a public demo](https://github.com/Nevana/cloudipam/blob/main/docs/how-to/run-a-public-demo.md). ([#34](https://github.com/Nevana/cloudipam/pull/34))
+- **Guide for servers on the internet.** What to set before you expose cloudipam: HTTPS, the admin password, trusted proxies and metrics. See [Harden for a public deployment](https://github.com/Nevana/cloudipam/blob/main/docs/how-to/harden-for-public-deployment.md). ([#35](https://github.com/Nevana/cloudipam/pull/35))
+
+### Fixed
+
+- On phones, the arrow of a row in the Explorer opens that row, not the one selected before. ([#28](https://github.com/Nevana/cloudipam/pull/28))
+- The utilization figure on the dashboard no longer breaks into several lines in narrow windows. ([#28](https://github.com/Nevana/cloudipam/pull/28))
+- On phones, the sign-in page scrolls in landscape, "Create token" is no longer cut off, and the pencil in the access table is easier to tap. ([#34](https://github.com/Nevana/cloudipam/pull/34))
+
+### Security
+
+- **Settings are for admins only.** Every signed-in user could read the full server settings, such as the Elastic, Splunk and Alertmanager addresses, webhooks and the MFA policy. Now only super admins can; everyone else gets just the few values the web UI needs. No secrets were exposed. Affects 0.1.0-alpha.3 and older. ([#32](https://github.com/Nevana/cloudipam/pull/32))
+
+## [0.1.0-alpha.3] - 2026-12-23
+
+The web UI is tidier on phones, and you can try cloudipam in the browser. If you still run 0.1.0-alpha.1, upgrade soon because of the security fix in 0.1.0-alpha.2.
+
+### Added
+
+- Live demo at [demo.cloudipam.dev](https://demo.cloudipam.dev), with sample data in the browser. ([#19](https://github.com/Nevana/cloudipam/pull/19))
+
+### Changed
+
+- On phones, the top bar and the Explorer toolbar are tidier, and the Zen switch is in the account menu. ([#22](https://github.com/Nevana/cloudipam/pull/22))
+
+### Fixed
+
+- On phones, the bottom bar highlights the active tab for users without Admin. ([#22](https://github.com/Nevana/cloudipam/pull/22))
+
+## [0.1.0-alpha.2] - 2026-12-23
+
+A security fix for who may read the user directory. Upgrade soon if several people use your server.
+
+### Security
+
+- **The user directory is restricted.** Every signed-in user could list all users and groups (`GET /v1/iam/users`, `GET /v1/iam/groups`), including emails and who is super admin or has no two-factor sign-in. Now only super admins and users who can grant access (`ipam.iam.setPolicy`) can. Affects 0.1.0-alpha.1. ([#17](https://github.com/Nevana/cloudipam/pull/17))
+
+## [0.1.0-alpha.1] - 2026-12-22
+
+First public release of cloudipam, a self-hosted IP address manager for AWS, Azure, Google Cloud and on-prem. It is an alpha: anything may still change before 0.1.0.
+
+### Added
+
+- **No overlapping ranges.** PostgreSQL enforces the address rules, also when several people or pipelines allocate at the same time. cloudipam picks the next free IPv4 or IPv6 range for you.
+- **Access control and audit.** Roles, groups, service accounts, API tokens and single sign-on. The audit trail can be exported to Elastic and Splunk.
+- **Web UI.** Dashboard, explorer, activity view, themes and a built-in API reference.
+- **Automation.** An OpenAPI 3.1 API, webhooks, import and export, and the `ipamctl` command line client.
+- **Operations.** Capacity forecasts, alerts and silences, Prometheus metrics, and a Helm chart with migrations and backups.
+- **Signed artifacts.** Image and chart are signed; the image has an SBOM and provenance. The image (`/licenses`) and the `ipamctl` downloads carry the license texts of third-party code.
+
+[Unreleased]: https://github.com/Nevana/cloudipam/compare/0.1.0-alpha.4...HEAD
+[0.1.0-alpha.4]: https://github.com/Nevana/cloudipam/compare/0.1.0-alpha.3...0.1.0-alpha.4
+[0.1.0-alpha.3]: https://github.com/Nevana/cloudipam/compare/0.1.0-alpha.2...0.1.0-alpha.3
+[0.1.0-alpha.2]: https://github.com/Nevana/cloudipam/compare/0.1.0-alpha.1...0.1.0-alpha.2
+[0.1.0-alpha.1]: https://github.com/Nevana/cloudipam/commits/0.1.0-alpha.1
