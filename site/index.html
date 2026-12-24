@@ -545,10 +545,10 @@ kubectl -n ipam create secret generic ipam-db \
   --from-literal=DATABASE_URL="$DATABASE_URL"
 helm upgrade --install ipam \
   oci://ghcr.io/nevana/charts/cloudipam \
-  --version 0.1.0-alpha.3 -n ipam \
+  --version 0.1.0-alpha.4 -n ipam \
   --set publicURL=https://ipam.example.com \
   --set backup.target.bucket=acme-ipam-backups</pre></div></div></div>
-<p class="status"><strong>Where it stands:</strong> cloudipam is in alpha. The current version, <a href="https://github.com/Nevana/cloudipam/releases/tag/0.1.0-alpha.3">0.1.0-alpha.3</a>, is an early preview for testing. The OpenTofu and Crossplane providers are at 0.1.0-alpha.1. The <a href="https://github.com/Nevana/cloudipam/blob/main/docs/explanation/limitations.md">known limitations</a> are written down.</p>
+<p class="status"><strong>Where it stands:</strong> cloudipam is in alpha. The current version, <a href="https://github.com/Nevana/cloudipam/releases/tag/0.1.0-alpha.4">0.1.0-alpha.4</a>, is an early preview for testing. The OpenTofu and Crossplane providers are at 0.1.0-alpha.1. The <a href="https://github.com/Nevana/cloudipam/blob/main/docs/explanation/limitations.md">known limitations</a> are written down.</p>
 <div class="actions"><a class="btn go" href="https://demo.cloudipam.dev">Open the live demo</a><a class="btn alt" href="https://github.com/Nevana/cloudipam/blob/main/docs/tutorials/getting-started.md">Start the tutorial</a><a class="btn alt" href="https://github.com/Nevana/cloudipam/blob/main/docs/how-to/install-on-kubernetes.md">Read the Kubernetes guide</a></div>
 </div></section>
 </main>
