@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"net/mail"
 	"os"
 	"regexp"
 	"slices"
@@ -12,6 +13,7 @@ const (
 	WebhookSlack = "slack"
 	WebhookTeams = "teams"
 	WebhookJSON  = "json"
+	WebhookEmail = "email" // sent through the SMTP server (IPAM_SMTP_*) instead of a URL
 )
 
 // Webhook event types.
@@ -27,34 +29,47 @@ const (
 )
 
 var (
-	WebhookKinds  = []string{WebhookSlack, WebhookTeams, WebhookJSON}
+	WebhookKinds  = []string{WebhookSlack, WebhookTeams, WebhookJSON, WebhookEmail}
 	WebhookEvents = []string{EventAlertFiring, EventAlertResolved, EventAlertSilenced, EventAlertUnsilenced, EventOverlapDetected, EventNodeCreated, EventNodeDeleted}
 
 	webhookNameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,62}$`)
 	webhookEnvRe  = regexp.MustCompile(`^IPAM_WEBHOOK_[A-Z0-9_]{1,115}$`)
 )
 
-// MaxWebhooks bounds the number of targets.
-const MaxWebhooks = 50
+const (
+	MaxWebhooks          = 50 // targets
+	MaxWebhookRecipients = 50 // addresses of one email target
+)
 
 // WebhookSink is the cursor name of a target in ipam.log_export_cursors.
 func WebhookSink(name string) string { return "webhook:" + name }
 
 // Webhook is one notification target. The URL and the signing secret live in
-// server environment variables named by URLEnv and SecretEnv, never here.
+// server environment variables named by URLEnv and SecretEnv, never here. An
+// email target has Recipients instead.
 type Webhook struct {
-	Name      string   `json:"name"`
-	Kind      string   `json:"kind"`
-	URLEnv    string   `json:"url_env"`
-	SecretEnv *string  `json:"secret_env"`
-	Events    []string `json:"events"` // empty: every event
-	Enabled   bool     `json:"enabled"`
+	Name       string   `json:"name"`
+	Kind       string   `json:"kind"`
+	URLEnv     string   `json:"url_env"`
+	SecretEnv  *string  `json:"secret_env"`
+	Recipients []string `json:"recipients,omitempty"`
+	Events     []string `json:"events"` // empty: every event
+	Enabled    bool     `json:"enabled"`
 	// Status is read-only and ignored on input.
 	Status *WebhookStatus `json:"status,omitempty"`
 }
 
 // URL reads the target URL from the environment.
 func (w Webhook) URL() string { return os.Getenv(w.URLEnv) }
+
+// Configured reports whether the server has the variable the target needs: its
+// URL, or the SMTP server for email.
+func (w Webhook) Configured() bool {
+	if w.Kind == WebhookEmail {
+		return os.Getenv("IPAM_SMTP_HOST") != ""
+	}
+	return w.URL() != ""
+}
 
 // Secret reads the signing secret from the environment.
 func (w Webhook) Secret() string {
@@ -86,7 +101,37 @@ func (w Webhook) Validate(f *FieldErrors, field string) {
 		f.Add(field+".name", CodeValidation, "must be 1-63 characters: a-z, 0-9, '_' or '-', starting with a letter or digit")
 	}
 	if !slices.Contains(WebhookKinds, w.Kind) {
-		f.Add(field+".kind", CodeValidation, "must be slack, teams or json")
+		f.Add(field+".kind", CodeValidation, "must be slack, teams, json or email")
+	}
+	if w.Kind == WebhookEmail {
+		w.validateEmail(f, field)
+	} else {
+		w.validateURL(f, field)
+	}
+	for _, e := range w.Events {
+		if !slices.Contains(WebhookEvents, e) {
+			f.Add(field+".events", CodeValidation, "unknown event %q", e)
+		}
+	}
+}
+
+func (w Webhook) validateEmail(f *FieldErrors, field string) {
+	if w.URLEnv != "" || w.SecretEnv != nil {
+		f.Add(field+".url_env", CodeValidation, "kind email takes recipients, not url_env or secret_env")
+	}
+	if n := len(w.Recipients); n < 1 || n > MaxWebhookRecipients {
+		f.Add(field+".recipients", CodeValidation, "needs 1 to %d email addresses", MaxWebhookRecipients)
+	}
+	for _, r := range w.Recipients {
+		if a, err := mail.ParseAddress(r); err != nil || a.Address != r || len(r) > 254 {
+			f.Add(field+".recipients", CodeValidation, "%q is not an email address", r)
+		}
+	}
+}
+
+func (w Webhook) validateURL(f *FieldErrors, field string) {
+	if len(w.Recipients) > 0 {
+		f.Add(field+".recipients", CodeValidation, "only kind email has recipients")
 	}
 	if !webhookEnvRe.MatchString(w.URLEnv) {
 		f.Add(field+".url_env", CodeValidation, "must name an environment variable starting with IPAM_WEBHOOK_, e.g. IPAM_WEBHOOK_SLACK_URL")
@@ -96,10 +141,5 @@ func (w Webhook) Validate(f *FieldErrors, field string) {
 	}
 	if w.Kind == WebhookJSON && w.SecretEnv == nil {
 		f.Add(field+".secret_env", CodeValidation, "is required for kind json: generic payloads are signed")
-	}
-	for _, e := range w.Events {
-		if !slices.Contains(WebhookEvents, e) {
-			f.Add(field+".events", CodeValidation, "unknown event %q", e)
-		}
 	}
 }

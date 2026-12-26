@@ -50,7 +50,8 @@ cloudipam.
   `IpamCapacityExhaustionSoon` (a warning) fires when a forecast ends within
   `capacity_exhaustion_alert_days` (Global settings → *Forecast alert*, default
   30; 0 turns it off).
-- **Webhooks** for Slack, Teams and signed JSON: see [Set up webhooks](../how-to/set-up-webhooks.md).
+- **Webhooks** for Slack, Teams and signed JSON, and **email**: see [Set up
+  webhooks](../how-to/set-up-webhooks.md) and [Send mail](../how-to/send-mail.md).
   Metric `ipam_webhook_deliveries_total{target,result}`.
 - **Audit log export** to Elastic and Splunk: see [Ship audit logs](../how-to/ship-audit-logs.md#configure-the-export).
 - **Prometheus rules** (`files/alerts.yml` in the Helm chart, the same rules as

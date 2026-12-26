@@ -125,9 +125,9 @@ func (s *Service) testWebhook(ctx context.Context, settings *domain.Settings, na
 	}
 	now := time.Now().UTC()
 	ev := webhook.Event{ID: "evt_test_" + strconv.FormatInt(now.UnixNano(), 36), Type: "test", OccurredAt: now, Actor: "test"}
-	status, err := webhook.Deliver(ctx, webhook.NewClient(settings.WebhookAllowPrivateTargets), hooks[i], ev, now)
+	result, _, err := webhook.Send(ctx, webhook.NewClient(settings.WebhookAllowPrivateTargets), s.mailer, hooks[i], ev, now)
 	if err != nil {
 		return &domain.IntegrationTest{Message: err.Error()}, nil
 	}
-	return &domain.IntegrationTest{OK: true, Message: fmt.Sprintf("delivered, HTTP %d", status)}, nil
+	return &domain.IntegrationTest{OK: true, Message: result}, nil
 }

@@ -63,6 +63,14 @@ async function phoneChecks({ browser, BASE, OUT, check, email, password }) {
     await p.waitForSelector('#login-screen:not([hidden])');
     // The shared read-only account of demo mode (IPAM_DEMO, on for this suite).
     await at('demo sign-in', '#login-federated button:text-is("Open the demo")');
+    if (await p.locator('#forgot').isVisible()) { // only with a mail server (IPAM_SMTP_HOST)
+      await p.tap('#forgot');
+      await at('forgot password', '#forgot-form:not([hidden])');
+      await p.goto('about:blank');
+      await p.goto(BASE + '/#reset=ipam_r_phone');
+      await at('new password', '#reset-form:not([hidden])');
+      await p.tap('#reset-form .login-back');
+    }
     await p.tap('#login-federated button');
     await p.waitForSelector('#view-status:not([hidden]) .status-panel');
     await at('demo dashboard', '.demo-bar.shared');
@@ -263,6 +271,9 @@ async function phoneChecks({ browser, BASE, OUT, check, email, password }) {
     await p.fill('#admin-body input[name=name]', 'phone');
     await p.fill('#admin-body input[name=url_env]', 'IPAM_WEBHOOK_PHONE_URL');
     await at('webhook form');
+    await p.selectOption('#admin-body select[name=kind]', 'email');
+    await at('email target form', '#admin-body textarea[name=recipients]');
+    await p.selectOption('#admin-body select[name=kind]', 'slack');
     await p.locator('#admin-body .hook-form button[type=submit]').tap();
     await p.waitForSelector('#admin-body .hook');
     await at('webhooks list');

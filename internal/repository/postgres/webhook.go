@@ -10,7 +10,7 @@ import (
 // Webhooks returns every target with its delivery progress, by name.
 func (r *Repo) Webhooks(ctx context.Context) ([]domain.Webhook, error) {
 	rows, err := r.q.Query(ctx, `
-		SELECT t.name, t.kind, t.url_env, t.secret_env, t.events, t.enabled,
+		SELECT t.name, t.kind, t.url_env, t.secret_env, t.recipients, t.events, t.enabled,
 		       coalesce(c.skipped_total, 0), c.last_success_at,
 		       c.last_error, c.last_error_at, coalesce(c.consecutive_failures, 0)
 		FROM ipam.webhook_targets t
@@ -24,11 +24,11 @@ func (r *Repo) Webhooks(ctx context.Context) ([]domain.Webhook, error) {
 	for rows.Next() {
 		var w domain.Webhook
 		var st domain.WebhookStatus
-		if err := rows.Scan(&w.Name, &w.Kind, &w.URLEnv, &w.SecretEnv, &w.Events, &w.Enabled,
+		if err := rows.Scan(&w.Name, &w.Kind, &w.URLEnv, &w.SecretEnv, &w.Recipients, &w.Events, &w.Enabled,
 			&st.FailedTotal, &st.LastSuccessAt, &st.LastError, &st.LastErrorAt, &st.ConsecutiveFailures); err != nil {
 			return nil, mapErr(err)
 		}
-		st.URLConfigured = w.URL() != ""
+		st.URLConfigured = w.Configured()
 		st.SecretConfigured = w.SecretEnv == nil || w.Secret() != ""
 		w.Status = &st
 		if w.Events == nil {
@@ -54,13 +54,18 @@ func (r *Repo) SetWebhooks(ctx context.Context, list []domain.Webhook) error {
 		if events == nil {
 			events = []string{}
 		}
+		recipients := w.Recipients
+		if recipients == nil {
+			recipients = []string{}
+		}
 		if _, err := r.q.Exec(ctx, `
-			INSERT INTO ipam.webhook_targets (name, kind, url_env, secret_env, events, enabled)
-			VALUES ($1, $2, $3, $4, $5, $6)
-			ON CONFLICT (name) DO UPDATE SET kind = $2, url_env = $3, secret_env = $4, events = $5, enabled = $6
+			INSERT INTO ipam.webhook_targets (name, kind, url_env, secret_env, events, enabled, recipients)
+			VALUES ($1, $2, $3, $4, $5, $6, $7)
+			ON CONFLICT (name) DO UPDATE SET kind = $2, url_env = $3, secret_env = $4, events = $5, enabled = $6, recipients = $7
 			WHERE (ipam.webhook_targets.kind, ipam.webhook_targets.url_env, ipam.webhook_targets.secret_env,
-			       ipam.webhook_targets.events, ipam.webhook_targets.enabled) IS DISTINCT FROM ($2, $3, $4, $5::text[], $6)`,
-			w.Name, w.Kind, w.URLEnv, w.SecretEnv, events, w.Enabled); err != nil {
+			       ipam.webhook_targets.events, ipam.webhook_targets.enabled, ipam.webhook_targets.recipients)
+			      IS DISTINCT FROM ($2, $3, $4, $5::text[], $6, $7::text[])`,
+			w.Name, w.Kind, w.URLEnv, w.SecretEnv, events, w.Enabled, recipients); err != nil {
 			return mapErr(err)
 		}
 	}

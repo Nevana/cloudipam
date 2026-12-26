@@ -1850,6 +1850,62 @@ paths:
         '429': { $ref: '#/components/responses/TooManyRequests' }
         default: { $ref: '#/components/responses/Error' }
 
+  /v1/auth/password-reset:
+    post:
+      tags: [auth]
+      operationId: requestPasswordReset
+      summary: Mail a link that resets a local password
+      description: |
+        Only when the server has a mail server (`IPAM_SMTP_HOST`); otherwise `404`. `GET /v1/auth/providers` then has
+        `password_reset` on the local entry. The answer is the same whether or not the account exists. Enabled local
+        accounts get a mail with a link that is valid for one hour and works once. At most 3 requests per email and 30
+        per client address within ten minutes.
+      security: [{}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+      responses:
+        '202': { description: 'Accepted; says nothing about the account' }
+        '403': { $ref: '#/components/responses/PermissionDenied' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /v1/auth/password-reset/confirm:
+    post:
+      tags: [auth]
+      operationId: confirmPasswordReset
+      summary: Set a new password with a mailed token
+      description: |
+        Ends every session of the user and revokes their API tokens. It does not sign in, and two-factor sign-in stays
+        on. `401` when the token is unknown, expired or used, or when the password or the email of the account changed
+        since. Audited as `password_reset`.
+      security: [{}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token, new_password]
+              properties:
+                token: { type: string }
+                new_password: { type: string, minLength: 12, maxLength: 256, writeOnly: true }
+      responses:
+        '204': { description: Password changed }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        default: { $ref: '#/components/responses/Error' }
+
   /v1/auth/demo:
     post:
       tags: [auth]
@@ -3558,15 +3614,20 @@ components:
       unevaluatedProperties: false
     Webhook:
       type: object
-      required: [name, kind, url_env, enabled]
+      required: [name, kind, enabled]
       properties:
         name:       { type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,62}$', description: Unique; cannot be renamed (delete and add instead). }
-        kind:       { type: string, enum: [slack, teams, json], description: 'slack: incoming webhook; teams: Workflows webhook (Adaptive Card); json: generic payload, signed.' }
-        url_env:    { type: string, pattern: '^IPAM_WEBHOOK_[A-Z0-9_]{1,115}$', description: Name of the server variable holding the target URL. }
+        kind:       { type: string, enum: [slack, teams, json, email], description: 'slack: incoming webhook; teams: Workflows webhook (Adaptive Card); json: generic payload, signed; email: a mail to `recipients` through the server''s mail server (`IPAM_SMTP_HOST`).' }
+        url_env:    { type: string, pattern: '^(IPAM_WEBHOOK_[A-Z0-9_]{1,115})?$', description: Name of the server variable holding the target URL. Required for every kind but `email`, where it is empty. }
         secret_env:
           type: [string, 'null']
           pattern: '^IPAM_WEBHOOK_[A-Z0-9_]{1,115}$'
           description: Name of the variable holding the signing secret. Required for kind `json`, whose requests carry `X-IPAM-Signature` (`sha256=` and the hex HMAC-SHA256 of `<X-IPAM-Timestamp>.<body>`) and `X-IPAM-Timestamp`.
+        recipients:
+          type: array
+          maxItems: 50
+          description: Email addresses, at least one; required for kind `email` and only allowed there. All of them are in the To line.
+          items: { type: string, format: email, maxLength: 254 }
         events:
           type: array
           description: Event types to send; empty means all.
@@ -3577,7 +3638,7 @@ components:
           description: Delivery progress; ignored on input.
           type: object
           properties:
-            url_configured:       { type: boolean, description: The `url_env` variable is set on this replica. }
+            url_configured:       { type: boolean, description: The `url_env` variable (for `email` `IPAM_SMTP_HOST`) is set on this replica. }
             secret_configured:    { type: boolean, description: The `secret_env` variable is set (true when none is named). }
             failed_total:         { type: integer, format: int64, description: Events given up after 24 hours of retries. }
             last_success_at:      { type: [string, 'null'], format: date-time, description: The last event handled, whether delivered or filtered out. }
@@ -4533,6 +4594,7 @@ components:
         kind: { type: string, enum: [local, google, entra, okta, auth0, keycloak, gitlab, oidc, demo] }
         display_name: { type: string }
         login_url: { type: string, description: Absent for local. }
+        password_reset: { type: boolean, description: On the local entry when the server resets passwords by mail. }
     IdentityProvider:
       allOf:
         - $ref: '#/components/schemas/ResourceMeta'
@@ -4605,7 +4667,7 @@ components:
              identity_provider, role, hyperscaler, stage_type, subnet_type, settings, webhook, alert, alert_silence]
     AuditAction:
       type: string
-      enum: [create, update, delete, sign_in, sign_in_failed, sign_out, token_created, token_revoked, mfa_enabled, mfa_reset,
+      enum: [create, update, delete, sign_in, sign_in_failed, sign_out, token_created, token_revoked, mfa_enabled, mfa_reset, password_reset,
              alert_firing, alert_resolved, alert_silenced, alert_unsilenced]
     AuditEvent:
       type: object

@@ -38,6 +38,7 @@ import (
 	"github.com/Nevana/cloudipam/internal/iam"
 	"github.com/Nevana/cloudipam/internal/leader"
 	"github.com/Nevana/cloudipam/internal/logexport"
+	"github.com/Nevana/cloudipam/internal/mail"
 	"github.com/Nevana/cloudipam/internal/metrics"
 	"github.com/Nevana/cloudipam/internal/migrate"
 	"github.com/Nevana/cloudipam/internal/repository/postgres"
@@ -67,6 +68,7 @@ type config struct {
 	managed      string             // IPAM_MANAGED_SETTINGS: settings the deployment owns, as JSON
 	managedIAM   string             // IPAM_MANAGED_IAM: identity providers, groups and service accounts the deployment owns
 	demo         bool               // IPAM_DEMO: anyone may sign in to a shared read-only account
+	mailer       *mail.Mailer       // IPAM_SMTP_*; nil when mail is off
 	mfaKey       []byte             // IPAM_MFA_KEY: seals TOTP secrets; nil turns two-factor enrollment off
 }
 
@@ -95,6 +97,13 @@ func loadConfig() (config, error) {
 		managed:      os.Getenv("IPAM_MANAGED_SETTINGS"),
 		managedIAM:   os.Getenv("IPAM_MANAGED_IAM"),
 	}
+	var err error
+	if c.mailer, err = mail.New(mail.Config{
+		Host: os.Getenv("IPAM_SMTP_HOST"), Port: os.Getenv("IPAM_SMTP_PORT"), TLS: os.Getenv("IPAM_SMTP_TLS"), From: os.Getenv("IPAM_SMTP_FROM"),
+		Username: os.Getenv("IPAM_SMTP_USERNAME"), Password: os.Getenv("IPAM_SMTP_PASSWORD"), URL: c.publicURL,
+	}); err != nil {
+		return c, err
+	}
 	switch v := env("IPAM_DEMO", "off"); v {
 	case "on", "off":
 		c.demo = v == "on"
@@ -102,7 +111,6 @@ func loadConfig() (config, error) {
 		return c, errors.New("IPAM_DEMO must be on or off")
 	}
 	if k := os.Getenv("IPAM_MFA_KEY"); k != "" {
-		var err error
 		if c.mfaKey, err = auth.ParseMFAKey(k); err != nil {
 			return c, err
 		}
@@ -270,6 +278,7 @@ func serve(cfg config, log *slog.Logger) error {
 	store := postgres.New(pool)
 	m := metrics.New(pool)
 	ids := iam.New(store, log.With("component", "iam"), cfg.publicURL)
+	ids.SetMailer(cfg.mailer)
 	if cfg.mfaKey != nil {
 		ids.SetMFAKey(cfg.mfaKey)
 	}
@@ -294,6 +303,7 @@ func serve(cfg config, log *slog.Logger) error {
 		follower := alerting.NewFollower(store, log.With("component", "alerting"))
 		go follower.Run(ctx)
 		svc := service.New(store, m, authorizer{ids}, follower)
+		svc.SetMailer(cfg.mailer)
 		if err := manageSettings(ctx, cfg, svc); err != nil {
 			return err
 		}
@@ -307,12 +317,14 @@ func serve(cfg config, log *slog.Logger) error {
 	follower := alerting.NewFollower(store, log.With("component", "alerting"))
 	go follower.Run(ctx)
 	svc := service.New(store, m, authorizer{ids}, alerting.Latest{Local: alerts, Stored: follower})
+	svc.SetMailer(cfg.mailer)
 	if err := manageSettings(ctx, cfg, svc); err != nil {
 		return err
 	}
 	alerts.SetEvents(store)
 	exporter := logexport.New(store, m, log.With("component", "logexport"), replicaName)
 	hooks := webhook.New(store, m, log.With("component", "webhook"))
+	hooks.SetMailer(cfg.mailer)
 	go leader.Run(ctx, pool, log.With("component", "leader"), func(ctx context.Context) {
 		var wg sync.WaitGroup
 		wg.Go(func() { alerts.Run(ctx) })

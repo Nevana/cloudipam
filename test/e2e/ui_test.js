@@ -1,5 +1,6 @@
 // UI smoke test against a server seeded with scripts/seed-demo.sh.
 //   ADMIN_PASSWORD=… node test/e2e/ui_test.js http://localhost:8080 /tmp/shots
+// The server sends its mail to 127.0.0.1:E2E_SMTP_PORT (IPAM_SMTP_*), where this test takes it.
 // Env: PLAYWRIGHT_MODULE (path to playwright or playwright-core), CHROME_PATH (browser binary),
 //      ADMIN_EMAIL (default admin@cloudipam.local), ADMIN_PASSWORD.
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -23,6 +24,25 @@ async function paintsOf(page, selector, action, settleMs = 700) {
   await action();
   await page.waitForTimeout(settleMs);
   return page.evaluate(() => window.__paints);
+}
+
+// mailbox takes the server's mails; next() waits for one and returns its text.
+function mailbox(port) {
+  const mails = [];
+  require('net').createServer((c) => {
+    let data = null;
+    c.write('220 stub\r\n');
+    require('readline').createInterface({ input: c }).on('line', (l) => {
+      if (data !== null) {
+        if (l !== '.') { data += l + '\n'; return; }
+        mails.push(data.replace(/=\n/g, '').replace(/=([0-9A-F]{2})/g, (_, x) => String.fromCharCode(parseInt(x, 16))));
+        data = null;
+      } else if (l === 'DATA') { data = ''; c.write('354 go\r\n'); return; }
+      c.write('250 ok\r\n');
+    });
+    c.on('error', () => {});
+  }).listen(port, '127.0.0.1').unref();
+  return { next: async () => { for (let i = 0; i < 100 && !mails.length; i++) await new Promise((r) => setTimeout(r, 100)); return mails.shift() || ''; } };
 }
 
 async function signIn(page, email, password) {
@@ -821,6 +841,50 @@ async function openStatus(p) {
   check('a code completes the sign-in', await mp2.locator('#login-screen').isHidden());
   await mfaCtx2.close();
 
+  // ── forgot password: ask, follow the mailed link, sign in with the new password
+  await page.evaluate(async () => {
+    await fetch('/v1/iam/users', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'reset-ui@acme.test', password: 'reset-ui-password-1' }) });
+  });
+  const inbox = mailbox(process.env.E2E_SMTP_PORT || 18025);
+  const resetCtx = await browser.newContext();
+  const rp = await resetCtx.newPage();
+  watch(rp, 'reset');
+  await rp.goto(BASE + '/');
+  await rp.fill('#login-form input[name=email]', 'reset-ui@acme.test');
+  await rp.click('#forgot');
+  check('Forgot password keeps the typed email', (await rp.locator('#forgot-form input[name=email]').inputValue()) === 'reset-ui@acme.test');
+  check('  and hides the other ways to sign in', await rp.locator('#login-form').isHidden() && await rp.locator('#login-federated').isHidden());
+  await rp.screenshot({ path: `${OUT}/16-forgot-password.png` });
+  await rp.click('#forgot-form .login-back');
+  check('Back returns to the sign-in form', await rp.locator('#login-form').isVisible() && await rp.locator('#login-federated').isVisible());
+  await rp.click('#forgot');
+  await rp.click('#forgot-form button[type=submit]');
+  await rp.waitForSelector('#login-note:not([hidden])');
+  check('asking says to check the inbox, not whether the account exists', /If a local account exists/.test(await rp.locator('#login-note').textContent()));
+  const link = /http\S+#reset=\S+/.exec(await inbox.next())?.[0] || BASE;
+  await rp.goto('about:blank');
+  await rp.goto(link);
+  await rp.waitForSelector('#reset-form:not([hidden])');
+  check('the token leaves the address bar', !rp.url().includes('ipam_r_'));
+  await rp.screenshot({ path: `${OUT}/17-reset-password.png` });
+  await rp.fill('#reset-form input[name=new_password]', 'reset-ui-password-2');
+  await rp.click('#reset-form button[type=submit]');
+  await rp.waitForSelector('#login-form:not([hidden])');
+  check('the password is changed', /password is changed/.test(await rp.locator('#login-note').textContent()));
+  await rp.fill('#login-form input[name=email]', 'reset-ui@acme.test');
+  await rp.fill('#login-form input[name=password]', 'reset-ui-password-2');
+  await rp.click('#login-form button[type=submit]');
+  await rp.waitForSelector('#user-btn');
+  await rp.waitForSelector('#login-screen', { state: 'hidden' });
+  check('the new password signs in', true);
+  await rp.goto('about:blank');
+  await rp.goto(link);
+  await rp.fill('#reset-form input[name=new_password]', 'reset-ui-password-3');
+  await rp.click('#reset-form button[type=submit]');
+  await rp.waitForSelector('#login-error:not([hidden])');
+  check('a used link says so', /invalid, expired or used/.test(await rp.locator('#login-error').textContent()));
+  await resetCtx.close();
+
   // ── admin IAM tabs
   await page.waitForSelector('dialog[open]', { state: 'detached' }); // the export dialog fades out
   await page.locator('#tree').focus();
@@ -956,7 +1020,7 @@ async function openStatus(p) {
   await page.press('#admin-search', 'Enter');
   await page.waitForSelector('#admin-body .integ-card');
   check('Enter opens the first match', (await page.evaluate(() => location.pathname)) === '/admin/integrations');
-  check('integrations lists the services', (await page.locator('.integ-card strong').allTextContents()).join('|') === 'Alertmanager|Elastic|Splunk|Webhooks');
+  check('integrations lists the services', (await page.locator('.integ-card strong').allTextContents()).join('|') === 'Alertmanager|Elastic|Splunk|Webhooks and email');
   await page.click('.integ-card:has-text("Elastic")');
   await page.waitForSelector('#admin-body input[name=elastic_url]');
   check('a service opens its own form', await page.locator('#admin-body input[name=elastic_index]').count() === 1 && await page.locator('#admin-body input[name=splunk_hec_url]').count() === 0);
@@ -986,6 +1050,22 @@ async function openStatus(p) {
   await page.click('#admin-body .hook-form button:has-text("Cancel")');
   await page.click('#admin-body .hook button:has-text("Delete")');
   await page.waitForSelector('#admin-body .hooks', { state: 'detached' });
+  // An email target has recipients instead of variables, and starts with the alerts.
+  await page.click('#admin-body button:has-text("Add webhook")');
+  await page.selectOption('#admin-body select[name=kind]', 'email');
+  check('email asks for recipients, not for a URL', await page.locator('#admin-body textarea[name=recipients]').isVisible() && await page.locator('#admin-body input[name=url_env]').isHidden());
+  await page.fill('#admin-body input[name=name]', 'team');
+  await page.fill('#admin-body textarea[name=recipients]', 'ops@acme.test\nnet@acme.test');
+  await page.screenshot({ path: `${OUT}/18-email-target.png` });
+  await page.click('#admin-body .hook-form button[type=submit]');
+  await page.waitForSelector('#admin-body .hook:has-text("team")');
+  const team = await page.locator('#admin-body .hook').innerText();
+  check('the email target lists its recipients and the alert events', team.includes('to ops@acme.test, net@acme.test') && team.includes('Alert firing, Alert resolved, Overlap detected'), team);
+  await page.click('#admin-body .hook button:has-text("Test")');
+  await page.waitForSelector('#admin-body [role=status] .ok');
+  check('Test sends a mail', (await inbox.next()).includes('To: <ops@acme.test>'));
+  await page.click('#admin-body .hook button:has-text("Delete")');
+  await page.waitForSelector('#admin-body .hooks', { state: 'detached' });
   check('Delete removes the target', (await page.locator('#admin-body .hook').count()) === 0);
   await page.click('#admin-body button:has-text("All integrations")');
   await page.waitForSelector('#admin-body .integ-card');
@@ -1012,7 +1092,7 @@ async function openStatus(p) {
     && (await page.locator(`${dashRow} button`).count()) === 0, managedDash);
   await page.goto(BASE + '/admin/integrations');
   await page.click('#admin-body .integ-card:has-text("Webhooks")');
-  await page.waitForSelector('#admin-body h2:text-is("Webhooks")');
+  await page.waitForSelector('#admin-body h2:text-is("Webhooks and email")');
   check('managed webhooks offer no Add, Edit or Delete', (await page.locator('#admin-body button:has-text("Add webhook"), #admin-body .hook button:has-text("Edit")').count()) === 0
     && (await page.locator('#admin-body').innerText()).includes('managed by the deployment'));
   await page.unroute('**/v1/settings');

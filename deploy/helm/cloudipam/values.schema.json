@@ -1201,23 +1201,51 @@
           }
         },
         "webhook": {
-          "type": "object",
-          "if": {
-            "properties": {
-              "kind": {
-                "const": "json"
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "json"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "secret_env"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "email"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "recipients"
+                ],
+                "properties": {
+                  "secret_env": false,
+                  "url_env": false
+                }
+              },
+              "else": {
+                "required": [
+                  "url_env"
+                ],
+                "properties": {
+                  "recipients": false
+                }
               }
             }
-          },
-          "then": {
-            "required": [
-              "secret_env"
-            ]
-          },
+          ],
           "required": [
             "name",
-            "kind",
-            "url_env"
+            "kind"
           ],
           "properties": {
             "enabled": {
@@ -1230,6 +1258,8 @@
                 "enum": [
                   "alert.firing",
                   "alert.resolved",
+                  "alert.silenced",
+                  "alert.unsilenced",
                   "overlap.detected",
                   "node.created",
                   "node.deleted"
@@ -1240,12 +1270,23 @@
               "enum": [
                 "slack",
                 "teams",
-                "json"
+                "json",
+                "email"
               ]
             },
             "name": {
               "type": "string",
               "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$"
+            },
+            "recipients": {
+              "type": "array",
+              "maxItems": 50,
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[^@\\s]+@[^@\\s]+$"
+              }
             },
             "secret_env": {
               "type": [

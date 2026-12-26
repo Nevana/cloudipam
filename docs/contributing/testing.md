@@ -39,10 +39,12 @@ IPAM_LOG_EXPORT_E2E_SPLUNK_TOKEN=e2e-hec-token ipamd …   # then (runs its own 
 python3 test/e2e/logexport_test.py http://localhost:8080 "$ADMIN_PASSWORD"
 # webhook_test.py needs ipamd started with IPAM_WEBHOOK_E2E_{SLACK,TEAMS,JSON,BAD}_URL pointing at
 # http://127.0.0.1:<port>/{slack,teams,json,fail} and IPAM_WEBHOOK_E2E_SECRET=whsec-e2e; make test-e2e does this
-python3 test/e2e/webhook_test.py http://localhost:8080 "$ADMIN_PASSWORD" <port>
+# webhook, iam and ui also need IPAM_SMTP_HOST=127.0.0.1 IPAM_SMTP_PORT=<smtp port> IPAM_SMTP_TLS=none
+# IPAM_SMTP_FROM=ipam@acme.test; each test runs the mailbox itself (E2E_SMTP_PORT for ui)
+python3 test/e2e/webhook_test.py http://localhost:8080 "$ADMIN_PASSWORD" <port> <smtp port>
 go run ./test/fakeidp &                                 # fake OIDC provider on 127.0.0.1:9999
 FAKE_IDP_SECRET=s3cret ipamd …                          # then:
-python3 test/e2e/iam_test.py http://localhost:8080 "$ADMIN_PASSWORD" http://127.0.0.1:9999
+python3 test/e2e/iam_test.py http://localhost:8080 "$ADMIN_PASSWORD" http://127.0.0.1:9999 <smtp port>
 IPAM_ADMIN_PASSWORD=… ./scripts/seed-demo.sh && ADMIN_PASSWORD=… node test/e2e/ui_test.js http://localhost:8080 /tmp/shots
 ```
 

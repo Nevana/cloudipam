@@ -20,7 +20,8 @@ internal/httpapi/              routing, RFC 9457 problems, middleware, probes
 internal/alerting/             capacity / overlap alerts, stored evaluation (leader writes, others read), Alertmanager push
 internal/leader/               advisory-lock leader election for the background work
 internal/logexport/            audit log shipping to Elastic and Splunk
-internal/webhook/              Slack, Teams and signed JSON notifications
+internal/webhook/              Slack, Teams, signed JSON and email notifications
+internal/mail/                 plain-text mail through the operator's SMTP server
 internal/metrics/              Prometheus registry and DB pool collector
 internal/migrate/              embedded migrations: load, apply, count pending
 internal/reqctx/               request id and actor carried in the context

@@ -267,3 +267,18 @@ func TestDelivererLeavesDisabledAndMissingURLAlone(t *testing.T) {
 		t.Errorf("cursor %d, errors %v; want the disabled target skipped and the unset one reporting its variable", src.pos, src.errs)
 	}
 }
+
+func TestMailOfAnAlert(t *testing.T) {
+	e := auditEvent("alert_resolved", "alert")
+	e.After = json.RawMessage(`{"labels":{"alertname":"IpamCapacityWarning"},"annotations":{"summary":"block is 90% full","description":"230 of 256"}}`)
+	ev, _ := EventOf(e)
+	m := Mail(ev, []string{"ops@example.com"})
+	if m.Subject != "[cloudipam] Resolved: block is 90% full" || !strings.Contains(m.Text, "230 of 256\n") ||
+		!strings.Contains(m.Text, "Event: alert.resolved\nTime: 2027-01-02 03:04 UTC") || m.To[0] != "ops@example.com" {
+		t.Errorf("mail = %+v", m)
+	}
+	w := domain.Webhook{Name: "team", Kind: domain.WebhookEmail, Recipients: m.To}
+	if _, _, err := Send(context.Background(), nil, nil, w, ev, time.Now()); err == nil || !strings.Contains(err.Error(), "IPAM_SMTP_HOST") {
+		t.Errorf("mail off = %v", err)
+	}
+}

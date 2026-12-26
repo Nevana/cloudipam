@@ -22,8 +22,9 @@ Super admins bypass IAM and manage users, groups, identity providers, catalogs
 and global settings. **At least one active super admin always exists**: a
 database constraint trigger refuses to demote, disable or delete the last one
 (also under concurrent changes), and on startup the service creates one from
-`IPAM_BOOTSTRAP_ADMIN_*` if none exists. A lost local password can be reset with
-`ipamd reset-password <email>`.
+`IPAM_BOOTSTRAP_ADMIN_*` if none exists. A lost local password can be reset [by
+mail](../how-to/send-mail.md#reset-passwords) or with `ipamd reset-password
+<email>`.
 
 ## Login throttling
 

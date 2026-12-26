@@ -28,12 +28,17 @@ Elastic and Splunk connections under Admin → Integrations, or via `PATCH
 | `IPAM_METRICS_TOKEN` | unset: `/metrics` is open; set to require `Authorization: Bearer <token>` |
 | `IPAM_MFA_KEY` | unset: local users cannot set up two-factor sign-in. 32 random bytes, base64 (`openssl rand -base64 32`); seals the TOTP secrets in the database. Losing or changing it locks out everyone who uses two-factor until a super admin resets them. See [IAM](../how-to/configure-sign-in.md#two-factor-sign-in). |
 | `IPAM_DEMO` | `off` (default) or `on`: anyone who can reach the server may sign in without a password and read all networks. Nothing can be changed that way. See [Run a public demo](../how-to/run-a-public-demo.md). |
+| `IPAM_SMTP_HOST` | unset: no mail is sent. Host name of the SMTP server for password resets and [email targets](../how-to/send-mail.md). |
+| `IPAM_SMTP_FROM` | sender address, required with a host, for example `cloudipam <ipam@example.com>` |
+| `IPAM_SMTP_TLS` | `starttls` (default), `tls` (TLS from the start) or `none` (unencrypted, only without a password) |
+| `IPAM_SMTP_PORT` | `587` with `starttls`, `465` with `tls`, `25` with `none` |
+| `IPAM_SMTP_USERNAME`, `IPAM_SMTP_PASSWORD` | unset: no sign-in at the SMTP server. Set both or neither. |
 | *(any name)* | OIDC client secrets, referenced by name from identity provider settings |
 | `IPAM_LOG_EXPORT_*` | Elastic API key and Splunk HEC token, referenced by name from the log export settings |
 | `IPAM_WEBHOOK_*` | Webhook URLs (Slack and Teams URLs are secrets) and signing secrets, referenced by name from the webhook targets ([Webhooks](../how-to/set-up-webhooks.md)) |
 
-Secrets (OIDC client secrets, log export tokens, webhook URLs) are never stored
-in the database; settings hold only the variable's name.
+Secrets (OIDC client secrets, log export tokens, webhook URLs, the SMTP
+password) are never stored in the database; settings hold only the variable's name.
 
 ## Commands
 
@@ -57,7 +62,7 @@ shell. Migrations are embedded in the binary and applied at startup unless
 `docker-compose.yml` starts PostgreSQL 17 and `ipam` on :8080. From your shell
 or a `.env` file it reads `IPAM_DB_PASSWORD`, `IPAM_DB_PORT`,
 `IPAM_ADMIN_EMAIL`, `IPAM_ADMIN_PASSWORD` (the bootstrap admin),
-`IPAM_METRICS_TOKEN`, `IPAM_MFA_KEY`, the OIDC secrets
+`IPAM_METRICS_TOKEN`, `IPAM_MFA_KEY`, the `IPAM_SMTP_*` variables, the OIDC secrets
 `IPAM_OIDC_GOOGLE_SECRET` and `IPAM_OIDC_ENTRA_SECRET`, and the log export secrets
 `IPAM_LOG_EXPORT_ELASTIC_API_KEY` and `IPAM_LOG_EXPORT_SPLUNK_TOKEN`.
 

@@ -117,6 +117,8 @@ type PublicProvider struct {
 	Kind        string `json:"kind"`
 	DisplayName string `json:"display_name"`
 	LoginURL    string `json:"login_url,omitempty"`
+	// PasswordReset: the local form offers a reset by mail.
+	PasswordReset bool `json:"password_reset,omitempty"`
 }
 
 type GroupRef struct {
@@ -338,6 +340,15 @@ type UserUpdate struct {
 type PasswordChange struct {
 	Current string `json:"current_password"`
 	New     string `json:"new_password"`
+}
+
+type PasswordResetRequest struct {
+	Email string `json:"email"`
+}
+
+type PasswordResetConfirm struct {
+	Token string `json:"token"`
+	New   string `json:"new_password"`
 }
 
 type GroupCreate struct {

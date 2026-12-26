@@ -174,9 +174,33 @@ func (r *Repo) UpdateUser(ctx context.Context, u *domain.User) error {
 	return mapErr(err)
 }
 
+// SetPassword stores a new password hash; reset links mailed before stop working.
 func (r *Repo) SetPassword(ctx context.Context, userID, hash string) error {
-	_, err := r.q.Exec(ctx, `UPDATE ipam.users SET password_hash = $2 WHERE id = $1::uuid`, userID, hash)
+	if _, err := r.q.Exec(ctx, `UPDATE ipam.users SET password_hash = $2 WHERE id = $1::uuid`, userID, hash); err != nil {
+		return mapErr(err)
+	}
+	_, err := r.q.Exec(ctx, `DELETE FROM ipam.password_resets WHERE user_id = $1::uuid`, userID)
 	return mapErr(err)
+}
+
+func (r *Repo) CreatePasswordReset(ctx context.Context, hash []byte, userID, email string, expires time.Time) error {
+	_, err := r.q.Exec(ctx, `INSERT INTO ipam.password_resets (token_hash, user_id, email, expires_at) VALUES ($1, $2::uuid, $3, $4)`,
+		hash, userID, email, expires)
+	return mapErr(err)
+}
+
+// TakePasswordReset consumes a reset token and returns its user, or "" when it
+// is unknown or expired, or the account was disabled or got another email since.
+func (r *Repo) TakePasswordReset(ctx context.Context, hash []byte) (userID, email string, err error) {
+	err = r.q.QueryRow(ctx, `
+		DELETE FROM ipam.password_resets p USING ipam.users u
+		WHERE p.token_hash = $1 AND p.expires_at > now() AND u.id = p.user_id AND u.email = p.email
+		  AND u.provider = 'local' AND NOT u.disabled
+		RETURNING u.id::text, u.email`, hash).Scan(&userID, &email)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", "", nil
+	}
+	return userID, email, mapErr(err)
 }
 
 func (r *Repo) TouchLogin(ctx context.Context, userID string) error {
@@ -710,6 +734,9 @@ func (r *Repo) PurgeExpired(ctx context.Context) error {
 		return mapErr(err)
 	}
 	if _, err := r.q.Exec(ctx, `DELETE FROM ipam.oidc_states WHERE created_at < now() - interval '15 minutes'`); err != nil {
+		return mapErr(err)
+	}
+	if _, err := r.q.Exec(ctx, `DELETE FROM ipam.password_resets WHERE expires_at < now()`); err != nil {
 		return mapErr(err)
 	}
 	_, err := r.q.Exec(ctx, `DELETE FROM ipam.mfa_challenges WHERE expires_at < now()`)

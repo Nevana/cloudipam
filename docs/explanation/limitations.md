@@ -17,6 +17,9 @@ has limits.
   log reaches back). Orgs and subnetworks have none.
 - **Webhooks.** Delivery is at least once. The 24 hour give-up clock restarts
   when the leader changes, and a webhook cannot use an HTTP proxy.
+- **Mail.** Plain text in English, one mail per event, no digest. A password
+  reset mail is tried once; if it fails, the user asks again. SMTP servers that
+  accept only OAuth (XOAUTH2) are not supported.
 - **Log export lag.** The exporter only reads events of transactions older than
   every running one, so a long transaction anywhere on the database server
   delays export until it ends.

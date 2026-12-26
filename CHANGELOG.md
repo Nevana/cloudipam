@@ -17,6 +17,16 @@ The release workflow publishes the section of a version as its release notes.
 
 ## [Unreleased]
 
+### Added
+
+- **Mail through your own SMTP server.** Off until you set `IPAM_SMTP_HOST`. See [Send mail](https://github.com/Nevana/cloudipam/blob/main/docs/how-to/send-mail.md). ([#42](https://github.com/Nevana/cloudipam/pull/42))
+- **Password reset by mail.** Local users who forgot their password get a link from the sign-in page, so nobody has to run `ipamd reset-password` on the server. ([#42](https://github.com/Nevana/cloudipam/pull/42))
+- **Alerts by mail.** A new target kind `email` sends capacity and overlap alerts to a list of addresses, next to Slack, Teams and JSON webhooks. ([#42](https://github.com/Nevana/cloudipam/pull/42))
+
+### Fixed
+
+- The Helm chart accepts the webhook events `alert.silenced` and `alert.unsilenced` in `managedSettings`. ([#42](https://github.com/Nevana/cloudipam/pull/42))
+
 ## [0.1.0-alpha.4] - 2026-12-24
 
 You can now open a cloudipam server to the public as a read-only demo. Upgrade soon if people without admin rights use your server: they could read its settings until now.

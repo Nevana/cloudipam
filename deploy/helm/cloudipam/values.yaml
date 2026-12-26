@@ -128,6 +128,7 @@ extraEnv: []
 #  - {name: IPAM_OIDC_ENTRA_SECRET, valueFrom: {secretKeyRef: {name: ipam-oidc, key: entra}}}
 #  - {name: IPAM_LOG_EXPORT_SPLUNK_TOKEN, valueFrom: {secretKeyRef: {name: ipam-splunk, key: token}}}
 #  - {name: IPAM_WEBHOOK_SLACK_URL, valueFrom: {secretKeyRef: {name: ipam-webhooks, key: slack}}}
+#  - {name: IPAM_SMTP_HOST, value: smtp.example.com} # mail: docs/how-to/send-mail.md
 #  - {name: SSL_CERT_DIR, value: /etc/ipam/ca}
 # Volumes and mounts for the api and worker pods, e.g. an internal CA bundle
 # (the image has no shell to install one). See docs/how-to/install-on-kubernetes.md.
@@ -188,6 +189,7 @@ managedSettings: {}
 #  webhooks:                           # replaces every target; URLs and secrets in extraEnv
 #    - {name: ops-slack, kind: slack, url_env: IPAM_WEBHOOK_SLACK_URL, events: [alert.firing, alert.resolved], enabled: true}
 #    - {name: siem, kind: json, url_env: IPAM_WEBHOOK_SIEM_URL, secret_env: IPAM_WEBHOOK_SIEM_SECRET, enabled: true}
+#    - {name: netops, kind: email, recipients: [netops@example.com], events: [alert.firing, alert.resolved], enabled: true}
 
 # Identity and access the deployment owns (IPAM_MANAGED_IAM, api pods). Applied
 # at startup as system:deployment and read-only in the UI and API; an entry you

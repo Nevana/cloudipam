@@ -10,6 +10,7 @@ import (
 	"context"
 
 	"github.com/Nevana/cloudipam/internal/domain"
+	"github.com/Nevana/cloudipam/internal/mail"
 	"github.com/Nevana/cloudipam/internal/repository/postgres"
 )
 
@@ -33,7 +34,8 @@ type Service struct {
 	authz Authorizer
 	evals Evaluations
 
-	managed []string // settings fields owned by the deployment; set once at startup
+	mailer  *mail.Mailer // for the test mail of an email target; nil: mail is off
+	managed []string     // settings fields owned by the deployment; set once at startup
 }
 
 // New wires the service. A nil Observer counts nothing; a nil Authorizer
@@ -47,6 +49,9 @@ func New(store *postgres.Store, obs Observer, authz Authorizer, evals Evaluation
 	}
 	return &Service{store: store, obs: obs, authz: authz, evals: evals}
 }
+
+// SetMailer lets the test button of email targets work.
+func (s *Service) SetMailer(m *mail.Mailer) { s.mailer = m }
 
 type noopObserver struct{}
 
