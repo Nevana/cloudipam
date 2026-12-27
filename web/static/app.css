@@ -699,7 +699,8 @@ td.wrap { white-space: normal; overflow-wrap: anywhere; }
 .login-card label { display: grid; gap: 4px; color: var(--fg-dim); font-weight: 500; }
 .login-card label.check { display: flex; gap: 8px; align-items: center; min-height: 40px; cursor: pointer; }
 .login-card label.check input { width: 18px; height: 18px; margin: 0; }
-.login-card .btn.primary { justify-content: center; padding: 8px; }
+.login-card .btn.primary, .login-card form > .btn { justify-content: center; padding: 8px; }
+.login-note { margin-bottom: 12px; color: var(--ok); }
 .login-federated { display: grid; gap: 8px; }
 .login-federated .btn { justify-content: center; padding: 8px; }
 .login-divider { display: flex; align-items: center; gap: 10px; color: var(--fg-faint); font-size: 12px; margin: 16px 0 12px; }

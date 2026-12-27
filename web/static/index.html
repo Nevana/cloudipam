@@ -114,7 +114,8 @@
     <div class="login-card">
       <div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span><span class="brand-name">cloudipam</span></div>
       <h1>Sign in</h1>
-      <div id="login-error" class="problem" hidden></div>
+      <div id="login-error" class="problem" role="alert" hidden></div>
+      <div id="login-note" class="login-note" role="status" hidden></div>
       <div id="login-federated" class="login-federated"></div>
       <div id="login-divider" class="login-divider" hidden><span>or with a local account</span></div>
       <form id="login-form" autocomplete="on">
@@ -122,6 +123,19 @@
         <label>Password<span class="reveal-wrap"><input name="password" type="password" autocomplete="current-password" required><button type="button" class="reveal" aria-pressed="false">Show</button></span></label>
         <label class="check"><input name="remember" type="checkbox"> Remember me on this device</label>
         <button class="btn primary" type="submit">Sign in</button>
+        <button id="forgot" class="btn" type="button" hidden>Forgot password?</button>
+      </form>
+      <form id="forgot-form" autocomplete="on" hidden>
+        <label>Email<input name="email" type="email" autocomplete="email" required></label>
+        <div class="help">If a local account exists for this email, we send it a link. Google, Microsoft and other single sign-on accounts reset it with their provider.</div>
+        <button class="btn primary" type="submit">Send link</button>
+        <button class="btn login-back" type="button">Back to sign in</button>
+      </form>
+      <form id="reset-form" autocomplete="on" hidden>
+        <label>New password<span class="reveal-wrap"><input name="new_password" type="password" autocomplete="new-password" minlength="12" maxlength="256" required><button type="button" class="reveal" aria-pressed="false">Show</button></span></label>
+        <div class="help">At least 12 characters. This signs you out everywhere and revokes your API tokens.</div>
+        <button class="btn primary" type="submit">Set password</button>
+        <button class="btn login-back" type="button">Back to sign in</button>
       </form>
       <form id="mfa-form" autocomplete="off" hidden>
         <label>Code from your authenticator app<input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" spellcheck="false" required></label>

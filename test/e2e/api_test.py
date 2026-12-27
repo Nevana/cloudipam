@@ -77,6 +77,8 @@ expect("org bad dns name", "POST", "/v1/orgs", {"name": "Bad_Name", "hyperscaler
 expect("org unknown hyperscaler", "POST", "/v1/orgs", {"name": "x.y", "hyperscaler": "nope"}, 422, "REFERENCE_INVALID")
 expect("org duplicate name", "POST", "/v1/orgs", {"name": "eu.region.acme", "hyperscaler": "aws"}, 409, "DUPLICATE")
 expect("org unknown field", "POST", "/v1/orgs", {"name": "a.b", "hyperscaler": "aws", "bogus": 1}, 400, "MALFORMED_REQUEST")
+expect("no password reset without a mail server", "POST", "/v1/auth/password-reset", {"email": "a@acme.test"}, 404, "NOT_FOUND")
+expect("  nor with a token", "POST", "/v1/auth/password-reset/confirm", {"token": "x", "new_password": "a-new-password-1"}, 404, "NOT_FOUND")
 expect("org not found", "GET", "/v1/orgs/00000000-0000-0000-0000-000000000000", status=404, code="NOT_FOUND")
 expect("org garbage id → 404", "GET", "/v1/orgs/not-a-uuid", status=404, code="NOT_FOUND")
 

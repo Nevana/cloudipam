@@ -4,10 +4,12 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/Nevana/cloudipam/internal/auth"
 	"github.com/Nevana/cloudipam/internal/domain"
+	"github.com/Nevana/cloudipam/internal/mail"
 	"github.com/Nevana/cloudipam/internal/repository/postgres"
 	"github.com/Nevana/cloudipam/internal/reqctx"
 )
@@ -20,16 +22,21 @@ const (
 )
 
 type Service struct {
-	store    *postgres.Store
-	oidc     *auth.OIDC
-	log      *slog.Logger
-	mfaKey   []byte  // IPAM_MFA_KEY; nil turns enrollment off
-	managed  managed // IPAM_MANAGED_IAM; set once at startup
-	demoUser string  // id of the shared demo account (IPAM_DEMO); "": demo mode is off
+	store     *postgres.Store
+	oidc      *auth.OIDC
+	log       *slog.Logger
+	mfaKey    []byte       // IPAM_MFA_KEY; nil turns enrollment off
+	mailer    *mail.Mailer // IPAM_SMTP_*; nil turns password reset by mail off
+	publicURL string
+	managed   managed // IPAM_MANAGED_IAM; set once at startup
+	demoUser  string  // id of the shared demo account (IPAM_DEMO); "": demo mode is off
 }
 
 // SetMFAKey enables TOTP enrollment with the key that seals the secrets.
 func (s *Service) SetMFAKey(key []byte) { s.mfaKey = key }
+
+// SetMailer enables password reset by mail.
+func (s *Service) SetMailer(m *mail.Mailer) { s.mailer = m }
 
 // Failed local sign-ins allowed per email and client IP inside the window,
 // counted in the database so every replica shares them.
@@ -43,9 +50,10 @@ const maxOIDCStates = 10000
 
 func New(store *postgres.Store, log *slog.Logger, publicURL string) *Service {
 	return &Service{
-		store: store,
-		oidc:  auth.NewOIDC(publicURL),
-		log:   log,
+		store:     store,
+		oidc:      auth.NewOIDC(publicURL),
+		log:       log,
+		publicURL: strings.TrimRight(publicURL, "/"),
 	}
 }
 

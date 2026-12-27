@@ -87,3 +87,15 @@ SELECT pg_temp.expect('one recovery code once',            $q$INSERT INTO mfa_re
 SELECT pg_temp.expect('MFA audit operations are allowed',  $q$INSERT INTO audit_log (actor, table_name, op, row_key) VALUES ('a', 'auth', 'MFA_RESET', 'k')$q$, NULL);
 SELECT pg_temp.expect('deleting the user removes its MFA', $q$DELETE FROM users WHERE id = '00000000-0000-0000-0000-0000000000a9'$q$, NULL);
 SELECT CASE WHEN (SELECT count(*) FROM user_mfa) + (SELECT count(*) FROM mfa_recovery_codes) = 0 THEN 'PASS MFA rows cascade with the user' ELSE 'FAIL MFA rows cascade with the user' END;
+
+-- 0031: reset links go with the user; an email target has recipients, every other kind a URL variable.
+INSERT INTO users (id, provider, email, display_name) VALUES ('00000000-0000-0000-0000-0000000000aa', 'local', 'reset@x.test', 'reset');
+INSERT INTO password_resets (token_hash, user_id, email, expires_at) VALUES ('\x01', '00000000-0000-0000-0000-0000000000aa', 'reset@x.test', now());
+SELECT pg_temp.expect('deleting the user removes their link', $q$DELETE FROM users WHERE id = '00000000-0000-0000-0000-0000000000aa'$q$, NULL);
+SELECT CASE WHEN (SELECT count(*) FROM password_resets) = 0 THEN 'PASS reset links cascade with the user' ELSE 'FAIL reset links cascade with the user' END;
+SELECT pg_temp.expect('a reset is an audit operation',     $q$INSERT INTO audit_log (actor, table_name, op, row_key) VALUES ('a', 'auth', 'PASSWORD_RESET', 'k')$q$, NULL);
+SELECT pg_temp.expect('email target with recipients',      $q$INSERT INTO webhook_targets (name, kind, url_env, recipients) VALUES ('m', 'email', '', '{a@x.test}')$q$, NULL);
+SELECT pg_temp.expect('email target without recipients',   $q$INSERT INTO webhook_targets (name, kind, url_env) VALUES ('m2', 'email', '')$q$, '23514');
+SELECT pg_temp.expect('email target with a URL variable',  $q$INSERT INTO webhook_targets (name, kind, url_env, recipients) VALUES ('m3', 'email', 'IPAM_WEBHOOK_X', '{a@x.test}')$q$, '23514');
+SELECT pg_temp.expect('slack target without a URL',        $q$INSERT INTO webhook_targets (name, kind, url_env) VALUES ('s', 'slack', '')$q$, '23514');
+SELECT pg_temp.expect('slack target with recipients',      $q$INSERT INTO webhook_targets (name, kind, url_env, recipients) VALUES ('s2', 'slack', 'IPAM_WEBHOOK_X', '{a@x.test}')$q$, '23514');

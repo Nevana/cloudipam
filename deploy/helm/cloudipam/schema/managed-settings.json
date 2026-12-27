@@ -5,8 +5,7 @@
       "additionalProperties": false,
       "required": [
         "name",
-        "kind",
-        "url_env"
+        "kind"
       ],
       "properties": {
         "name": {
@@ -17,7 +16,8 @@
           "enum": [
             "slack",
             "teams",
-            "json"
+            "json",
+            "email"
           ]
         },
         "url_env": {
@@ -31,6 +31,16 @@
           ],
           "pattern": "^IPAM_WEBHOOK_[A-Z0-9_]{1,115}$"
         },
+        "recipients": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[^@\\s]+@[^@\\s]+$"
+          }
+        },
         "events": {
           "type": "array",
           "uniqueItems": true,
@@ -38,6 +48,8 @@
             "enum": [
               "alert.firing",
               "alert.resolved",
+              "alert.silenced",
+              "alert.unsilenced",
               "overlap.detected",
               "node.created",
               "node.deleted"
@@ -48,18 +60,48 @@
           "type": "boolean"
         }
       },
-      "if": {
-        "properties": {
-          "kind": {
-            "const": "json"
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "json"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "secret_env"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "email"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "recipients"
+            ],
+            "properties": {
+              "url_env": false,
+              "secret_env": false
+            }
+          },
+          "else": {
+            "required": [
+              "url_env"
+            ],
+            "properties": {
+              "recipients": false
+            }
           }
         }
-      },
-      "then": {
-        "required": [
-          "secret_env"
-        ]
-      }
+      ]
     },
     "dashboardLayout": {
       "type": [

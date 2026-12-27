@@ -13,8 +13,8 @@ change itself. Each event records:
 - where the resource sat in the hierarchy at that moment, so the history of a
   deleted subnetwork still appears under its stage
 
-Sign-ins, failed sign-ins (with a reason), sign-outs and API token changes are
-recorded too.
+Sign-ins, failed sign-ins (with a reason), sign-outs, password resets
+by mail and API token changes are recorded too.
 
 - **UI:** every node has a *History* section (that node and everything below
   it). The **Activity** view (`g h`) lists all changes you may see. You can

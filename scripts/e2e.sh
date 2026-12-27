@@ -5,7 +5,7 @@
 #   ./scripts/e2e.sh api audit transfer logexport webhook ratelimit cli iam managed demo ui
 # (integrations needs the real services: use `make test-integrations`)
 # Env: COMPOSE (default "nerdctl compose" if installed, else "docker compose"), IPAM_DB_PASSWORD, IPAM_DB_PORT,
-#      E2E_PORT (18080), E2E_WEBHOOK_PORT (18090), E2E_IDP_PORT (9999), SHOTS (./shots, UI screenshots), PLAYWRIGHT_MODULE.
+#      E2E_PORT (18080), E2E_WEBHOOK_PORT (18090), E2E_SMTP_PORT (18025), E2E_IDP_PORT (9999), SHOTS (./shots, UI screenshots), PLAYWRIGHT_MODULE.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -16,6 +16,7 @@ DB_PASSWORD=${IPAM_DB_PASSWORD:-ipam}
 DB_PORT=${IPAM_DB_PORT:-5432}
 PORT=${E2E_PORT:-18080}
 WH_PORT=${E2E_WEBHOOK_PORT:-18090} # the webhook suite's receiver
+SMTP_PORT=${E2E_SMTP_PORT:-18025}   # the mailbox of the webhook, iam and ui suites
 IDP_PORT=${E2E_IDP_PORT:-9999}         # the iam suite's fake identity provider
 BASE="http://127.0.0.1:$PORT"
 ADMIN_PW=e2e-admin-password-1
@@ -44,7 +45,8 @@ MANAGED_IAM='{"identity_providers": [{"id": "corp", "kind": "keycloak", "display
   "service_accounts": [{"name": "sa-backup", "roles": ["roles/ipam.viewer"], "token_env": "IPAM_E2E_SA_TOKEN"}]}'
 
 start_server() { # start_server <suite>; suites run with roomy limits, ratelimit with tight ones
-  local RL_PRINCIPAL RL_IP MS="" MI="" DEMO=off
+  local RL_PRINCIPAL RL_IP MS="" MI="" DEMO=off SMTP=""
+  case "$1" in webhook | iam | ui) SMTP=127.0.0.1 ;; esac # the others run without mail
   case "$1" in demo | ui) DEMO=on ;; esac
   [ "$1" = ratelimit ] && { RL_PRINCIPAL=1/s,5; RL_IP=1000/s,10000; }
   [ "$1" = managed ] && { MS=$MANAGED_SETTINGS; MI=$MANAGED_IAM; }
@@ -57,6 +59,7 @@ start_server() { # start_server <suite>; suites run with roomy limits, ratelimit
   IPAM_RATE_LIMIT_IP="${RL_IP:-1000/s,10000}" \
   IPAM_MFA_KEY="$MFA_KEY" \
   IPAM_DEMO="$DEMO" \
+  IPAM_SMTP_HOST="$SMTP" IPAM_SMTP_PORT="$SMTP_PORT" IPAM_SMTP_TLS=none IPAM_SMTP_FROM=ipam@acme.test \
   FAKE_IDP_SECRET=s3cret \
   IPAM_LOG_EXPORT_E2E_SPLUNK_TOKEN=e2e-hec-token \
   IPAM_LOG_EXPORT_E2E_REAL_SPLUNK_TOKEN=11111111-1111-1111-1111-111111111111 \
@@ -91,7 +94,7 @@ for suite in "$@"; do
     cli) python3 test/e2e/cli_test.py "$BASE" "$ADMIN_PW" bin/ipamctl || fail=1 ;;
     ratelimit) python3 test/e2e/ratelimit_test.py "$BASE" "$ADMIN_PW" || fail=1 ;;
     logexport) python3 test/e2e/logexport_test.py "$BASE" "$ADMIN_PW" || fail=1 ;;
-    webhook) python3 test/e2e/webhook_test.py "$BASE" "$ADMIN_PW" "$WH_PORT" || fail=1 ;;
+    webhook) python3 test/e2e/webhook_test.py "$BASE" "$ADMIN_PW" "$WH_PORT" "$SMTP_PORT" || fail=1 ;;
     integrations) # needs the services of docker-compose.integrations.yml; see `make test-integrations`
       E2E_ELASTIC_URL="http://127.0.0.1:${IPAM_IT_ELASTIC_PORT:-19200}" \
       E2E_SPLUNK_HEC_URL="http://127.0.0.1:${IPAM_IT_SPLUNK_HEC_PORT:-18088}" \
@@ -109,7 +112,7 @@ for suite in "$@"; do
       bin/fakeidp -addr "127.0.0.1:$IDP_PORT" >"$LOGS/fakeidp.log" 2>&1 &
       pids+=($!)
       sleep 0.5
-      python3 test/e2e/iam_test.py "$BASE" "$ADMIN_PW" "http://127.0.0.1:$IDP_PORT" || fail=1
+      python3 test/e2e/iam_test.py "$BASE" "$ADMIN_PW" "http://127.0.0.1:$IDP_PORT" "$SMTP_PORT" || fail=1
       ;;
     demo) # with demo mode, then after a restart without it
       export DEMO_TOKEN_FILE="$LOGS/demo-token"
@@ -134,7 +137,7 @@ CROSS JOIN generate_series(1, 29) i
 ON CONFLICT DO NOTHING;
 SQL
       mkdir -p "${SHOTS:-shots}"
-      ADMIN_PASSWORD="$ADMIN_PW" node test/e2e/ui_test.js "$BASE" "${SHOTS:-shots}" || fail=1
+      E2E_SMTP_PORT="$SMTP_PORT" ADMIN_PASSWORD="$ADMIN_PW" node test/e2e/ui_test.js "$BASE" "${SHOTS:-shots}" || fail=1
       ;;
     *) echo "unknown suite: $suite (api, audit, transfer, logexport, webhook, ratelimit, cli, integrations, iam, managed, demo, ui)" >&2; fail=1 ;;
   esac

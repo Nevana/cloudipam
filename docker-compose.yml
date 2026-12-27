@@ -44,6 +44,13 @@ services:
       IPAM_OIDC_ENTRA_SECRET: ${IPAM_OIDC_ENTRA_SECRET:-}
       IPAM_METRICS_TOKEN: ${IPAM_METRICS_TOKEN:-}
       IPAM_MFA_KEY: ${IPAM_MFA_KEY:-}
+      # Your mail server, for password resets and alerts by mail; no host, no mail.
+      IPAM_SMTP_HOST: ${IPAM_SMTP_HOST:-}
+      IPAM_SMTP_PORT: ${IPAM_SMTP_PORT:-}
+      IPAM_SMTP_TLS: ${IPAM_SMTP_TLS:-}
+      IPAM_SMTP_FROM: ${IPAM_SMTP_FROM:-}
+      IPAM_SMTP_USERNAME: ${IPAM_SMTP_USERNAME:-}
+      IPAM_SMTP_PASSWORD: ${IPAM_SMTP_PASSWORD:-}
       # Audit log export tokens, referenced by name from the global settings.
       IPAM_LOG_EXPORT_ELASTIC_API_KEY: ${IPAM_LOG_EXPORT_ELASTIC_API_KEY:-}
       IPAM_LOG_EXPORT_SPLUNK_TOKEN: ${IPAM_LOG_EXPORT_SPLUNK_TOKEN:-}

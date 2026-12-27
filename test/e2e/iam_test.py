@@ -5,11 +5,16 @@ Needs an empty database, ipamd started with
     IPAM_PUBLIC_URL=<base url>  FAKE_IDP_SECRET=s3cret
 and the fake IdP running (go run ./test/fakeidp -addr 127.0.0.1:9999).
 
-    python3 test/e2e/iam_test.py http://127.0.0.1:18080 <admin password> http://127.0.0.1:9999
-"""
-import base64, hashlib, hmac, http.cookiejar, json, struct, sys, time, urllib.error, urllib.parse, urllib.request
+    python3 test/e2e/iam_test.py http://127.0.0.1:18080 <admin password> http://127.0.0.1:9999 <smtp port>
 
-BASE, ADMIN_PW, IDP = sys.argv[1], sys.argv[2], sys.argv[3]
+and IPAM_SMTP_HOST=127.0.0.1 IPAM_SMTP_PORT=<smtp port> IPAM_SMTP_TLS=none IPAM_SMTP_FROM=ipam@acme.test;
+the test runs the mailbox itself.
+"""
+import base64, hashlib, hmac, http.cookiejar, json, re, struct, sys, time, urllib.error, urllib.parse, urllib.request
+
+from smtp_stub import Mailbox
+
+BASE, ADMIN_PW, IDP, SMTP_PORT = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
 ADMIN = "admin@cloudipam.local"
 passed = failed = 0
 
@@ -648,6 +653,46 @@ expect(r2, "  confirm", "POST", "/v1/auth/mfa/totp/confirm", {"code": totp(b["se
 expect(r2, "  and the API opens", "GET", "/v1/orgs")
 expect(api, "API tokens are unaffected", "GET", "/v1/orgs")
 expect(api, "turn the policy off", "PATCH", "/v1/settings", {"require_mfa_local_admins": False}, 200)
+
+# ── password reset by mail: open to everyone, says nothing about accounts
+box = Mailbox(SMTP_PORT)
+
+
+def reset_link(address, n):
+    """The token of the n-th mail to address."""
+    deadline = time.time() + 10
+    while len(box.to(address)) < n and time.time() < deadline:
+        time.sleep(0.1)
+    return re.search(re.escape(BASE) + r"/#reset=(\S+)", box.to(address)[n - 1][1])[1]
+
+
+b, _ = expect(anon, "the sign-in page offers the reset", "GET", "/v1/auth/providers")
+check("  on the local entry only", [p["id"] for p in b["items"] if p.get("password_reset")] == ["local"], b)
+expect(api, "create a local user", "POST", "/v1/iam/users", {"email": "paula@acme.test", "password": "paula-password-12"}, 201)
+paula = login("paula@acme.test", "paula-password-12")
+rt, _ = expect(paula, "paula has an API token", "POST", "/v1/iam/tokens", {"name": "ci"}, 201)
+for who in ("paula@acme.test", "nobody@acme.test"):
+    b, h = expect(Client(), f"ask for {who}", "POST", "/v1/auth/password-reset", {"email": who}, 202, headers={"Host": "evil.test"})
+    check("  the same empty answer", b is None, b)
+tok = reset_link("paula@acme.test", 1)
+expect(Client(), "a short password is refused", "POST", "/v1/auth/password-reset/confirm", {"token": tok, "new_password": "short"}, 422, "VALIDATION_FAILED")
+expect(Client(), "a wrong token is refused", "POST", "/v1/auth/password-reset/confirm", {"token": tok[:-1], "new_password": "paula-password-34"}, 401, "UNAUTHENTICATED")
+expect(Client(), "the link sets a new password", "POST", "/v1/auth/password-reset/confirm", {"token": tok, "new_password": "paula-password-34"}, 204)
+expect(Client(), "  once", "POST", "/v1/auth/password-reset/confirm", {"token": tok, "new_password": "paula-password-56"}, 401, "UNAUTHENTICATED")
+expect(paula, "the old session is over", "GET", "/v1/auth/me", status=401)
+expect(Client(rt["token"]), "  and the API token", "GET", "/v1/auth/me", status=401)
+expect(Client(), "the old password is refused", "POST", "/v1/auth/login", {"email": "paula@acme.test", "password": "paula-password-12"}, 401)
+login("paula@acme.test", "paula-password-34")
+b, _ = expect(api, "the reset is audited", "GET", "/v1/audit?action=password_reset")
+check("  once, without the token", len(b["items"]) == 1 and tok not in json.dumps(b), b)
+expect(Client(), "ask for the admin with two-factor", "POST", "/v1/auth/password-reset", {"email": "root2@acme.test"}, 202)
+expect(Client(), "  reset it", "POST", "/v1/auth/password-reset/confirm", {"token": reset_link("root2@acme.test", 1), "new_password": "root2-password-34"}, 204)
+b, _ = expect(Client(), "  the sign-in still needs a code", "POST", "/v1/auth/login", {"email": "root2@acme.test", "password": "root2-password-34"})
+check("    mfa_required", b.get("mfa_required") is True, b)
+for _ in range(2):
+    Client().call("POST", "/v1/auth/password-reset", {"email": "nobody@acme.test"})
+expect(Client(), "the 4th request for one email is throttled", "POST", "/v1/auth/password-reset", {"email": "nobody@acme.test"}, 429, "TOO_MANY_REQUESTS")
+check("nobody else got a mail", {a for to, _ in box.mails for a in to} == {"paula@acme.test", "root2@acme.test"}, box.mails)
 
 print(f"\n{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

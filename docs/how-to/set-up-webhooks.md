@@ -9,17 +9,18 @@ endpoint. It is for super admins who want chat notifications or automation.
 - Access to the environment variables of the server.
 
 Webhooks suit teams that have no Alertmanager or want to start automation on a
-change. A super admin sets the targets up under Admin →
-Integrations → **Webhooks**, or with `PATCH /v1/settings`. Targets are global.
+change. A super admin sets the targets up under Admin → Integrations →
+**Webhooks and email**, or with `PATCH /v1/settings`. Targets are global.
 
 ## Targets
 
 | Field | Meaning |
 | --- | --- |
 | `name` | Unique, lower case (`a-z`, `0-9`, `_`, `-`). It cannot be changed: delete the target and add a new one |
-| `kind` | `slack` (incoming webhook), `teams` (Workflows webhook, sent as an Adaptive Card) or `json` (generic, signed) |
-| `url_env` | Name of the server variable holding the URL |
+| `kind` | `slack` (incoming webhook), `teams` (Workflows webhook, sent as an Adaptive Card) `json` (generic, signed) or `email` ([Send mail](send-mail.md)) |
+| `url_env` | Name of the server variable holding the URL; not for `email` |
 | `secret_env` | Name of the server variable holding the signing secret; required for `json` |
+| `recipients` | Only for `email`: 1 to 50 addresses |
 | `events` | Event types to send; empty means all |
 | `enabled` | Pause a target without deleting it |
 
@@ -50,9 +51,11 @@ By default a webhook cannot reach private, loopback, link-local or
 carrier-grade NAT addresses, so a target cannot probe the internal network
 (SSRF). The check runs on the connection that is made, after name resolution.
 Set `webhook_allow_private_targets` for an in-cluster receiver. Proxy variables
-(`HTTPS_PROXY`) are not used.
+(`HTTPS_PROXY`) are not used. Email targets always use the server's own SMTP
+server, so this does not apply to them.
 
 ## Next steps
 
+- [Send mail](send-mail.md)
 - [Webhook events, payloads and delivery](../reference/webhook-payloads.md)
 - [Ship audit logs](ship-audit-logs.md)

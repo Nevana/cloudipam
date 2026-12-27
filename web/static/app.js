@@ -2446,7 +2446,7 @@ const INTEGRATIONS = [
     { key: 'splunk_index', label: 'Index', help: 'empty uses the token\'s default index' },
     { key: 'splunk_sourcetype', label: 'Sourcetype', help: 'Splunk sourcetype of the events', def: 'cloudipam:audit' },
     ...EXPORT_PACE] },
-  { id: 'webhooks', name: 'Webhooks', about: 'Notify Slack, Teams or a JSON endpoint of alerts and changes.', fields: [], custom: true },
+  { id: 'webhooks', name: 'Webhooks and email', about: 'Notify Slack, Teams, a JSON endpoint or people by email of alerts and changes.', fields: [], custom: true },
 ];
 let openIntegration = null;
 let hookEdit = null; // 'new', or the name of the webhook target being edited
@@ -2512,7 +2512,7 @@ function integrationsView(sinks) {
     testButton(cur.id, testResult)));
 }
 
-const WEBHOOK_KINDS = { slack: 'Slack', teams: 'Microsoft Teams', json: 'Generic JSON, signed' };
+const WEBHOOK_KINDS = { slack: 'Slack', teams: 'Microsoft Teams', json: 'Generic JSON, signed', email: 'Email' };
 const WEBHOOK_EVENTS = { 'alert.firing': 'Alert firing', 'alert.resolved': 'Alert resolved', 'alert.silenced': 'Alert silenced', 'alert.unsilenced': 'Silence ended', 'overlap.detected': 'Overlap detected',
   'node.created': 'Node created', 'node.deleted': 'Node deleted' };
 
@@ -2538,7 +2538,7 @@ function webhooksView(close) {
   const statusLine = (w) => {
     const st = w.status || {};
     if (!w.enabled) return h('span', { class: 'faint' }, 'off');
-    if (!st.url_configured) return h('span', { class: 'crit' }, `missing ${w.url_env}`);
+    if (!st.url_configured) return h('span', { class: 'crit' }, `missing ${w.kind === 'email' ? 'IPAM_SMTP_HOST' : w.url_env}`);
     if (w.secret_env && !st.secret_configured) return h('span', { class: 'crit' }, `missing ${w.secret_env}`);
     const parts = [];
     if (st.last_error) parts.push(h('span', { class: 'crit', title: st.last_error }, `failing since ${ago(st.last_error_at)} (${st.consecutive_failures}×): ${st.last_error}`));
@@ -2554,18 +2554,38 @@ function webhooksView(close) {
       kind: h('select', { name: 'kind' }, Object.entries(WEBHOOK_KINDS).map(([k, v]) => h('option', { value: k, selected: k === w.kind }, v))),
       url: h('input', { name: 'url_env', required: true, value: w.url_env, spellcheck: 'false', placeholder: 'IPAM_WEBHOOK_SLACK_URL', autocapitalize: 'off' }),
       secret: h('input', { name: 'secret_env', value: w.secret_env || '', spellcheck: 'false', placeholder: 'IPAM_WEBHOOK_SIGNING_SECRET', autocapitalize: 'off' }),
+      to: h('textarea', { name: 'recipients', rows: 3, spellcheck: 'false', placeholder: 'netops@example.com', autocapitalize: 'off' }, (w.recipients || []).join('\n')),
       enabled: h('input', { type: 'checkbox', name: 'enabled', checked: w.enabled }),
     };
-    const jsonSecret = () => { f.secret.required = f.kind.value === 'json'; secretStar.hidden = !f.secret.required; };
     const secretStar = star();
-    f.kind.addEventListener('change', jsonSecret);
-    jsonSecret();
     const events = Object.entries(WEBHOOK_EVENTS).map(([k, label]) => [k, h('input', { type: 'checkbox', checked: w.events.includes(k) }), label]);
+    const rows = {
+      url: h('div', { class: 'field' }, labelFor(f.url, 'URL variable', star()), h('div', { class: 'ctl' }, f.url, h('div', { class: 'help' }, 'name of the server variable holding the URL (IPAM_WEBHOOK_…); the URL itself is never stored'))),
+      secret: h('div', { class: 'field' }, labelFor(f.secret, 'Secret variable', secretStar), h('div', { class: 'ctl' }, f.secret, h('div', { class: 'help' }, 'name of the variable holding the signing secret; required for Generic JSON, whose requests carry X-IPAM-Signature'))),
+      to: h('div', { class: 'field' }, labelFor(f.to, 'Recipients', star()), h('div', { class: 'ctl' }, f.to, h('div', { class: 'help' }, 'one email address per line; they see each other. Needs a mail server on the server (IPAM_SMTP_HOST)'))),
+    };
+    const byKind = () => {
+      const email = f.kind.value === 'email';
+      rows.url.hidden = rows.secret.hidden = email;
+      rows.to.hidden = !email;
+      f.url.required = !email;
+      f.to.required = email;
+      f.secret.required = f.kind.value === 'json';
+      secretStar.hidden = !f.secret.required;
+    };
+    f.kind.addEventListener('change', () => {
+      byKind();
+      // Every created network as a mail is too much for most people, so a new email target starts with the alerts.
+      if (f.kind.value === 'email' && !events.some(([, i]) => i.checked)) for (const [k, i] of events) i.checked = ['alert.firing', 'alert.resolved', 'overlap.detected'].includes(k);
+    });
+    byKind();
     return h('form', {
       class: 'hook-form',
       onsubmit: (e) => {
         e.preventDefault();
-        const next = { name: f.name.value.trim(), kind: f.kind.value, url_env: f.url.value.trim(), secret_env: f.secret.value.trim() || null,
+        const target = f.kind.value === 'email' ? { recipients: f.to.value.split(/[\s,;]+/).filter(Boolean) }
+          : { url_env: f.url.value.trim(), secret_env: f.secret.value.trim() || null };
+        const next = { name: f.name.value.trim(), kind: f.kind.value, ...target,
           events: events.filter(([, i]) => i.checked).map(([k]) => k), enabled: f.enabled.checked };
         const list = plain().filter((x) => x.name !== (hookEdit === 'new' ? next.name : hookEdit));
         patch({ webhooks: [...list, next].sort((a, b) => a.name.localeCompare(b.name)) }, `Webhook ${next.name} saved`);
@@ -2574,8 +2594,7 @@ function webhooksView(close) {
     h('h3', null, hookEdit === 'new' ? 'New webhook' : `Edit ${w.name}`),
     h('div', { class: 'field' }, labelFor(f.name, 'Name', star()), h('div', { class: 'ctl' }, f.name, h('div', { class: 'help' }, 'lower case; cannot be changed later'))),
     h('div', { class: 'field' }, labelFor(f.kind, 'Kind'), h('div', { class: 'ctl' }, f.kind)),
-    h('div', { class: 'field' }, labelFor(f.url, 'URL variable', star()), h('div', { class: 'ctl' }, f.url, h('div', { class: 'help' }, 'name of the server variable holding the URL (IPAM_WEBHOOK_…); the URL itself is never stored'))),
-    h('div', { class: 'field' }, labelFor(f.secret, 'Secret variable', secretStar), h('div', { class: 'ctl' }, f.secret, h('div', { class: 'help' }, 'name of the variable holding the signing secret; required for Generic JSON, whose requests carry X-IPAM-Signature'))),
+    rows.url, rows.secret, rows.to,
     h('div', { class: 'field' }, h('label', null, 'Events'), h('div', { class: 'ctl' },
       events.map(([, i, label]) => h('label', { class: 'check' }, i, label)), h('div', { class: 'help' }, 'none selected sends every event'))),
     h('div', { class: 'field' }, labelFor(f.enabled, 'Enabled'), h('div', { class: 'ctl' }, h('label', { class: 'check' }, f.enabled, 'on'))),
@@ -2584,6 +2603,7 @@ function webhooksView(close) {
   };
   const targets = (s.webhooks || []).map((w) => h('div', { class: 'hook' },
     h('div', { class: 'hook-head' }, h('strong', null, w.name), h('span', { class: 'tag' }, WEBHOOK_KINDS[w.kind])),
+    w.kind === 'email' ? h('div', { class: 'help' }, `to ${(w.recipients || []).join(', ')}`) : null,
     h('div', { class: 'help' }, w.events.length ? w.events.map((e) => WEBHOOK_EVENTS[e]).join(', ') : 'every event'),
     h('div', { class: 'help' }, statusLine(w)),
     h('div', { class: 'd-actions' },
@@ -2602,14 +2622,14 @@ function webhooksView(close) {
     onchange: () => patch({ webhook_allow_private_targets: priv.checked }, 'Saved') });
   return h('div', { class: 'settings-form' },
     h('div', { class: 'd-actions' }, h('button', { class: 'btn', type: 'button', onclick: close }, '← All integrations')),
-    h('h2', { class: 'settings-group' }, 'Webhooks'),
-    h('p', { class: 'help' }, 'Notify Slack, Microsoft Teams or any HTTPS endpoint when an alert starts or ends, blocks overlap, or a node is created or deleted. Failed deliveries are retried for 24 hours.'),
+    h('h2', { class: 'settings-group' }, 'Webhooks and email'),
+    h('p', { class: 'help' }, 'Notify Slack, Microsoft Teams, any HTTPS endpoint or people by email when an alert starts or ends, blocks overlap, or a node is created or deleted. Failed deliveries are retried for 24 hours.'),
     err, result,
     managedHooks ? h('p', { class: 'help' }, managedHelp(true, 'the targets are set in the deployment; Test still works'))
       : hookEdit ? form() : h('div', { class: 'd-actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { hookEdit = 'new'; renderAdmin(); } }, 'Add webhook')),
     targets.length ? h('div', { class: 'hooks' }, targets) : h('div', { class: 'faint' }, 'No webhooks yet.'),
     h('div', { class: 'field' }, labelFor(priv, 'Private targets'), h('div', { class: 'ctl' }, h('label', { class: 'check' }, priv, 'allow'),
-      h('div', { class: 'help' }, managedHelp(managedPrivate, 'off blocks private, loopback and link-local addresses, so a target cannot probe the internal network')))));
+      h('div', { class: 'help' }, managedHelp(managedPrivate, 'off blocks private, loopback and link-local addresses, so a target cannot probe the internal network; does not apply to email')))));
 }
 
 // exportSinks reads the log export sinks' connection state; none when it cannot be read.
@@ -2652,6 +2672,53 @@ async function loadMe() {
   return !!S.me;
 }
 
+// loginStep shows one form of the sign-in card; the other ways to sign in go with the first one.
+function loginStep(id, title) {
+  for (const f of ['login-form', 'mfa-form', 'forgot-form', 'reset-form']) $(`#${f}`).hidden = f !== id;
+  $('.login-card h1').textContent = title;
+  $('#login-federated').hidden = $('#login-divider').hidden = id !== 'login-form';
+  $('#login-error').hidden = $('#login-note').hidden = true;
+  $(`#${id} input`).focus();
+}
+
+function loginMessage(err) {
+  const box = $('#login-error');
+  box.hidden = false;
+  box.textContent = err.problem?.errors?.[0]?.message || err.message;
+}
+
+// bindPasswordReset wires "Forgot password?" and the form a mailed link opens.
+let resetToken = null;
+function bindPasswordReset() {
+  $('#forgot').addEventListener('click', () => {
+    const email = $('#login-form').email.value;
+    loginStep('forgot-form', 'Reset your password');
+    $('#forgot-form').email.value = email;
+  });
+  for (const b of document.querySelectorAll('.login-back')) b.addEventListener('click', () => showLogin());
+  $('#forgot-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await api('POST', '/v1/auth/password-reset', { email: e.target.email.value.trim() });
+      await showLogin();
+      $('#login-note').textContent = 'Check your inbox. If a local account exists for this email, a link is on its way. It works for one hour.';
+      $('#login-note').hidden = false;
+    } catch (err) { loginMessage(err); }
+  });
+  $('#reset-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      await api('POST', '/v1/auth/password-reset/confirm', { token: resetToken, new_password: f.new_password.value });
+      f.new_password.value = '';
+      resetToken = null;
+      await showLogin();
+      $('#login-note').textContent = 'Your password is changed. Sign in with the new one.';
+      $('#login-note').hidden = false;
+    } catch (err) { loginMessage(err); }
+  });
+}
+
 async function showLogin(error) {
   document.documentElement.classList.add('signed-out');
   store.set('ipam.me', '');
@@ -2659,6 +2726,7 @@ async function showLogin(error) {
   if (modal.open) modal.close();
   $('#user-menu').hidden = true;
   $('#login-screen').hidden = false;
+  loginStep('login-form', 'Sign in');
   const box = $('#login-error');
   box.hidden = !error;
   box.textContent = error || '';
@@ -2673,6 +2741,7 @@ async function showLogin(error) {
   }, h('span', { class: `idp-mark idp-${p.kind}` }, mark[p.kind] || '→'), `Continue with ${p.display_name}`)));
   $('#login-divider').hidden = !((demo || federated.length) && local);
   $('#login-form').hidden = !local;
+  $('#forgot').hidden = !providers.some((p) => p.password_reset);
   (local && !demo ? $('#login-form input[name=email]') : $('#login-federated .btn'))?.focus();
 }
 
@@ -3342,7 +3411,7 @@ async function renderRootAccess(el) {
 
 const VERB = {
   create: 'created', update: 'changed', delete: 'deleted', sign_in: 'signed in', sign_in_failed: 'failed to sign in',
-  sign_out: 'signed out', token_created: 'created an API token', token_revoked: 'revoked an API token', mfa_enabled: 'turned on two-factor sign-in', mfa_reset: 'removed two-factor sign-in',
+  sign_out: 'signed out', token_created: 'created an API token', token_revoked: 'revoked an API token', mfa_enabled: 'turned on two-factor sign-in', mfa_reset: 'removed two-factor sign-in', password_reset: 'reset their password by mail',
 };
 const KIND_LABEL = {
   org: 'org', block: 'block', stage: 'stage', subnetwork: 'subnetwork', secondary_range: 'secondary range',
@@ -3350,7 +3419,7 @@ const KIND_LABEL = {
   identity_provider: 'identity provider', hyperscaler: 'hyperscaler', stage_type: 'stage type', subnet_type: 'subnet type',
   settings: 'settings',
 };
-const SECURITY = new Set(['sign_in', 'sign_in_failed', 'sign_out', 'token_created', 'token_revoked', 'mfa_enabled', 'mfa_reset']);
+const SECURITY = new Set(['sign_in', 'sign_in_failed', 'sign_out', 'token_created', 'token_revoked', 'mfa_enabled', 'mfa_reset', 'password_reset']);
 
 S.act = { q: '', kind: '', action: '', actor: '', since: '7d', resource: null, request_id: '' };
 
@@ -5425,6 +5494,7 @@ function wire() {
     if (!m.hidden && !m.contains(e.target) && e.target.id !== 'user-btn') closeMenu(m);
   });
   bindMfaLogin();
+  bindPasswordReset();
   $('#login-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = e.target;
@@ -5557,6 +5627,13 @@ async function boot() {
   const params = new URLSearchParams(location.search);
   const loginError = params.get('login_error');
   if (loginError) history.replaceState(null, '', location.pathname);
+  resetToken = /^#reset=([\w-]+)$/.exec(location.hash)?.[1];
+  if (resetToken) { // from a mailed link; the token must not stay in the address bar or the history
+    history.replaceState(null, '', location.pathname);
+    await showLogin();
+    loginStep('reset-form', 'Set a new password');
+    return;
+  }
   if (!(await loadMe()) || loginError) { showLogin(loginError); return; }
   await startApp();
 }

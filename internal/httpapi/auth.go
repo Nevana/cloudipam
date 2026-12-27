@@ -232,6 +232,29 @@ func (a *api) routeAuth(pub, h func(string, apiFunc)) {
 		}
 		return a.startSession(w, res, in.Remember)
 	})
+	// The answer never tells whether the account exists.
+	pub("POST /v1/auth/password-reset", func(w http.ResponseWriter, r *http.Request) error {
+		var in domain.PasswordResetRequest
+		if err := decode(w, r, &in); err != nil {
+			return err
+		}
+		if err := s.RequestPasswordReset(r.Context(), in, clientIP(r, a.TrustedProxies)); err != nil {
+			return err
+		}
+		w.WriteHeader(http.StatusAccepted)
+		return nil
+	})
+	pub("POST /v1/auth/password-reset/confirm", func(w http.ResponseWriter, r *http.Request) error {
+		var in domain.PasswordResetConfirm
+		if err := decode(w, r, &in); err != nil {
+			return err
+		}
+		if err := s.ConfirmPasswordReset(r.Context(), in, clientIP(r, a.TrustedProxies), len(a.TrustedProxies) > 0); err != nil {
+			return err
+		}
+		w.WriteHeader(http.StatusNoContent)
+		return nil
+	})
 	pub("POST /v1/auth/demo", func(w http.ResponseWriter, r *http.Request) error {
 		res, err := s.DemoLogin(r.Context(), clientIP(r, a.TrustedProxies))
 		if err != nil {

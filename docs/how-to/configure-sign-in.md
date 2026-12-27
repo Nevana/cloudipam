@@ -127,6 +127,8 @@ setup is refused and the UI says so.
   toward the [login limit](../explanation/access-model.md#login-throttling);
   wrong codes are audited as `SIGN_IN_FAILED` (reason `bad_mfa`), setup as
   `MFA_ENABLED`.
+- **Lost password:** with a mail server, users [reset it by
+  mail](send-mail.md#reset-passwords). They still need a code to sign in.
 - **Lost device:** a super admin removes it under Admin → Users or with `DELETE
   /v1/iam/users/{id}/mfa` (`MFA_RESET`). With shell access: `ipamd
   reset-password <email> --reset-mfa`.

@@ -1,13 +1,16 @@
 """End-to-end test for webhook notifications. Needs an empty database and an
 ipamd started with IPAM_WEBHOOK_E2E_*_URL pointing at a stub on 127.0.0.1:<port>:
 
-    python3 test/e2e/webhook_test.py http://127.0.0.1:18080 <admin password> <stub port>
+    python3 test/e2e/webhook_test.py http://127.0.0.1:18080 <admin password> <stub port> <smtp port>
 
-A stub on that port records every delivery; /fail always answers 500.
+A stub on that port records every delivery; /fail always answers 500. A mailbox
+on the SMTP port takes the mails (IPAM_SMTP_HOST=127.0.0.1, IPAM_SMTP_TLS=none).
 """
 import hashlib, hmac, http.cookiejar, http.server, json, sys, threading, time, urllib.error, urllib.request
 
-BASE, ADMIN_PW, STUB_PORT = sys.argv[1], sys.argv[2], int(sys.argv[3])
+from smtp_stub import Mailbox
+
+BASE, ADMIN_PW, STUB_PORT, SMTP_PORT = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
 ADMIN = "admin@cloudipam.local"
 SECRET = "whsec-e2e"  # IPAM_WEBHOOK_E2E_SECRET
 passed = failed = 0
@@ -96,6 +99,7 @@ def targets(c):
     return {w["name"]: w for w in c.call("GET", "/v1/settings")[1]["webhooks"]}
 
 
+box = Mailbox(SMTP_PORT)
 srv = http.server.ThreadingHTTPServer(("127.0.0.1", STUB_PORT), Stub)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 
@@ -128,6 +132,18 @@ check("  delivered", b["ok"] is True and "200" in b["message"], b)
 msg = events("/slack")[0]
 check("  slack payload", "cloudipam webhook test" in msg["text"] and msg["blocks"][0]["type"] == "section", msg)
 
+# ── email targets
+team = {"name": "team", "kind": "email", "recipients": ["ops@acme.test", "refused@acme.test"],
+        "events": ["alert.firing", "alert.resolved", "overlap.detected"], "enabled": True}
+patch_settings(admin, "email needs recipients", {"webhooks": [{**team, "recipients": []}]}, 422, "VALIDATION_FAILED")
+patch_settings(admin, "a recipient cannot add a header", {"webhooks": [{**team, "recipients": ["a@acme.test\r\nBcc: b@acme.test"]}]}, 422, "VALIDATION_FAILED")
+patch_settings(admin, "email takes no URL variable", {"webhooks": [{**team, "url_env": "IPAM_WEBHOOK_E2E_SLACK_URL"}]}, 422, "VALIDATION_FAILED")
+patch_settings(admin, "add an email target", {"webhooks": [ok, team]})
+check("  it needs no variable of its own", targets(admin)["team"]["status"]["url_configured"] is True, targets(admin)["team"])
+b = expect(admin, "test it", "POST", "/v1/settings/integrations/webhook:team/test")
+check("  sent, and names the refused address", b["ok"] is True and "except for refused@acme.test" in b["message"], b)
+check("  the mail arrived", [s for s, _ in box.to("ops@acme.test")] == ["[cloudipam] cloudipam webhook test"], box.mails)
+
 # ── every kind, with filters
 patch_settings(admin, "log_export_interval_seconds", {"log_export_interval_seconds": 1})
 patch_settings(admin, "add every kind", {"webhooks": [
@@ -136,9 +152,10 @@ patch_settings(admin, "add every kind", {"webhooks": [
     {"name": "json", "kind": "json", "url_env": "IPAM_WEBHOOK_E2E_JSON_URL", "secret_env": "IPAM_WEBHOOK_E2E_SECRET",
      "events": ["node.created", "node.deleted", "alert.firing", "alert.resolved", "overlap.detected"], "enabled": True},
     {"name": "broken", "kind": "slack", "url_env": "IPAM_WEBHOOK_E2E_BAD_URL", "enabled": True},
+    team,
 ]})
 t = targets(admin)
-check("targets listed by name", sorted(t) == ["broken", "json", "slack", "teams"], list(t))
+check("targets listed by name", sorted(t) == ["broken", "json", "slack", "team", "teams"], list(t))
 check("  status shows the variables are set", t["json"]["status"]["url_configured"] and t["json"]["status"]["secret_configured"], t["json"])
 text = json.dumps(admin.call("GET", "/v1/settings")[1])
 check("  no URL or secret in the response", "127.0.0.1" not in text and SECRET not in text, text[:300])
@@ -197,6 +214,11 @@ check("alert.resolved is delivered", wait(lambda: any(e["type"] == "alert.resolv
 time.sleep(12)
 check("firing was sent once per alert, not per evaluation", len([e for e in events("/json") if e["type"] == "alert.firing"]) == 1,
       [e["type"] for e in events("/json")])
+
+mails = [s for s, _ in box.to("ops@acme.test")][1:]
+check("the email target got the same alerts, once each, and nothing else", len(mails) == 3 and "Resolved: " in mails[-1]
+      and any("overlap" in m.lower() for m in mails), mails)
+check("  with the server's address in the text", BASE in box.to("ops@acme.test")[-1][1], box.to("ops@acme.test")[-1])
 
 # ── audit and metrics
 b = expect(admin, "settings changes are in the audit log", "GET", "/v1/audit?kind=webhook")

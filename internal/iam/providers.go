@@ -44,6 +44,8 @@ func (s *Service) PublicProviders(ctx context.Context) ([]domain.PublicProvider,
 				continue
 			}
 			pp.LoginURL = "/v1/auth/oidc/" + p.ID + "/login"
+		} else {
+			pp.PasswordReset = s.mailer != nil
 		}
 		out = append(out, pp)
 	}

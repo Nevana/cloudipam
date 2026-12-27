@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -68,7 +69,11 @@ func TestWebhookTargetsRoundTrip(t *testing.T) {
 		"variable outside the prefix": {{Name: "x", Kind: "slack", URLEnv: "IPAM_DATABASE_URL"}},
 		"json needs a secret":         {{Name: "x", Kind: "json", URLEnv: "IPAM_WEBHOOK_X"}},
 		"unknown event":               {{Name: "x", Kind: "slack", URLEnv: "IPAM_WEBHOOK_X", Events: []string{"node.moved"}}},
-		"unknown kind":                {{Name: "x", Kind: "email", URLEnv: "IPAM_WEBHOOK_X"}},
+		"unknown kind":                {{Name: "x", Kind: "sms", URLEnv: "IPAM_WEBHOOK_X"}},
+		"email without recipients":    {{Name: "x", Kind: "email"}},
+		"email with a URL":            {{Name: "x", Kind: "email", URLEnv: "IPAM_WEBHOOK_X", Recipients: []string{"ops@example.com"}}},
+		"not an address":              {{Name: "x", Kind: "email", Recipients: []string{"ops@example.com\r\nBcc: evil@example.com"}}},
+		"slack with recipients":       {{Name: "x", Kind: "slack", URLEnv: "IPAM_WEBHOOK_X", Recipients: []string{"ops@example.com"}}},
 		"duplicate name":              {slack, slack},
 		"bad name":                    {{Name: "Not OK", Kind: "slack", URLEnv: "IPAM_WEBHOOK_X"}},
 	} {
@@ -77,7 +82,15 @@ func TestWebhookTargetsRoundTrip(t *testing.T) {
 		}
 	}
 
-	st, err := set(slack, json)
+	team := domain.Webhook{Name: "team", Kind: "email", Recipients: []string{"ops@example.com", "net@example.com"}, Enabled: true}
+	st, err := set(team)
+	if err != nil || len(st.Webhooks) != 1 || len(st.Webhooks[0].Recipients) != 2 || st.Webhooks[0].Status.URLConfigured {
+		t.Fatalf("email target without a mail server: %+v, %v", st.Webhooks, err)
+	}
+	if res, err := s.TestIntegration(ctx, "webhook:team"); err != nil || res.OK || !strings.Contains(res.Message, "IPAM_SMTP_HOST") {
+		t.Errorf("testing it names the missing variable: %+v, %v", res, err)
+	}
+	st, err = set(slack, json)
 	if err != nil || len(st.Webhooks) != 2 || st.Webhooks[0].Name != "ops" || st.Webhooks[1].Name != "siem" {
 		t.Fatalf("set two: %+v, %v", st.Webhooks, err)
 	}

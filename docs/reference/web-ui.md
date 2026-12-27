@@ -10,8 +10,9 @@ The UI is vanilla HTML/CSS/JS in `web/static/`, embedded in the binary.
 A block's or stage's page draws its allocated share per day, with the
 [forecast](metrics-and-alerts.md) dashed to the day it is full and a note below.
 It appears after two days of history; the forecast needs 14. Nodes you can only
-see as an ancestor of a grant show none. Admin → Integrations → Webhooks manages
-the [webhook](../how-to/set-up-webhooks.md) targets; Global settings has
+see as an ancestor of a grant show none. Admin → Integrations →
+Webhooks and email manages the [webhook](../how-to/set-up-webhooks.md) and
+[email](../how-to/send-mail.md) targets; Global settings has
 *Forecast alert*.
 
 ## Dashboard

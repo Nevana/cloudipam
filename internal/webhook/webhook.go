@@ -1,4 +1,4 @@
-// Package webhook notifies Slack, Teams or a JSON endpoint of events. Events
+// Package webhook notifies Slack, Teams, a JSON endpoint or people by mail of events. Events
 // are audit events read in (txid, id) order, one cursor per target, with the
 // log export's locking and backoff; an event that cannot be delivered for 24
 // hours is given up and counted as failed.
@@ -24,6 +24,7 @@ import (
 
 	"github.com/Nevana/cloudipam/internal/domain"
 	"github.com/Nevana/cloudipam/internal/logexport"
+	"github.com/Nevana/cloudipam/internal/mail"
 	"github.com/Nevana/cloudipam/internal/metrics"
 	"github.com/Nevana/cloudipam/internal/repository/postgres"
 )
@@ -269,9 +270,37 @@ func Deliver(ctx context.Context, c *http.Client, w domain.Webhook, ev Event, no
 	return resp.StatusCode, nil
 }
 
+// Mail is the message an email target gets for an event.
+func Mail(ev Event, to []string) mail.Message {
+	var b strings.Builder
+	b.WriteString(ev.Text() + "\n\n")
+	if ev.Alert != nil && ev.Alert.Annotations["description"] != "" {
+		b.WriteString(ev.Alert.Annotations["description"] + "\n\n")
+	}
+	fmt.Fprintf(&b, "Event: %s\nTime: %s\n", ev.Type, ev.OccurredAt.UTC().Format("2006-01-02 15:04 UTC"))
+	return mail.Message{To: to, Subject: "[cloudipam] " + ev.Text(), Text: b.String()}
+}
+
+// Send delivers one event to a target of any kind and says how it went. An
+// email target succeeds when at least one recipient is accepted: repeating the
+// mail for one bad address would only send it to the others again.
+func Send(ctx context.Context, c *http.Client, m *mail.Mailer, w domain.Webhook, ev Event, now time.Time) (result string, refused []string, err error) {
+	if w.Kind != domain.WebhookEmail {
+		status, err := Deliver(ctx, c, w, ev, now)
+		return fmt.Sprintf("delivered, HTTP %d", status), nil, err
+	}
+	refused, err = m.Send(ctx, Mail(ev, w.Recipients))
+	result = "accepted by the SMTP server"
+	if len(refused) > 0 {
+		result += ", except for " + strings.Join(refused, ", ")
+	}
+	return result, refused, err
+}
+
 // Deliverer runs the delivery loop.
 type Deliverer struct {
 	src     Source
+	mailer  *mail.Mailer // nil: mail is off
 	metrics *metrics.Metrics
 	log     *slog.Logger
 	now     func() time.Time
@@ -286,6 +315,9 @@ type targetState struct {
 	since    time.Time // first failure of the current streak
 	next     time.Time
 }
+
+// SetMailer lets email targets work. Call it before Run.
+func (d *Deliverer) SetMailer(m *mail.Mailer) { d.mailer = m }
 
 func New(src Source, m *metrics.Metrics, log *slog.Logger) *Deliverer {
 	return &Deliverer{src: src, metrics: m, log: log, now: time.Now, state: map[string]*targetState{}}
@@ -360,7 +392,10 @@ func (d *Deliverer) drain(ctx context.Context, client *http.Client, w domain.Web
 			if !ok || !w.Wants(ev.Type) {
 				return nil
 			}
-			_, err := Deliver(rctx, client, w, ev, d.now())
+			_, refused, err := Send(rctx, client, d.mailer, w, ev, d.now())
+			if err == nil && len(refused) > 0 {
+				d.log.Warn("mail recipients refused", "target", w.Name, "refused", len(refused), "recipients", len(w.Recipients))
+			}
 			d.metrics.WebhookDelivery(w.Name, resultOf(err))
 			if err != nil && st.failures > 0 && d.now().Sub(st.since) >= giveUpAfter {
 				d.metrics.WebhookDelivery(w.Name, "failed")

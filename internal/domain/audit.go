@@ -26,7 +26,8 @@ var AuditActions = map[string]string{
 	"sign_in": "SIGN_IN", "sign_in_failed": "SIGN_IN_FAILED", "sign_out": "SIGN_OUT",
 	"token_created": "TOKEN_CREATED", "token_revoked": "TOKEN_REVOKED",
 	"mfa_enabled": "MFA_ENABLED", "mfa_reset": "MFA_RESET",
-	"alert_firing": "ALERT_FIRING", "alert_resolved": "ALERT_RESOLVED",
+	"password_reset": "PASSWORD_RESET",
+	"alert_firing":   "ALERT_FIRING", "alert_resolved": "ALERT_RESOLVED",
 	"alert_silenced": "ALERT_SILENCED", "alert_unsilenced": "ALERT_UNSILENCED",
 }
 
