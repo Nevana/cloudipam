@@ -37,7 +37,7 @@ It is a single Go binary with a REST API and a web UI. All it needs is a
 PostgreSQL database.
 
 > [!NOTE]
-> The current release, `0.1.0-alpha.4`, is an alpha: anything may still change
+> The current release, `0.1.0-alpha.5`, is an alpha: anything may still change
 > before 0.1.0. Read the [known limitations](docs/explanation/limitations.md)
 > before you rely on it.
 
@@ -77,7 +77,7 @@ with the Helm chart.
 - **Import and export:** YAML, JSON or CSV, all or nothing, with a dry run that
   lists every problem.
 - **Monitoring:** Prometheus metrics, capacity alerts and forecasts, a Grafana
-  dashboard, and webhooks for Slack, Teams and your own endpoints.
+  dashboard, and alerts by mail, to Slack, Teams and your own webhook endpoints.
 
 <!-- markdownlint-disable MD013 MD033 -->
 <div align="center">
