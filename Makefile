@@ -193,6 +193,7 @@ HADOLINT_VERSION              := v2.15.1
 MARKDOWNLINT_CLI2_VERSION     := 0.24.2
 SPECTRAL_VERSION              := 6.17.1
 COMMITLINT_VERSION            := 21.2.4
+GOVULNCHECK_VERSION           := v1.11.0
 COMMITLINT_FROM ?= origin/main
 COMMITLINT_TO   ?= HEAD
 
@@ -254,6 +255,10 @@ lint-go: ## Lint Go code (golangci-lint)
 .PHONY: lint-commits
 lint-commits: lint-tools ## Check commit messages in COMMITLINT_FROM..COMMITLINT_TO (commitlint)
 	commitlint --from $(COMMITLINT_FROM) --to $(COMMITLINT_TO)
+
+.PHONY: vulncheck
+vulncheck: ## Scan dependencies and code for known Go vulnerabilities (govulncheck)
+	$(GO) run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) ./...
 
 .PHONY: lint-install
 lint-install: ## Install the pinned linters (CI; Linux)
