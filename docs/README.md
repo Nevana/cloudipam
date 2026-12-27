@@ -60,7 +60,7 @@ Facts to look up.
 | [Import and export formats](reference/import-export-formats.md) | YAML, JSON and CSV, import rules |
 | [Webhook events and payloads](reference/webhook-payloads.md) | Events, signed JSON, delivery |
 | [Helm chart](reference/helm-chart.md) | What the chart deploys |
-| [Versioning and support](reference/versioning-and-support.md) | SemVer, upgrade paths, support window |
+| [Versioning and support](reference/versioning-and-support.md) | SemVer, upgrade paths, supported versions |
 
 ## Explanation
 

@@ -1,7 +1,7 @@
 # Versioning and support
 
-This page explains how versions are numbered, which upgrade paths work, how long
-a version gets fixes and how breaking changes are announced.
+This page explains how versions are numbered, which upgrade paths work, which
+version gets fixes and how breaking changes are announced.
 
 ## Versioning
 
@@ -20,13 +20,10 @@ anything may still change before the final version.
   Skipping a MAJOR is not supported.
 - Downgrading the schema is not supported (see [Rolling back](../how-to/upgrade.md#rolling-back)).
 
-## Support window
+## Supported versions
 
-> The window below is a proposal and awaits the maintainer's approval.
-
-- The latest MINOR gets fixes.
-- Security fixes also go to the previous MINOR for 3 months after a new MINOR
-  is released.
+Only the latest release gets fixes, including security fixes. To get a fix,
+upgrade to it.
 
 ## Breaking changes
 
