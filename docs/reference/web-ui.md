@@ -85,8 +85,10 @@ current one. Older `/#activity?…` and `/#api/…` links still work.
 
 With more than 500 blocks (`localStorage` key `ipam.lazyBlocks` changes the
 limit) the Explorer loads orgs and blocks first and the level below a node when
-it opens (`GET /v1/tree?parent=`). Searching the tree, *Expand all* and jumping
-to a node that is not loaded load the whole tree for the rest of the session.
+it opens (`GET /v1/tree?parent=`). The search in the top bar (`/`) asks the
+server, so it finds every name, and opening a result loads only the way to it.
+Filtering the tree by name, *Expand all* and following a link to a node that is
+not loaded load the whole tree for the rest of the session.
 The status bar says *loaded so far* while only part of the tree is in memory.
 
 ## Explorer filters

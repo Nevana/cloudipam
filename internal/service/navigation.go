@@ -309,29 +309,53 @@ func (s *Service) Lookup(ctx context.Context, q string) (*domain.LookupResult, e
 	if err != nil {
 		return nil, err
 	}
-	if !vis.SuperAdmin() {
-		kept := matches[:0]
-		for _, m := range matches {
-			var path domain.NodePath
-			for _, n := range m.Path {
-				switch n.Kind {
-				case domain.LevelOrg:
-					path.Org = n.ID
-				case domain.LevelBlock:
-					path.Block = n.ID
-				case domain.LevelStage:
-					path.Stage = n.ID
-				case domain.LevelSubnetwork:
-					path.Subnetwork = n.ID
-				}
-			}
-			if last := m.Path[len(m.Path)-1]; vis.CanSee(last.Kind, path) {
-				kept = append(kept, m)
-			}
+	kept := matches[:0]
+	for _, m := range matches {
+		if canSeeMatch(vis, m) {
+			kept = append(kept, m)
 		}
-		matches = kept
 	}
-	return &domain.LookupResult{Query: p.String(), Matches: matches}, nil
+	return &domain.LookupResult{Query: p.String(), Matches: kept}, nil
+}
+
+// canSeeMatch reports whether the caller may see the last node of a match.
+func canSeeMatch(vis Visibility, m domain.LookupMatch) bool {
+	var path domain.NodePath
+	for _, n := range m.Path {
+		switch n.Kind {
+		case domain.LevelOrg:
+			path.Org = n.ID
+		case domain.LevelBlock:
+			path.Block = n.ID
+		case domain.LevelStage:
+			path.Stage = n.ID
+		case domain.LevelSubnetwork:
+			path.Subnetwork = n.ID
+		}
+	}
+	return vis.CanSee(m.Path[len(m.Path)-1].Kind, path)
+}
+
+// Search finds nodes on every level by a part of their name or the start of
+// their CIDR, as far as the caller can see them.
+func (s *Service) Search(ctx context.Context, q string, limit int) (*domain.SearchResult, error) {
+	vis, err := s.authz.Visibility(ctx)
+	if err != nil {
+		return nil, err
+	}
+	res := &domain.SearchResult{Query: q, Matches: []domain.LookupMatch{}}
+	err = s.store.Read().Search(ctx, q, func(m domain.LookupMatch) bool {
+		if !canSeeMatch(vis, m) {
+			return true
+		}
+		if len(res.Matches) == limit {
+			res.Truncated = true
+			return false
+		}
+		res.Matches = append(res.Matches, m)
+		return true
+	})
+	return res, err
 }
 
 // ─── Next available ─────────────────────────────────────────────────────────

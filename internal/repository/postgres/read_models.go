@@ -177,6 +177,64 @@ func (r *Repo) Lookup(ctx context.Context, q netip.Prefix) ([]domain.LookupMatch
 	return matches, mapErr(rows.Err())
 }
 
+// Search visits the nodes of all levels whose name contains q or whose CIDR
+// starts with it, ignoring case: exact names first, then names starting with
+// q, then the rest, each from the org down. It stops when visit returns false.
+func (r *Repo) Search(ctx context.Context, q string, visit func(domain.LookupMatch) bool) error {
+	rows, err := r.q.Query(ctx, `
+		WITH node AS (
+			SELECT 1 AS depth, name::text AS name, NULL::cidr AS cidr, id AS org_id, NULL::uuid AS block_id,
+			       NULL::uuid AS stage_id, NULL::uuid AS subnetwork_id, NULL::uuid AS range_id
+			FROM ipam.orgs
+			UNION ALL
+			SELECT 2, name::text, cidr, org_id, id, NULL, NULL, NULL FROM ipam.ip_blocks
+			UNION ALL
+			SELECT 3, s.name::text, s.cidr, b.org_id, b.id, s.id, NULL, NULL
+			FROM ipam.stages s JOIN ipam.ip_blocks b ON b.id = s.block_id
+			UNION ALL
+			SELECT 4, n.name::text, n.cidr, b.org_id, b.id, s.id, n.id, NULL
+			FROM ipam.subnetworks n JOIN ipam.stages s ON s.id = n.stage_id JOIN ipam.ip_blocks b ON b.id = s.block_id
+			UNION ALL
+			SELECT 5, x.name::text, x.cidr, b.org_id, b.id, s.id, n.id, x.id
+			FROM ipam.secondary_ranges x JOIN ipam.subnetworks n ON n.id = x.subnetwork_id
+			JOIN ipam.stages s ON s.id = n.stage_id JOIN ipam.ip_blocks b ON b.id = s.block_id
+		)
+		SELECT o.id::text, o.name::text, b.id::text, b.name::text, b.cidr::text, s.id::text, s.name::text, s.cidr::text,
+		       n.id::text, n.name::text, n.cidr::text, x.id::text, x.name::text, x.cidr::text
+		FROM (SELECT * FROM node WHERE strpos(lower(name), lower($1)) > 0 OR starts_with(cidr::text, lower($1))) m
+		JOIN ipam.orgs o ON o.id = m.org_id
+		LEFT JOIN ipam.ip_blocks b ON b.id = m.block_id
+		LEFT JOIN ipam.stages s ON s.id = m.stage_id
+		LEFT JOIN ipam.subnetworks n ON n.id = m.subnetwork_id
+		LEFT JOIN ipam.secondary_ranges x ON x.id = m.range_id
+		ORDER BY lower(m.name) <> lower($1), NOT starts_with(lower(m.name), lower($1)), m.depth, lower(m.name), o.name, m.cidr`, q)
+	if err != nil {
+		return mapErr(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var orgID, orgName string
+		var v [12]*string // id, name and cidr of block, stage, subnetwork and secondary range
+		ptrs := []any{&orgID, &orgName}
+		for i := range v {
+			ptrs = append(ptrs, &v[i])
+		}
+		if err := rows.Scan(ptrs...); err != nil {
+			return mapErr(err)
+		}
+		path := []domain.NodeRef{{Kind: domain.LevelOrg, ID: orgID, Name: orgName}}
+		for i, l := range []domain.Level{domain.LevelBlock, domain.LevelStage, domain.LevelSubnetwork, domain.LevelSecondaryRange} {
+			if v[3*i] != nil {
+				path = append(path, domain.NodeRef{Kind: l, ID: *v[3*i], Name: *v[3*i+1], CIDR: v[3*i+2]})
+			}
+		}
+		if !visit(domain.LookupMatch{Path: path}) {
+			return nil
+		}
+	}
+	return mapErr(rows.Err())
+}
+
 // ─── Evaluation data (metrics + alerts) ──────────────────────────────────────
 
 func (r *Repo) EvaluationData(ctx context.Context) (*domain.EvaluationInput, error) {

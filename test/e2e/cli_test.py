@@ -86,6 +86,12 @@ stage = api("GET", f"/v1/blocks/{block['id']}/stages", cookies=jar)["items"][0]
 rc, out, err = ctl("allocate", "subnetwork", "--stage", stage["id"], "--prefix", "24", "--name", "app", "--type", "internal", "--label", "team=payments", "-o", "json")
 net = json.loads(out) if rc == 0 else {}
 check("allocate subnetwork with a label", rc == 0 and net.get("cidr") == "10.0.0.0/24" and net.get("labels") == {"team": "payments"}, (out, err))
+rc, out, err = ctl("search", "APP")
+check("search finds the subnetwork by name", rc == 0 and "cli.acme / core" in out and "/ app  10.0.0.0/24" in out, (out, err))
+rc, out, err = ctl("search", "10.", "--limit", "1")
+check("search says when there is more", rc == 0 and len(out.splitlines()) == 1 and "first 1" in err, (out, err))
+rc, out, err = ctl("search")
+check("search needs a text", rc == 2, (rc, err))
 rc, out, err = ctl("list", "subnetwork", "--stage", stage["id"])
 check("list subnetwork", rc == 0 and "app" in out, out)
 

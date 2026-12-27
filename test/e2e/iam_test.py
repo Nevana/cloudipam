@@ -174,6 +174,14 @@ check("  tree has only org A, not limited", [n["name"] for n in b["nodes"]] == [
 b, _ = expect(ua, "alice lookup in org B space", "GET", "/v1/lookup?q=10.9.1.1")
 check("  no matches leak", b["matches"] == [], b)
 
+b, _ = expect(ua, "alice searches by name", "GET", "/v1/search?q=CORE")
+check("  finds only her org's block", [[n["name"] for n in m["path"]] for m in b["matches"]] == [["a.acme", "core"]] and not b["truncated"], b)
+b, _ = expect(ua, "alice searches org B by CIDR", "GET", "/v1/search?q=10.9.")
+check("  no matches leak, not even as truncated", b["matches"] == [] and b["truncated"] is False, b)
+b, _ = expect(ua, "a hidden match does not count as more", "GET", "/v1/search?q=core&limit=1")
+check("  one result, nothing truncated", len(b["matches"]) == 1 and b["truncated"] is False, b)
+expect(anon, "search needs sign-in", "GET", "/v1/search?q=core", None, 401, "UNAUTHENTICATED")
+
 # ── bob via group netops: allocator on stage prod only
 pol, _ = expect(api, "get prod policy", "GET", f"/v1/iam/policy?resource_kind=stage&resource_id={prod['id']}")
 check("  prod inherits alice's org binding", any(i["from"]["kind"] == "org" for i in pol["inherited"]), pol)
@@ -181,6 +189,10 @@ expect(api, "grant netops allocator on prod", "PUT", "/v1/iam/policy",
        {"resource": {"kind": "stage", "id": prod["id"]}, "etag": pol["etag"],
         "bindings": [{"role": "roles/ipam.allocator", "members": [{"type": "group", "id": netops["id"]}]}]})
 ub = login("bob@acme.test", "bob-password-123")
+b, _ = expect(ub, "bob searches a sibling stage", "GET", "/v1/search?q=dev")
+check("  the stage outside his grant stays hidden", b["matches"] == [], b)
+b, _ = expect(ub, "bob searches in his stage", "GET", "/v1/search?q=web")
+check("  finds the subnetwork", [m["path"][-1]["id"] for m in b["matches"]] == [net["id"]], b)
 b, _ = expect(ub, "bob tree", "GET", "/v1/tree")
 orgnode = b["nodes"][0] if b["nodes"] else {}
 blocknode = (orgnode.get("children") or [{}])[0]

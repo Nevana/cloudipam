@@ -343,6 +343,13 @@ type LookupResult struct {
 	Matches []LookupMatch `json:"matches"`
 }
 
+// SearchResult holds the nodes whose name or CIDR matches a text query.
+type SearchResult struct {
+	Query     string        `json:"query"`
+	Matches   []LookupMatch `json:"matches"`
+	Truncated bool          `json:"truncated"` // more nodes match than were returned
+}
+
 type NextAvailable struct {
 	Parent       NodeRef        `json:"parent"`
 	PrefixLength int            `json:"prefix_length"`

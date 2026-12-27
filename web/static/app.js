@@ -358,8 +358,8 @@ async function applyTreeFilter(change) {
 }
 
 // A big estate loads orgs and blocks first and the levels below when a node
-// opens (GET /v1/tree?parent=). Searching, expanding everything or jumping to a
-// node that is not loaded falls back to the whole tree for the rest of the session.
+// opens (GET /v1/tree?parent=). Filtering the tree by name, expanding everything
+// or following a link to a node that is not loaded falls back to the whole tree for the rest of the session.
 const lazyBlocks = () => Number(store.get('ipam.lazyBlocks') ?? 500);
 const countBlocks = (nodes) => nodes.reduce((n, o) => n + o.child_count, 0);
 
@@ -387,6 +387,18 @@ async function reopenLoaded() {
     const need = [...S.byId.values()].filter((n) => S.expanded.has(n.id) && n.child_count && !n.children.length);
     if (!need.length) return;
     await Promise.all(need.map(loadChildren));
+  }
+}
+
+// loadPathTo loads what the tree lacks to show the last node of a path (org first).
+async function loadPathTo(path) {
+  const id = path[path.length - 1].id;
+  if (S.byId.has(id)) return;
+  if (treeFilterOn()) await applyTreeFilter({ label: '', region: '', stage_type: '', family: '' });
+  if (!S.byId.has(path[0].id)) await loadTree(); // created since the last load
+  for (let i = 0; i + 1 < path.length && !S.byId.has(id); i++) {
+    const n = S.byId.get(path[i].id);
+    if (n && !S.byId.has(path[i + 1].id)) await loadChildren(n);
   }
 }
 
@@ -1863,32 +1875,31 @@ function openPalette() {
     if (!items.length && input.value.trim()) list.append(h('div', { class: 'pal-empty' }, empty));
   };
   const paintActive = () => list.querySelectorAll('.pal-item').forEach((el, i) => el.classList.toggle('active', i === active));
-  const choose = (i) => { const it = items[i]; if (!it) return; modal.close(); select(it.id, { focusTree: true }); document.body.classList.add('show-detail'); };
+  const choose = (i) => { const it = items[i]; if (!it) return; modal.close(); loadPathTo(it.chain).then(() => { select(it.id, { focusTree: true }); document.body.classList.add('show-detail'); }).catch((e) => toast(e.message, true)); };
 
   const search = debounce(async () => {
     const q = input.value.trim();
-    const ql = q.toLowerCase();
-    const local = !q ? [] : [...S.byId.values()]
-      .filter((n) => n.name.toLowerCase().includes(ql) || (n.cidr || '').startsWith(ql))
-      .slice(0, 30)
-      .map((n) => ({ section: 'Names', id: n.id, kind: n.kind, label: `${n.name} ${n.cidr || ''}`, path: pathTo(n.id).slice(0, -1).map((x) => x.name).join(' / ') }));
-    let remote = [];
+    let found = [];
     let why = 'No org, block, stage or subnetwork you can see has this name or CIDR.';
-    if (looksLikeIP(q)) {
-      why = `${q} is not inside any block you can see: it is free, or in a block you have no access to.`;
+    if (looksLikeIP(q)) why = `${q} is not inside any block you can see: it is free, or in a block you have no access to.`;
+    if (q) {
+      const results = (section, matches) => matches.map(({ path }) => {
+        const last = path[path.length - 1];
+        return { section, id: last.id, kind: last.kind, chain: path, label: `${last.name} ${last.cidr || ''}`, path: path.slice(0, -1).map((x) => x.name).join(' / ') };
+      });
       try {
-        const r = await api('GET', `/v1/lookup?q=${encodeURIComponent(q)}`);
-        remote = r.matches.map((m) => {
-          const last = m.path[m.path.length - 1];
-          return { section: `Contains ${r.query}`, id: last.id, kind: last.kind, label: `${last.name} ${last.cidr || ''}`, path: m.path.slice(0, -1).map((x) => x.name).join(' / ') };
-        });
+        const [at, named] = await Promise.all([
+          looksLikeIP(q) ? api('GET', `/v1/lookup?q=${encodeURIComponent(q)}`) : null,
+          api('GET', `/v1/search?limit=30&q=${encodeURIComponent(q)}`)]);
+        found = [...(at ? results(`Contains ${at.query}`, at.matches) : []),
+          ...results(named.truncated ? 'Names (first 30, type more to narrow down)' : 'Names', named.matches)];
       } catch (e) {
-        why = `The lookup failed: ${e.message}`;
+        why = `The search failed: ${e.message}`;
       }
     }
     if (input.value.trim() !== q) return;
     empty = why;
-    items = [...remote, ...local];
+    items = found;
     active = 0;
     paint();
   }, 120);

@@ -1008,6 +1008,33 @@ paths:
         '429': { $ref: '#/components/responses/TooManyRequests' }
         default: { $ref: '#/components/responses/Error' }
 
+  /v1/search:
+    get:
+      tags: [navigation]
+      operationId: search
+      summary: Find resources by name or CIDR
+      description: |
+        Finds orgs, blocks, stages, subnetworks and secondary ranges whose name
+        contains the text or whose CIDR starts with it, ignoring case. Exact
+        names come first, then names that start with the text. Only resources
+        you can see are returned.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: A part of a name (`payments`) or the start of a CIDR (`10.20.`).
+          schema: { type: string, minLength: 1, maxLength: 100 }
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Matches (possibly empty)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SearchResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        default: { $ref: '#/components/responses/Error' }
+
   # ──────────────────────────── Validation ────────────────────────────
   /v1/validate/cidr:
     post:
@@ -4068,6 +4095,22 @@ components:
                   When the last element is a secondary range, the nodes above
                   it own it but do not necessarily contain the query.
                 items: { $ref: '#/components/schemas/NodeRef' }
+    SearchResult:
+      type: object
+      required: [query, matches, truncated]
+      properties:
+        query: { type: string }
+        matches:
+          type: array
+          items:
+            type: object
+            required: [path]
+            properties:
+              path:
+                type: array
+                description: From the org (index 0) down to the resource that matches.
+                items: { $ref: '#/components/schemas/NodeRef' }
+        truncated: { type: boolean, description: More resources match than were returned. }
     NextAvailable:
       type: object
       required: [parent, prefix_length, candidates]

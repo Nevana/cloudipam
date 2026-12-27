@@ -788,6 +788,16 @@ async function openStatus(p) {
   await page.locator('#tree .row:has(.k-block) .caret.open').first().click();
   check('folding turns only that caret', (await page.locator('#tree .caret.turn').count()) === 1
     && (await page.locator('#tree .caret.turn.shut').count()) === 1);
+  await page.click('#collapse-all');
+  await page.keyboard.press('/');
+  await page.fill('dialog .pal input', 'k8s-nodes-a');
+  await page.waitForSelector('.pal-item');
+  check('the search finds a subnetwork that is not loaded', (await page.locator('.pal-item').first().textContent()).includes('k8s-nodes-a')
+    && !(await page.locator('#tree').textContent()).includes('k8s-nodes-a'));
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#modal', { state: 'hidden' });
+  await page.waitForFunction(() => document.querySelector('#detail h1')?.textContent === 'k8s-nodes-a');
+  check('opening it loads only the way there', (await page.locator('#tree .row:has-text("k8s-nodes-a")').count()) === 1 && !treeCalls.includes(''), treeCalls.join(' '));
   await page.fill('#filter', 'prod');
   await page.waitForFunction(() => document.querySelector('#sb-left').textContent.indexOf('loaded so far') < 0);
   check('searching loads the whole tree', treeCalls.includes(''), treeCalls.join(' '));

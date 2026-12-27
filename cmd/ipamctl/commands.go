@@ -105,25 +105,58 @@ func (c *cli) lookup(args []string) error {
 	if err != nil {
 		return err
 	}
+	return c.print(o.output, body, func() { c.matches(body) })
+}
+
+func (c *cli) search(args []string) error {
+	var o opts
+	var limit int
+	fs := flag.NewFlagSet("search", flag.ContinueOnError)
+	o.bind(fs)
+	fs.IntVar(&limit, "limit", 50, "how many results at most (1 to 500)")
+	pos, err := parse(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(pos) != 1 {
+		return usageError("search takes one text; quote it when it contains spaces")
+	}
+	cl, err := c.client(o)
+	if err != nil {
+		return err
+	}
+	body, err := cl.getJSON("/v1/search", url.Values{"q": {pos[0]}, "limit": {strconv.Itoa(limit)}})
+	if err != nil {
+		return err
+	}
 	return c.print(o.output, body, func() {
-		var res struct {
-			Matches []struct {
-				Path []struct{ Kind, Name, CIDR string } `json:"path"`
-			} `json:"matches"`
-		}
-		_ = json.Unmarshal(body, &res)
-		if len(res.Matches) == 0 {
-			_, _ = fmt.Fprintln(c.stdout, "No match.")
-		}
-		for _, m := range res.Matches {
-			var parts []string
-			for _, n := range m.Path {
-				parts = append(parts, n.Name)
-			}
-			last := m.Path[len(m.Path)-1]
-			_, _ = fmt.Fprintf(c.stdout, "%-16s %s  %s\n", last.Kind, strings.Join(parts, " / "), last.CIDR)
+		c.matches(body)
+		var res struct{ Truncated bool }
+		if _ = json.Unmarshal(body, &res); res.Truncated {
+			_, _ = fmt.Fprintf(c.stderr, "Only the first %d results are shown. Search for more of the name, or raise --limit.\n", limit)
 		}
 	})
+}
+
+// matches prints the paths of a lookup or search result, one per line.
+func (c *cli) matches(body []byte) {
+	var res struct {
+		Matches []struct {
+			Path []struct{ Kind, Name, CIDR string } `json:"path"`
+		} `json:"matches"`
+	}
+	_ = json.Unmarshal(body, &res)
+	if len(res.Matches) == 0 {
+		_, _ = fmt.Fprintln(c.stdout, "No match.")
+	}
+	for _, m := range res.Matches {
+		var parts []string
+		for _, n := range m.Path {
+			parts = append(parts, n.Name)
+		}
+		last := m.Path[len(m.Path)-1]
+		_, _ = fmt.Fprintf(c.stdout, "%-16s %s  %s\n", last.Kind, strings.Join(parts, " / "), last.CIDR)
+	}
 }
 
 func (c *cli) nextAvailable(args []string) error {

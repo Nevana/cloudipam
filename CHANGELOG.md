@@ -20,10 +20,15 @@ The release workflow publishes the section of a version as its release notes.
 ### Added
 
 - **Invite users by mail.** With a mail server, a super admin enters only the email address, and the new user chooses the password with the mailed link. The link is valid for 24 hours, which you can change in the global settings or in the deployment. Before, the admin had to pass on a first password. See [Invite users](https://github.com/Nevana/cloudipam/blob/main/docs/how-to/send-mail.md#invite-users). ([#48](https://github.com/Nevana/cloudipam/pull/48))
+- **Search by name in the API and `ipamctl`.** `GET /v1/search?q=` and `ipamctl search` find orgs, blocks, stages, subnetworks and secondary ranges by a part of their name or the start of their CIDR. ([#PR](https://github.com/Nevana/cloudipam/pull/PR))
 
 ### Changed
 
 - **Stricter passwords for local users.** A new password needs three of these: lower case, upper case, digits, other characters; from 20 characters on, any mix will do. Existing passwords keep working. See [Passwords](https://github.com/Nevana/cloudipam/blob/main/docs/explanation/access-model.md#passwords). ([#48](https://github.com/Nevana/cloudipam/pull/48))
+
+### Fixed
+
+- The search in the top bar finds every stage and subnetwork in estates with more than 500 blocks. Before, it missed those that were not loaded yet and said that nothing matched. ([#PR](https://github.com/Nevana/cloudipam/pull/PR))
 
 ## [0.1.0-alpha.5] - 2026-12-27
 

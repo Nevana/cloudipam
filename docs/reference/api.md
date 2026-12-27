@@ -43,6 +43,8 @@ without an error.
   The UI calls it on every keystroke.
 - `GET /v1/lookup?q=10.0.4.17` shows where an address lives in every org that
   contains it.
+- `GET /v1/search?q=payments` finds orgs, blocks, stages, subnetworks and
+  secondary ranges by a part of their name or the start of their CIDR.
 - `GET /v1/tree?depth=5` returns the whole hierarchy with capacity on each node.
   It loads the whole estate in one call, which is fine for thousands of nodes.
   For larger estates, `GET /v1/tree?parent=block:<id>` returns only the children

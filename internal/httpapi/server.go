@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Nevana/cloudipam/internal/domain"
 	"github.com/Nevana/cloudipam/internal/iam"
@@ -196,6 +197,21 @@ func New(cfg Config) http.Handler {
 			return malformed("q must be an IP address or CIDR (at most 64 characters)")
 		}
 		res, err := s.Lookup(r.Context(), q)
+		if err != nil {
+			return err
+		}
+		return writeJSON(w, http.StatusOK, res)
+	})
+	h("GET /v1/search", func(w http.ResponseWriter, r *http.Request) error {
+		q := strings.TrimSpace(r.URL.Query().Get("q"))
+		if q == "" || utf8.RuneCountInString(q) > 100 || !utf8.ValidString(q) || strings.ContainsRune(q, 0) {
+			return malformed("q must be a part of a name or CIDR (at most 100 characters)")
+		}
+		limit, err := intParam(r, "limit", 100, 1, 500)
+		if err != nil {
+			return err
+		}
+		res, err := s.Search(r.Context(), q, limit)
 		if err != nil {
 			return err
 		}

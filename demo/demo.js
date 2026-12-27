@@ -404,6 +404,17 @@
       D.secondary_ranges.filter((x) => contains(net(x.cidr), r.c)).forEach((x) => matches.push({ path: chain('secondary_range', x).map(([k, n]) => ref(k, n)) }));
       return [200, { query: str(r.c), matches }];
     }
+    if (p === '/v1/search') {
+      const raw = (q.get('q') || '').trim(), want = raw.toLowerCase(), limit = +q.get('limit') || 100;
+      if (!raw) throw new Problem(400, 'MALFORMED_REQUEST', 'Malformed request', 'q must be a part of a name or CIDR (at most 100 characters)');
+      const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+      const found = ['org', 'block', 'stage', 'subnetwork', 'secondary_range'].flatMap((kind, depth) => list(kind)
+        .filter((x) => x.name.toLowerCase().includes(want) || (x.cidr || '').startsWith(want))
+        .map((x) => ({ name: x.name.toLowerCase(), depth, cidr: x.cidr && net(x.cidr), path: chain(kind, x).map(([k, n]) => ref(k, n)) })));
+      found.sort((a, b) => (a.name !== want) - (b.name !== want) || !a.name.startsWith(want) - !b.name.startsWith(want) || a.depth - b.depth
+        || cmp(a.name, b.name) || cmp(a.path[0].name, b.path[0].name) || (a.cidr ? a.cidr.bits - b.cidr.bits || cmp(a.cidr.n, b.cidr.n) : 0));
+      return [200, { query: raw, matches: found.slice(0, limit).map((m) => ({ path: m.path })), truncated: found.length > limit }];
+    }
     if (p === '/v1/audit') return [200, audit(q)];
     if (p.startsWith('/v1/audit/')) {
       const e = D.audit.find((x) => String(x.id) === p.slice(10));
