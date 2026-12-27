@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -13,7 +14,11 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 )
+
+// importPoll is how often import asks for the progress of a background import.
+const importPoll = 2 * time.Second
 
 type cli struct {
 	stdin          io.Reader
@@ -443,6 +448,9 @@ func (c *cli) importFile(args []string) error {
 		q.Set("include_iam", "true")
 	}
 	body, _, err := cl.do(http.MethodPost, "/v1/import", q, data, "application/octet-stream", nil)
+	if err == nil {
+		body, err = c.waitImport(cl, body)
+	}
 	var report struct {
 		Applied bool `json:"applied"`
 		DryRun  bool `json:"dry_run"`
@@ -473,6 +481,43 @@ func (c *cli) importFile(args []string) error {
 		return err
 	}
 	return c.print(o.output, body, func() { _, _ = fmt.Fprintln(c.stdout, "Imported.") })
+}
+
+// waitImport follows an import that the server runs in the background and
+// returns its report. The report of a direct import is returned as it is.
+func (c *cli) waitImport(cl *client, body []byte) ([]byte, error) {
+	var job struct {
+		ID, Status, Error string
+		Total, Done       int
+		Result            json.RawMessage
+	}
+	if json.Unmarshal(body, &job) != nil || job.ID == "" {
+		return body, nil
+	}
+	path, failures := "/v1/import/"+job.ID, 0
+	_, _ = fmt.Fprintf(c.stderr, "Importing %d resources in the background (%s).\n", job.Total, path)
+	for job.Status == "running" {
+		time.Sleep(importPoll)
+		next, err := cl.getJSON(path, nil)
+		if err != nil {
+			if failures++; failures == 5 { // a short network problem does not matter to the job
+				return nil, fmt.Errorf("lost sight of the import, which may still be running; see GET %s: %w", path, err)
+			}
+			continue
+		}
+		failures = 0
+		if err := json.Unmarshal(next, &job); err != nil {
+			return nil, err
+		}
+		_, _ = fmt.Fprintf(c.stderr, "%d of %d\n", job.Done, job.Total)
+	}
+	switch {
+	case job.Error != "":
+		return nil, errors.New(job.Error)
+	case job.Status == "failed":
+		return job.Result, errors.New("the import failed and nothing was written; see the errors above")
+	}
+	return job.Result, nil
 }
 
 func (c *cli) export(args []string) error {

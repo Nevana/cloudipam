@@ -52,7 +52,9 @@ Flags win over the environment, and the environment wins over the file.
 `KIND` is `org`, `block`, `stage`, `subnetwork` or `secondary-range`. Every
 command has `--help`.
 
-An import is limited to 1,000 resources; split a bigger file.
+An import with more than 1,000 resources runs in the background on the server.
+The command waits for it and prints the progress on standard error. If you stop
+the command, the import goes on.
 
 ## Output and exit codes
 

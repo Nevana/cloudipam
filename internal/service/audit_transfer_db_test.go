@@ -2,9 +2,16 @@ package service
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
+	"net/netip"
 	"testing"
+	"time"
 
 	"github.com/Nevana/cloudipam/internal/domain"
+	"github.com/Nevana/cloudipam/internal/repository/postgres"
+	"github.com/Nevana/cloudipam/internal/reqctx"
+	"github.com/Nevana/cloudipam/internal/testdb"
 	"github.com/Nevana/cloudipam/internal/transfer"
 )
 
@@ -173,5 +180,125 @@ func TestImportKeepsDeletionProtection(t *testing.T) {
 		if res, err = dst.Import(ctx, format, change, domain.ImportOptions{Update: true}); err != nil || res.Items[0].Action != domain.ImportUnchanged {
 			t.Errorf("%s: a file without the field must change nothing: %+v, %v", format, res, err)
 		}
+	}
+}
+
+// waitJob polls a background import until it ends.
+func waitJob(t *testing.T, s *Service, ctx context.Context, id string) *domain.ImportJob {
+	t.Helper()
+	for range 600 {
+		j, err := s.ImportJob(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if j.Status != "running" {
+			return j
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatal("the import does not end")
+	return nil
+}
+
+func blockItems(n int) []transfer.Item {
+	hyperscaler := "aws"
+	items := []transfer.Item{{Line: 1, Level: domain.LevelOrg, Path: []string{"corp"}, Hyperscaler: &hyperscaler}}
+	for i := range n {
+		c := netip.PrefixFrom(netip.AddrFrom4([4]byte{10, byte(i >> 8), byte(i), 0}), 24).String()
+		items = append(items, transfer.Item{Line: i + 2, Level: domain.LevelBlock, Path: []string{"corp", fmt.Sprintf("b%d", i)}, CIDR: &c})
+	}
+	return items
+}
+
+func TestBackgroundImport(t *testing.T) {
+	s := newTestService(t)
+	alice := reqctx.WithPrincipal(context.Background(), &domain.Principal{UserID: "", Email: "alice@acme.test", SuperAdmin: true})
+	started := func(ctx context.Context, items []transfer.Item, opt domain.ImportOptions) *domain.ImportJob {
+		t.Helper()
+		req, cancel := context.WithCancel(ctx)
+		j, err := s.StartImport(req, "csv", items, opt)
+		cancel() // the client is gone
+		if err != nil || j.Status != "running" || j.Total != len(items) {
+			t.Fatalf("%+v, %v", j, err)
+		}
+		return j
+	}
+	blocks := func() int {
+		t.Helper()
+		page, err := s.ListOrgs(alice, domain.PageRequest{Limit: 10}, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(page.Items) == 0 {
+			return 0
+		}
+		return page.Items[0].BlockCount
+	}
+
+	// An error keeps everything out, and the report still has every item.
+	bad := blockItems(50)
+	bad[30].CIDR = bad[20].CIDR
+	j := waitJob(t, s, alice, started(alice, bad, domain.ImportOptions{}).ID)
+	var res domain.ImportResult
+	if err := json.Unmarshal(j.Result, &res); err != nil || j.Status != domain.ImportFailed || res.Applied || len(res.Items) != 51 || res.Summary[domain.ImportError] != 1 {
+		t.Errorf("failed import: %s %+v, %v", j.Status, res.Summary, err)
+	}
+	if j = waitJob(t, s, alice, started(alice, blockItems(50), domain.ImportOptions{DryRun: true}).ID); j.Status != domain.ImportSucceeded || blocks() != 0 {
+		t.Errorf("a dry run succeeds and writes nothing: %s", j.Status)
+	}
+
+	// Only one runs at a time.
+	first := started(alice, blockItems(300), domain.ImportOptions{})
+	if _, err := s.StartImport(alice, "csv", blockItems(5), domain.ImportOptions{}); !domain.IsCode(err, domain.CodeInUse) {
+		t.Errorf("a second import at the same time: %v", err)
+	}
+	if j = waitJob(t, s, alice, first.ID); j.Status != domain.ImportSucceeded || j.Done != 301 || blocks() != 300 {
+		t.Errorf("import: %+v, %d blocks", j, blocks())
+	}
+
+	// The server stops in the middle.
+	more := blockItems(3000)[1:]
+	for i := range more {
+		c := netip.PrefixFrom(netip.AddrFrom4([4]byte{11, byte(i >> 8), byte(i), 0}), 24).String()
+		more[i].Path, more[i].CIDR = []string{"corp", fmt.Sprintf("c%d", i)}, &c
+	}
+	j = started(alice, more, domain.ImportOptions{})
+	s.StopImports()
+	if j, err := s.ImportJob(alice, j.ID); err != nil || j.Status != domain.ImportFailed || j.Error == nil || blocks() != 300 {
+		t.Errorf("interrupted import: %+v, %v, %d blocks", j, err, blocks())
+	}
+}
+
+func TestImportJobIsPrivateAndLostJobsFail(t *testing.T) {
+	pool := testdb.New(t)
+	s := New(postgres.New(pool), nil, nil, nil)
+	ctx := context.Background()
+	var userID, id string
+	if err := pool.QueryRow(ctx, `INSERT INTO ipam.users (provider, email) VALUES ('local', 'a@acme.test') RETURNING id::text`).Scan(&userID); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `INSERT INTO ipam.import_jobs (user_id, dry_run, total, heartbeat_at)
+		VALUES ($1::uuid, false, 5, now() - interval '2 minutes') RETURNING id::text`, userID).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	as := func(user string, super bool) context.Context {
+		return reqctx.WithPrincipal(ctx, &domain.Principal{UserID: user, SuperAdmin: super})
+	}
+	if _, err := s.ImportJob(as("00000000-0000-0000-0000-000000000001", false), id); !domain.IsCode(err, domain.CodeNotFound) {
+		t.Errorf("someone else's job: %v", err)
+	}
+	for _, c := range []context.Context{as(userID, false), as("00000000-0000-0000-0000-000000000001", true)} {
+		if j, err := s.ImportJob(c, id); err != nil || j.Status != domain.ImportFailed || j.Error == nil {
+			t.Errorf("a job without a heartbeat must count as failed: %+v, %v", j, err)
+		}
+	}
+	if _, err := pool.Exec(ctx, `UPDATE ipam.import_jobs SET finished_at = now() - interval '2 days'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PurgeImportJobs(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ImportJob(as(userID, false), id); !domain.IsCode(err, domain.CodeNotFound) {
+		t.Errorf("an old report must be gone: %v", err)
 	}
 }

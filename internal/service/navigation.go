@@ -439,35 +439,13 @@ func (s *Service) ValidateCIDR(ctx context.Context, req domain.ValidateCIDRReque
 		}
 	}
 	r := s.store.Read()
-	var t target
-	switch req.Parent.Kind {
-	case domain.LevelOrg:
-		org, err := r.GetOrg(ctx, req.Parent.ID)
-		if err != nil {
-			return nil, err
-		}
-		t = blockTarget(org)
-	case domain.LevelBlock:
-		b, err := r.GetBlock(ctx, req.Parent.ID)
-		if err != nil {
-			return nil, err
-		}
-		t = stageTarget(b)
-	case domain.LevelStage:
-		st, err := r.GetStage(ctx, req.Parent.ID)
-		if err != nil {
-			return nil, err
-		}
-		t = subnetworkTarget(st)
-	case domain.LevelSubnetwork:
-		n, err := r.GetSubnetwork(ctx, req.Parent.ID)
-		if err != nil {
-			return nil, err
-		}
-		t = secondaryTarget(n)
-	default:
+	if _, ok := childLevel[req.Parent.Kind]; !ok {
 		return nil, (&domain.FieldErrors{{Field: "parent.kind", Code: domain.CodeValidation,
 			Message: "must be one of org, block, stage, subnetwork"}}).Err()
+	}
+	t, err := targetBelow(ctx, r, req.Parent.Kind, req.Parent.ID)
+	if err != nil {
+		return nil, err
 	}
 
 	v, err := s.evaluate(ctx, r, t, "cidr", req.CIDR, req.IgnoreID)

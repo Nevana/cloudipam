@@ -24,23 +24,22 @@ type target struct {
 	primaryRef domain.Conflict
 }
 
-func blockTarget(org *domain.Org) target {
-	return target{level: domain.LevelBlock, parentID: org.ID}
-}
-
-func stageTarget(b *domain.Block) target {
-	return target{level: domain.LevelStage, parentID: b.ID, container: &b.CIDR,
-		containerRef: domain.Conflict{Kind: domain.LevelBlock, ID: b.ID, Name: b.Name, CIDR: b.CIDR.String()}}
-}
-
-func subnetworkTarget(s *domain.Stage) target {
-	return target{level: domain.LevelSubnetwork, parentID: s.ID, container: &s.CIDR,
-		containerRef: domain.Conflict{Kind: domain.LevelStage, ID: s.ID, Name: s.Name, CIDR: s.CIDR.String()}}
-}
-
-func secondaryTarget(n *domain.Subnetwork) target {
-	return target{level: domain.LevelSecondaryRange, parentID: n.ID, primary: &n.CIDR,
-		primaryRef: domain.Conflict{Kind: domain.LevelSubnetwork, ID: n.ID, Name: n.Name, CIDR: n.CIDR.String()}}
+// targetBelow describes a new or moved child of a node: a block of an org, a
+// stage of a block, a subnetwork of a stage or a secondary range of a subnetwork.
+func targetBelow(ctx context.Context, r *postgres.Repo, parent domain.Level, id string) (target, error) {
+	n, err := r.NodeByID(ctx, parent, id)
+	if err != nil {
+		return target{}, err
+	}
+	t := target{level: childLevel[parent], parentID: id}
+	ref := domain.Conflict{Kind: parent, ID: id, Name: n.Name, CIDR: n.CIDR.String()}
+	switch parent {
+	case domain.LevelBlock, domain.LevelStage:
+		t.container, t.containerRef = &n.CIDR, ref
+	case domain.LevelSubnetwork:
+		t.primary, t.primaryRef = &n.CIDR, ref
+	}
+	return t, nil
 }
 
 // childLevel is the level whose nodes must stay consistent when a node of

@@ -1097,8 +1097,13 @@ paths:
         `dry_run=true` does all of this and rolls back: the report is exactly
         what the import would do, including the CIDRs that `prefix_length`
         allocates. Every change of one import shares its `request_id` in the
-        audit log. At most 5 MB and 1 000 resources: a larger import would not
-        finish inside the server's 30 s write timeout. Split a bigger file.
+        audit log.
+
+        An import with more than 1,000 resources runs in the background: the
+        answer is `202` with a job, and `GET /v1/import/{importId}` returns the
+        progress and then this report. It is still all or nothing, and it goes
+        on when the client disconnects. One such import runs at a time; a
+        second one gets `409 IN_USE`. At most 20 MB and 100,000 resources.
       parameters:
         - { name: dry_run, in: query, schema: { type: boolean, default: false } }
         - { name: on_existing, in: query, schema: { type: string, enum: [skip, update], default: skip } }
@@ -1133,12 +1138,40 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ImportResult' }
+        '202':
+          description: More than 1,000 resources; the import runs in the background
+          headers:
+            Location: { schema: { type: string }, description: 'The job, `/v1/import/{importId}`.' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportJob' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '422':
           description: At least one item failed; nothing was written
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ImportResult' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /v1/import/{importId}:
+    parameters:
+      - { name: importId, in: path, required: true, schema: { $ref: '#/components/schemas/Uuid' } }
+    get:
+      tags: [transfer]
+      operationId: getImport
+      summary: Follow an import that runs in the background
+      description: |
+        For the user who started the import and for super admins; everyone else
+        gets `404`. The report stays available for a day.
+      responses:
+        '200':
+          description: The progress, and the report once the import has ended
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportJob' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         default: { $ref: '#/components/responses/Error' }
 
@@ -4889,6 +4922,25 @@ components:
         `create` a new resource (or new members of a role), `update` changed
         fields, `unchanged` already matches, `skip` differs but was left as is
         (`on_existing=skip`), `ignored` a binding while `include_iam` is off.
+    ImportJob:
+      type: object
+      required: [id, status, dry_run, total, done, created_at, finished_at]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        status:
+          type: string
+          enum: [running, succeeded, failed]
+          description: |
+            `succeeded`: applied, or a finished dry run. `failed`: nothing was
+            written; `result` lists the errors, or `error` says why there is no
+            report (for example because the server stopped).
+        dry_run: { type: boolean }
+        total: { type: integer, description: Resources and bindings in the file. }
+        done: { type: integer, description: How many of them are checked so far. }
+        result: { $ref: '#/components/schemas/ImportResult' }
+        error: { type: string }
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+        finished_at: { type: [string, 'null'], format: date-time }
     ImportResult:
       type: object
       required: [dry_run, applied, format, summary, items]

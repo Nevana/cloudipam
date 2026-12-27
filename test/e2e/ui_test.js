@@ -718,6 +718,13 @@ async function openStatus(p) {
     (await page.locator('dialog .imp-table tr.imp-error').textContent()).includes('CIDR_NOT_CONTAINED')
     && await page.locator('dialog .m-foot .btn.primary').isDisabled());
   await page.click('dialog button:has-text("Choose another")');
+  await page.setInputFiles('dialog input[type=file]', { name: 'big.csv', mimeType: 'text/csv', buffer: Buffer.from(
+    'kind,parent,name,cidr\n' + Array.from({ length: 1100 }, (_, i) => `block,corp.internal,big${i},172.${i >> 8}.${i & 255}.0/24\n`).join('')) });
+  await page.waitForSelector('dialog .imp-job progress');
+  check('a big file shows its progress', (await page.locator('dialog .imp-job').textContent()).includes('of 1,100 resources'));
+  await page.waitForSelector('dialog .imp-table tr.imp-create');
+  check('and then the usual preview', (await page.locator('dialog .m-foot .btn.primary').textContent()) === 'Import 1100 changes');
+  await page.click('dialog button:has-text("Choose another")');
   await page.setInputFiles('dialog input[type=file]', { name: 'lab.yaml', mimeType: 'application/yaml', buffer: Buffer.from(
     'version: 1\norgs:\n  - name: corp.internal\n    display_name: Corporate IT (renamed)\n'
     + '  - name: import.lab.test\n    hyperscaler: aws\n    blocks:\n      - name: lab-net\n        cidr: 10.200.0.0/16\n'

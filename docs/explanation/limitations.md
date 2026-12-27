@@ -23,7 +23,7 @@ has limits.
   accept only OAuth (XOAUTH2) are not supported.
 - **Log export lag.** The exporter only reads events of transactions older than
   every running one, so a long transaction anywhere on the database server
-  delays export until it ends.
+  delays export until it ends. A large import is such a transaction.
 - **Status lag.** Replicas that do not lead the workers serve a new evaluation
   up to 5 seconds late, and a failover leaves up to about 10 seconds without a
   leader.

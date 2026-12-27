@@ -9,14 +9,21 @@ import (
 	"time"
 
 	"github.com/Nevana/cloudipam/internal/domain"
+	"github.com/Nevana/cloudipam/internal/service"
 	"github.com/Nevana/cloudipam/internal/transfer"
 )
 
-// maxImport bounds an import file; MaxItems bounds its resources.
-const maxImport = 5 << 20
+// maxImport bounds an import file; MaxItems bounds its resources. Reading a
+// file takes up to 20 times its size in memory, so files above bigImport are
+// read one at a time.
+const (
+	maxImport = 20 << 20
+	bigImport = 2 << 20
+)
 
 func (a *api) routeTransfer(h func(string, apiFunc)) {
 	s := a.Service
+	reading := make(chan struct{}, 1)
 	h("POST /v1/import", func(w http.ResponseWriter, r *http.Request) error {
 		q := r.URL.Query()
 		var opt domain.ImportOptions
@@ -46,9 +53,27 @@ func (a *api) routeTransfer(h func(string, apiFunc)) {
 		if err != nil {
 			return malformed("%v", err)
 		}
+		if len(data) > bigImport {
+			select {
+			case reading <- struct{}{}:
+			case <-r.Context().Done():
+				return r.Context().Err()
+			}
+		}
 		items, err := transfer.Parse(format, data)
+		if len(data) > bigImport {
+			<-reading
+		}
 		if err != nil {
 			return malformed("%s: %v", strings.ToUpper(format), err)
+		}
+		if len(items) > service.DirectImport {
+			job, err := s.StartImport(r.Context(), format, items, opt)
+			if err != nil {
+				return err
+			}
+			w.Header().Set("Location", "/v1/import/"+job.ID)
+			return writeJSON(w, http.StatusAccepted, job)
 		}
 		res, err := s.Import(r.Context(), format, items, opt)
 		if err != nil {
@@ -59,6 +84,18 @@ func (a *api) routeTransfer(h func(string, apiFunc)) {
 			status = http.StatusUnprocessableEntity
 		}
 		return writeJSON(w, status, res)
+	})
+	h("GET /v1/import/{importId}", func(w http.ResponseWriter, r *http.Request) error {
+		id, err := pathID(r, "importId", domain.Level("import"))
+		if err != nil {
+			return err
+		}
+		job, err := s.ImportJob(r.Context(), id)
+		if err != nil {
+			return err
+		}
+		w.Header().Set("Cache-Control", "private, no-store")
+		return writeJSON(w, http.StatusOK, job)
 	})
 	h("GET /v1/export", func(w http.ResponseWriter, r *http.Request) error {
 		q := r.URL.Query()

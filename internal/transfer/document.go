@@ -24,10 +24,9 @@ const Version = 1
 // LevelBinding marks an Item that grants a role on the node at its path.
 const LevelBinding domain.Level = "binding"
 
-// MaxItems bounds the size of one import so that it finishes inside the 30 s
-// write timeout: measured 9 s for 1000 resources that allocate by
-// prefix_length, 25 s for 2000 and 98 s for 5000 (it grows faster than linearly).
-const MaxItems = 1000
+// MaxItems bounds one import, which is a single transaction: 100,000 resources
+// take a few minutes, and their locks are held as long.
+const MaxItems = 100_000
 
 // ─── Document (YAML and JSON) ───────────────────────────────────────────────
 

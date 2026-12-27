@@ -1,5 +1,10 @@
 package domain
 
+import (
+	"encoding/json"
+	"time"
+)
+
 // ─── Import ─────────────────────────────────────────────────────────────────
 
 // ImportAction is what an import did, or would do, with one item.
@@ -28,6 +33,26 @@ type ImportResult struct {
 	RequestID string               `json:"request_id,omitempty"`
 	Summary   map[ImportAction]int `json:"summary"`
 	Items     []ImportItem         `json:"items"`
+}
+
+// The final states of an ImportJob; before that it is "running".
+const (
+	ImportSucceeded = "succeeded" // applied, or a finished dry run
+	ImportFailed    = "failed"    // nothing was written
+)
+
+// ImportJob is an import that runs in the background.
+type ImportJob struct {
+	ID         string          `json:"id"`
+	UserID     string          `json:"-"` // who started it
+	Status     string          `json:"status"`
+	DryRun     bool            `json:"dry_run"`
+	Total      int             `json:"total"`
+	Done       int             `json:"done"`
+	Result     json.RawMessage `json:"result,omitempty"` // an ImportResult
+	Error      *string         `json:"error,omitempty"`  // why there is no result
+	CreatedAt  time.Time       `json:"created_at"`
+	FinishedAt *time.Time      `json:"finished_at"`
 }
 
 type ImportItem struct {

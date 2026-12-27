@@ -357,6 +357,9 @@ func housekeeping(ctx context.Context, log *slog.Logger, ids *iam.Service, svc *
 		} else if n > 0 {
 			log.Info("audit retention purged events", "count", n)
 		}
+		if err := svc.PurgeImportJobs(ctx); err != nil {
+			log.Warn("import reports", "err", err)
+		}
 		if n, err := svc.PurgeExpiredTrash(ctx); err != nil {
 			log.Warn("trash retention", "err", err)
 		} else if n > 0 {
@@ -426,6 +429,8 @@ func listen(ctx context.Context, cfg config, log *slog.Logger, pool *pgxpool.Poo
 	case <-ctx.Done():
 	}
 	log.Info("shutting down")
+	go svc.StopImports() // a running import rolls back while the open requests finish
+	defer svc.StopImports()
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	return srv.Shutdown(shutdownCtx)

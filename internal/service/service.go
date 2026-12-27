@@ -8,6 +8,7 @@ package service
 
 import (
 	"context"
+	"sync"
 
 	"github.com/Nevana/cloudipam/internal/domain"
 	"github.com/Nevana/cloudipam/internal/mail"
@@ -36,6 +37,10 @@ type Service struct {
 
 	mailer  *mail.Mailer // for the test mail of an email target; nil: mail is off
 	managed []string     // settings fields owned by the deployment; set once at startup
+
+	jobs           sync.WaitGroup  // running background imports
+	background     context.Context // ends on StopImports
+	stopBackground context.CancelFunc
 }
 
 // New wires the service. A nil Observer counts nothing; a nil Authorizer
@@ -47,7 +52,8 @@ func New(store *postgres.Store, obs Observer, authz Authorizer, evals Evaluation
 	if authz == nil {
 		authz = AllowAll{}
 	}
-	return &Service{store: store, obs: obs, authz: authz, evals: evals}
+	ctx, stop := context.WithCancel(context.Background())
+	return &Service{store: store, obs: obs, authz: authz, evals: evals, background: ctx, stopBackground: stop}
 }
 
 // SetMailer lets the test button of email targets work.

@@ -59,7 +59,7 @@ without an error.
   the silenced ones. Each alert names its nodes in `target`.
 - `GET|POST /v1/alert-silences`, `GET|PATCH|DELETE /v1/alert-silences/{id}`
   manage alert silences; `PATCH` and `DELETE` take `If-Match`.
-- `POST /v1/import`, `GET /v1/export` (see [Import and
+- `POST /v1/import`, `GET /v1/import/{id}`, `GET /v1/export` (see [Import and
   export](../how-to/import-and-export.md)).
 - `GET /v1/audit`, `GET /v1/audit/{id}`, `GET /v1/audit/export` (see
   [Audit model](../explanation/audit-model.md)).

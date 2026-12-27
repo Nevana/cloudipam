@@ -30,6 +30,13 @@ var errRollback = errors.New("import rolled back")
 // resources are matched by path and skipped unless opt.Update is set;
 // nothing is ever deleted. Bindings only add members.
 func (s *Service) Import(ctx context.Context, format string, items []transfer.Item, opt domain.ImportOptions) (*domain.ImportResult, error) {
+	return s.importItems(ctx, format, items, opt, func() {}, nil)
+}
+
+// importItems calls onItem after each item, and commit (unless it is nil) in
+// the import's transaction right before it commits.
+func (s *Service) importItems(ctx context.Context, format string, items []transfer.Item, opt domain.ImportOptions,
+	onItem func(), commit func(*postgres.Repo, *domain.ImportResult) error) (*domain.ImportResult, error) {
 	if _, err := s.authz.Visibility(ctx); err != nil {
 		return nil, err
 	}
@@ -56,6 +63,7 @@ func (s *Service) Import(ctx context.Context, format string, items []transfer.It
 				return err
 			}
 			res.Items[i] = out
+			onItem()
 		}
 		for _, it := range res.Items {
 			res.Summary[it.Action]++
@@ -63,12 +71,15 @@ func (s *Service) Import(ctx context.Context, format string, items []transfer.It
 		if opt.DryRun || res.Summary[domain.ImportError] > 0 {
 			return errRollback
 		}
+		res.Applied = true
+		if commit != nil {
+			return commit(r, res)
+		}
 		return nil
 	})
 	if err != nil && !errors.Is(err, errRollback) {
 		return nil, err
 	}
-	res.Applied = err == nil
 	if res.Applied {
 		for _, it := range res.Items {
 			if it.Kind != transfer.LevelBinding && (it.Action == domain.ImportCreate || it.Action == domain.ImportUpdate) {

@@ -21,6 +21,7 @@ The release workflow publishes the section of a version as its release notes.
 
 - **Invite users by mail.** With a mail server, a super admin enters only the email address, and the new user chooses the password with the mailed link. The link is valid for 24 hours, which you can change in the global settings or in the deployment. Before, the admin had to pass on a first password. See [Invite users](https://github.com/Nevana/cloudipam/blob/main/docs/how-to/send-mail.md#invite-users). ([#48](https://github.com/Nevana/cloudipam/pull/48))
 - **Search by name in the API and `ipamctl`.** `GET /v1/search?q=` and `ipamctl search` find orgs, blocks, stages, subnetworks and secondary ranges by a part of their name or the start of their CIDR. ([#PR](https://github.com/Nevana/cloudipam/pull/PR))
+- **Import up to 100,000 resources.** The full export of a large estate can be imported again; the limit was 1,000 resources and 5 MB, now it is 100,000 and 20 MB. Above 1,000 resources the import runs in the background: `POST /v1/import` answers `202` with a job, and the web UI and `ipamctl` show its progress. It is still all or nothing. See [Import and export formats](https://github.com/Nevana/cloudipam/blob/main/docs/reference/import-export-formats.md#behaviour). ([#PR](https://github.com/Nevana/cloudipam/pull/PR))
 
 ### Changed
 

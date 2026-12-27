@@ -46,10 +46,19 @@ subnetwork,eu.region.acme/core/prod,web,,24,internal,team=platform
 
 ## Behaviour
 
-- **Size:** at most 5 MB and 1,000 resources per file. A larger import would
-  not finish inside the 30 s write timeout (measured: 9 s for 1,000 resources
-  that allocate by `prefix_length`, 25 s for 2,000, 98 s for 5,000). Split a
-  bigger estate into several files, parents first.
+- **Size:** at most 20 MB and 100,000 resources per file. CSV is the smallest
+  format. For orientation, 55,000 resources with explicit CIDRs took 75 seconds
+  on a small machine; `prefix_length` with thousands of resources in one parent
+  takes longer.
+- **Large imports:** above 1,000 resources the import runs in the background.
+  `POST /v1/import` answers `202` with a job, and `GET /v1/import/{id}` returns
+  its progress and then the report, which is kept for a day. The web UI and
+  `ipamctl` wait for it. The job goes on when the client disconnects. If the
+  server stops, the job fails and nothing is written. One large import runs at a
+  time. Only the user who started it and super admins can read it.
+- **While it runs:** changes to the orgs, blocks and stages it touches wait
+  until it ends, and so do the audit export and webhooks. Dry runs hold them up
+  in the same way.
 - **Atomic:** `POST /v1/import` applies the whole file in one transaction.
   Either every item succeeds or nothing is written.
 - **Every problem at once:** each item is checked even after an earlier one

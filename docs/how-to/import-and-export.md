@@ -16,7 +16,9 @@ formats](../reference/import-export-formats.md).
   opens where you drop a file or paste its content. It runs the dry run at once
   and shows every item with its line, action and allocated CIDR, plus the error
   or the fields that differ. Changing an option checks the file again, and
-  nothing is written until you press *Import N changes*.
+  nothing is written until you press *Import N changes*. A file with more than
+  1,000 resources shows its progress; the import goes on when you close the
+  panel.
 - **Templates:** the panel offers CSV, JSON and YAML templates. They start at
   the selected node and pass the dry run as they are.
 - **Export:** **Export** on an org, block, stage or subnetwork downloads that

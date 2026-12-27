@@ -1629,7 +1629,7 @@ const IMPORT_ACTIONS = {
   skip: ['skipped', 'warn'], ignored: ['ignored', 'muted'], error: ['error', 'crit'],
 };
 const IMPORT_TYPES = { yaml: 'application/yaml', json: 'application/json', csv: 'text/csv' };
-const IMPORT_MAX = 5 << 20;
+const IMPORT_MAX = 20 << 20;
 
 // openImport is a side panel: choose a file, see a dry run of every item,
 // then import. Changing an option runs the dry run again.
@@ -1643,7 +1643,7 @@ function openImport() {
 
   const load = async (file) => {
     if (!file) return;
-    if (file.size > IMPORT_MAX) { err.replaceChildren(h('div', { class: 'problem' }, `${file.name} is larger than 5 MB.`)); return; }
+    if (file.size > IMPORT_MAX) { err.replaceChildren(h('div', { class: 'problem' }, `${file.name} is larger than 20 MB.`)); return; }
     st.text = await file.text();
     st.name = file.name;
     run(true);
@@ -1656,7 +1656,7 @@ function openImport() {
     ondragover: (e) => { e.preventDefault(); drop.classList.add('over'); },
     ondragleave: () => drop.classList.remove('over'),
     ondrop: (e) => { e.preventDefault(); drop.classList.remove('over'); load(e.dataTransfer.files[0]); },
-  }, h('b', null, 'Drop a file here or click to choose'), h('span', { class: 'faint' }, 'YAML, JSON or CSV · up to 5 MB'));
+  }, h('b', null, 'Drop a file here or click to choose'), h('span', { class: 'faint' }, 'YAML, JSON or CSV · up to 20 MB'));
   const paste = h('textarea', { name: 'paste', 'aria-label': 'Paste file contents', class: 'mono', placeholder: 'version: 1\norgs:\n  - name: …', spellcheck: 'false', rows: 6 });
   const pasteBox = h('details', { class: 'paste' }, h('summary', null, 'or paste the content'), paste,
     h('button', { class: 'btn small', type: 'button', onclick: () => { st.text = paste.value; st.name = ''; run(true); } }, 'Check'));
@@ -1694,10 +1694,33 @@ function openImport() {
       if (!e.problem?.items) { st.result = null; preview.replaceChildren(); err.replaceChildren(problemBox(e)); paintFile(); return; }
       res = e.problem; // 422: the import found errors (things changed since the dry run)
     }
+    if (res.total) { // a big file runs in the background; follow it
+      try { res = await followImport(res, dryRun, () => seq === st.seq); } catch (e) {
+        if (seq === st.seq) { preview.replaceChildren(); err.replaceChildren(problemBox(e)); paintFile(); }
+        return;
+      }
+      if (!res) return;
+    }
     if (seq !== st.seq) return;
     st.result = res;
     if (res.applied) { done(res); return; }
     paint();
+  };
+
+  // followImport shows the progress of a background import and returns its report.
+  const followImport = async (job, dryRun, wanted) => {
+    const bar = h('progress', { max: job.total, value: job.done, 'aria-label': 'Import progress' });
+    const text = h('div', { class: 'faint' });
+    if (wanted()) preview.replaceChildren(h('div', { class: 'imp-job', role: 'status' }, bar, text));
+    for (let failures = 0; job.status === 'running';) {
+      bar.value = job.done;
+      text.textContent = `${dryRun ? 'Checking' : 'Importing'} ${job.done.toLocaleString()} of ${job.total.toLocaleString()} resources. ${dryRun ? 'Nothing is written.' : 'It continues when you close this panel.'}`;
+      await new Promise((r) => setTimeout(r, 2000));
+      if (!wanted() || !preview.isConnected) return null; // the panel is closed or checks another file
+      try { job = await api('GET', `/v1/import/${job.id}`); failures = 0; } catch (e) { if (++failures === 5) throw e; }
+    }
+    if (!job.result) throw new Error(job.error);
+    return job.result;
   };
 
   const done = async (res) => {

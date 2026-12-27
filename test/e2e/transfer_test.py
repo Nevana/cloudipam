@@ -2,7 +2,7 @@
 
     python3 test/e2e/transfer_test.py http://127.0.0.1:18080 <admin password>
 """
-import csv, io, json, sys, urllib.error, urllib.parse, urllib.request
+import csv, io, json, sys, time, urllib.error, urllib.parse, urllib.request
 
 BASE, ADMIN_PW = sys.argv[1], sys.argv[2]
 ADMIN = "admin@cloudipam.local"
@@ -260,9 +260,40 @@ res = imp("viewer probes an invisible org", "kind,parent,name,cidr\nblock,corp.i
           token=alice_tok, content_type="text/csv", status=422)
 check("  reported like a missing parent", res["items"][0]["error"]["code"] == "NOT_FOUND", res)
 
-# ── size limit
-rows = "kind,parent,name,cidr\n" + "".join(f"block,acme.size,b{i},10.{i // 250}.{i % 250}.0/24\n" for i in range(1001))
-imp("1001 resources are refused before any work", rows, "dry_run=true", content_type="text/csv", status=400)
+# ── large imports run in the background
+def follow(job, token=None):
+    for _ in range(300):
+        s, b, _ = call("GET", f"/v1/import/{job['id']}", token=token or TOKEN)
+        if s != 200 or b["status"] != "running":
+            return b
+        time.sleep(0.2)
+    return b
+
+
+rows = lambda n, extra="": "kind,parent,name,cidr,hyperscaler\norg,,acme.size,,aws\n" + "".join(f"block,acme.size,b{i},10.{i // 250}.{i % 250}.0/24,\n" for i in range(n)) + extra
+res = imp("1000 resources are answered directly", rows(999), "dry_run=true", content_type="text/csv")
+check("  with the report", res["summary"] == {"create": 1000}, res.get("summary"))
+job = imp("a bigger dry run becomes a job", rows(1200), "dry_run=true", content_type="text/csv", status=202)
+check("  with an id and the size", job.get("total") == 1201 and job["status"] == "running" and job["dry_run"], job)
+job = follow(job)
+check("  succeeds with the usual report", job["status"] == "succeeded" and job["done"] == 1201 and job["result"]["summary"] == {"create": 1201}, str(job)[:300])
+job = follow(imp("a big file with one error", rows(1200, "block,acme.size,clash,10.0.0.0/25,\n"), content_type="text/csv", status=202))
+errors = [i for i in job["result"]["items"] if i["action"] == "error"]
+check("  fails and names the error", job["status"] == "failed" and [e["error"]["code"] for e in errors] == ["CIDR_OVERLAP"], errors)
+b = expect("  and wrote nothing", "GET", "/v1/orgs")
+check("  no such org", "acme.size" not in [o["name"] for o in b["items"]], b)
+job = follow(imp("the big import", rows(1200), content_type="text/csv", status=202))
+check("  applied", job["status"] == "succeeded" and job["result"]["applied"], str(job)[:300])
+b = next(o for o in expect("  the org is there", "GET", "/v1/orgs")["items"] if o["name"] == "acme.size")
+check("  with all blocks", b["block_count"] == 1200, b)
+expect("someone else cannot read the job", "GET", f"/v1/import/{job['id']}", status=404, code="NOT_FOUND", token=alice_tok)
+expect("an unknown job", "GET", "/v1/import/00000000-0000-0000-0000-000000000000", status=404, code="NOT_FOUND")
+job = imp("alice checks a big file", rows(1200), "dry_run=true", content_type="text/csv", status=202, token=alice_tok)
+check("  she reads her own job", follow(job, alice_tok)["result"]["summary"]["error"] == 1201, "")
+expect("  and so does a super admin", "GET", f"/v1/import/{job['id']}")
+s, b, _ = call("GET", f"/v1/import/{job['id']}", token="ipam_t_wrong")
+check(f"{'a job needs sign-in':58s} 401", s == 401, b)
+imp("more than 100,000 resources are refused", rows(100_000), "dry_run=true", content_type="text/csv", status=400)
 
 print(f"\n{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

@@ -95,6 +95,13 @@ check("search needs a text", rc == 2, (rc, err))
 rc, out, err = ctl("list", "subnetwork", "--stage", stage["id"])
 check("list subnetwork", rc == 0 and "app" in out, out)
 
+# ── a big import runs in the background, and the command waits for it
+rows = "kind,parent,name,cidr\n" + "".join(f"block,cli.acme,big{i},172.{i // 250}.{i % 250}.0/24\n" for i in range(1100))
+rc, out, err = ctl("import", "-f", "-", "--dry-run", stdin=rows)
+check("big import waits and prints the report", rc == 0 and "map[create:1100]" in out and "in the background" in err and "1100 of 1100" in err, (out[-200:], err))
+rc, out, err = ctl("import", "-f", "-", stdin=rows + "block,cli.acme,clash,172.0.0.0/25\n")
+check("a failed big import prints the errors and exits 1", rc == 1 and "clash" in out and "nothing was written" in err, (rc, out[-200:], err))
+
 # ── export round trip
 rc, out, err = ctl("export", "--org", org["id"], "-o", "json")
 check("export -o json", rc == 0 and json.loads(out)["orgs"][0]["name"] == "cli.acme", (out[:200], err))
