@@ -220,7 +220,7 @@ func (s *Service) Bootstrap(ctx context.Context, email, password string) error {
 	if password == "" {
 		password, generated = auth.RandomString(18), true
 	}
-	if err := auth.ValidatePassword(password); err != nil {
+	if err := auth.ValidatePasswordLength(password); err != nil {
 		return fmt.Errorf("IPAM_BOOTSTRAP_ADMIN_PASSWORD %v", err)
 	}
 	hash, err := auth.HashPassword(password)

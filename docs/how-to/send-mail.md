@@ -52,8 +52,13 @@ Under Admin → Users → **New user**, a super admin enters the email and keeps
 **Mail an invitation**. The user gets a link, chooses the password with it and
 signs in. Nobody else knows the password.
 
-- The link is valid for seven days and works once. The list shows who has not
-  accepted yet; **Invite again** mails a new link and ends the old one.
+- The link is valid for 24 hours and works once. Change the time under Admin →
+  Global settings → **Invitations valid**, or set it in the deployment (below).
+- The list shows who has not accepted yet; **Invite again** mails a new link and
+  ends the old one.
+- Until the user has set a password, nobody can sign in to the account. The
+  password must follow the [password
+  rules](../explanation/access-model.md#passwords).
 - If the mail server refuses the mail, no user is created and the dialog says
   why. A mail that bounces later is not noticed: check the address and invite
   again.
@@ -66,6 +71,17 @@ signs in. Nobody else knows the password.
 
 With the API, send `"invite": true` instead of a `password` to `POST
 /v1/iam/users`. `POST /v1/iam/users/{id}/invite` invites again.
+
+To set how long invitations are valid in the deployment, use the Helm chart:
+
+```yaml
+settings:
+  inviteValidHours: 48   # 1 to 720
+```
+
+Without Helm, put `{"invite_valid_hours": 48}` into
+[`IPAM_MANAGED_SETTINGS`](../reference/configuration.md). The field is then
+read-only in the UI. That variable also locks the settings under Integrations.
 
 ## Reset passwords
 

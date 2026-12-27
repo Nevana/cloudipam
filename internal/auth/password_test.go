@@ -8,13 +8,22 @@ import (
 
 func TestValidatePassword(t *testing.T) {
 	for pw, ok := range map[string]bool{
-		strings.Repeat("a", MinPasswordLength-1): false,
-		strings.Repeat("a", MinPasswordLength):   true,
-		strings.Repeat("a", 256):                 true,
-		strings.Repeat("a", 257):                 false,
+		"Short-pass1":                  false, // 11
+		"Longer-pass1":                 true,
+		"longer-pass1":                 true,  // no upper case
+		"längër-päss1":                 true,  // 12 characters, 16 bytes
+		"längër-pass":                  false, // 11 characters, 13 bytes
+		"longpassword":                 false, // one kind
+		"longpassword1":                false, // two kinds
+		"correct horse battery staple": true,
+		"change-me-on-first-login":     true, // the default of docker-compose.yml
+		strings.Repeat("a", 30):        false,
+		strings.Repeat("aA1-", 5):      false, // 4 different characters
+		strings.Repeat("abcdefgh", 32): true,  // 256
+		strings.Repeat("abcdefgh", 33): false,
 	} {
 		if err := ValidatePassword(pw); (err == nil) != ok {
-			t.Errorf("len %d: err = %v, want ok=%v", len(pw), err, ok)
+			t.Errorf("%q: err = %v, want ok=%v", pw, err, ok)
 		}
 	}
 }

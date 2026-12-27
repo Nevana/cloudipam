@@ -2331,8 +2331,9 @@ function settingsView() {
     protect: h('input', { type: 'checkbox', checked: s.protect_new_blocks }),
     mfa: h('input', { type: 'checkbox', checked: s.require_mfa_local_admins }),
     capacity: h('input', { type: 'number', min: 0, max: 3650, value: s.capacity_exhaustion_alert_days }),
+    invite: h('input', { type: 'number', min: 1, max: 720, value: s.invite_valid_hours }),
   };
-  const fieldOf = { warn: 'utilization_warning_threshold', crit: 'utilization_critical_threshold', interval: 'alert_eval_interval_seconds', retention: 'audit_retention_days', trash: 'trash_retention_days', protect: 'protect_new_blocks', mfa: 'require_mfa_local_admins', capacity: 'capacity_exhaustion_alert_days' };
+  const fieldOf = { warn: 'utilization_warning_threshold', crit: 'utilization_critical_threshold', interval: 'alert_eval_interval_seconds', retention: 'audit_retention_days', trash: 'trash_retention_days', protect: 'protect_new_blocks', mfa: 'require_mfa_local_admins', capacity: 'capacity_exhaustion_alert_days', invite: 'invite_valid_hours' };
   for (const [key, el] of Object.entries(f)) { el.name = key; el.readOnly = isManaged(fieldOf[key]); if (el.type === 'checkbox') el.disabled = el.readOnly; }
   const err = h('div');
   const row = (label, el, help) => h('div', { class: 'field' }, labelFor(el, label), h('div', { class: 'ctl' }, el, h('div', { class: 'help' }, managedHelp(el.readOnly, help))));
@@ -2351,6 +2352,7 @@ function settingsView() {
           require_mfa_local_admins: f.mfa.checked,
           trash_retention_days: Number(f.trash.value),
           capacity_exhaustion_alert_days: Number(f.capacity.value),
+          invite_valid_hours: Number(f.invite.value),
         }, { rev: s.revision });
         await loadCatalogs();
         toast('Global settings saved');
@@ -2367,6 +2369,7 @@ function settingsView() {
   row('Forecast alert', f.capacity, 'days: raise IpamCapacityExhaustionSoon when a block or stage is forecast to be full within this time; 0 = off'),
   h('div', { class: 'field' }, labelFor(f.protect, 'Protect new blocks'), h('div', { class: 'ctl' }, h('label', { class: 'check' }, f.protect, 'on'), h('div', { class: 'help' }, managedHelp(f.protect.disabled, 'new blocks refuse deletion until protection is turned off; a create can override it')))),
   h('div', { class: 'field' }, labelFor(f.mfa, 'Require MFA'), h('div', { class: 'ctl' }, h('label', { class: 'check' }, f.mfa, 'on'), h('div', { class: 'help' }, managedHelp(f.mfa.disabled, 'local super admins must set up an authenticator before they can use anything else')))),
+  row('Invitations valid', f.invite, 'hours a new user has to set a password with the mailed link, 1 to 720'),
   row('Keep deleted', f.trash, 'days a deleted org, block or stage can be restored from the Trash in Activity; 0 deletes at once'),
   row('Keep history', f.retention, 'days to keep audit events; 0 keeps them forever. Waits for every enabled log export (Integrations)'),
   defaultDashboardRow(err),
@@ -2817,7 +2820,7 @@ function passwordPanel() {
   const err = h('div');
   return h('div', null,
     h('div', { class: 'field' }, labelFor(cur, 'current password'), h('div', { class: 'ctl' }, cur)),
-    h('div', { class: 'field' }, labelFor(next, 'new password'), h('div', { class: 'ctl' }, next), h('div', { class: 'help' }, 'At least 12 characters.')),
+    h('div', { class: 'field' }, labelFor(next, 'new password'), h('div', { class: 'ctl' }, next), h('div', { class: 'help' }, PASSWORD_RULE)),
     err,
     h('button', { class: 'btn primary', onclick: async () => {
       try {
@@ -3097,6 +3100,9 @@ async function openAccessPanel(res, pol, save, p) {
 
 // ── Admin: users, groups, identity providers, global access ──
 
+const PASSWORD_RULE = 'At least 12 characters, with three of these: lower case, upper case, digits, other characters. From 20 characters on, any mix will do.';
+const hoursText = (n) => (n === 1 ? '1 hour' : n > 24 && n % 24 === 0 ? `${n / 24} days` : `${n} hours`);
+
 async function renderUsers(el) {
   const [page, providers, signIn] = await Promise.all([api('GET', '/v1/iam/users?limit=500'), api('GET', '/v1/iam/identity-providers'), api('GET', '/v1/auth/providers')]);
   const canInvite = signIn.items.some((p) => p.password_reset); // local sign-in is on and the server sends mail
@@ -3131,7 +3137,7 @@ async function renderUsers(el) {
             { key: 'display_name', label: 'display name', value: u.display_name },
             { key: 'is_super_admin', label: 'super admin', type: 'checkbox', value: u.is_super_admin },
             { key: 'disabled', label: 'disabled', type: 'checkbox', value: u.disabled, help: 'Disabling signs the user out everywhere.' },
-            u.provider === 'local' ? { key: 'password', label: 'new password', type: 'password', help: 'Leave empty to keep the current password.' } : null,
+            u.provider === 'local' ? { key: 'password', label: 'new password', type: 'password', help: `Leave empty to keep the current password. ${PASSWORD_RULE}` } : null,
           ].filter(Boolean),
           submit: async (v) => {
             const patch = {};
@@ -3160,9 +3166,9 @@ async function renderUsers(el) {
             { key: 'provider', label: 'signs in with', type: 'select', value: 'local', options: providers.items.map((p) => ({ value: p.id, label: p.display_name })), onchange: canInvite ? fitNewUser : null },
             { key: 'email', label: 'email', required: true },
             { key: 'display_name', label: 'display name' },
-            canInvite ? { key: 'first', label: 'first password', type: 'select', value: 'invite', onchange: fitNewUser, help: 'An invitation mails a link that is valid for 7 days. The user sets the password with it.',
+            canInvite ? { key: 'first', label: 'first password', type: 'select', value: 'invite', onchange: fitNewUser, help: `An invitation mails a link that is valid for ${hoursText(S.settings.invite_valid_hours)}. The user sets the password with it.`,
               options: [{ value: 'invite', label: 'Mail an invitation' }, { value: 'password', label: 'Set a password now' }] } : null,
-            { key: 'password', label: 'password', type: 'password', help: 'Local users only, at least 12 characters. Federated users are linked when they first sign in.' },
+            { key: 'password', label: 'password', type: 'password', help: `Local users only. ${PASSWORD_RULE} Federated users are linked when they first sign in.` },
             { key: 'is_super_admin', label: 'super admin', type: 'checkbox' },
           ].filter(Boolean),
           submit: async (v) => {
@@ -5651,8 +5657,7 @@ async function boot() {
     history.replaceState(null, '', location.pathname);
     await showLogin();
     loginStep('reset-form', invited ? 'Welcome to cloudipam' : 'Set a new password');
-    $('#reset-help').textContent = invited ? 'Choose a password with at least 12 characters. Then sign in with it.'
-      : 'At least 12 characters. This signs you out everywhere and revokes your API tokens.';
+    $('#reset-help').textContent = `${PASSWORD_RULE} ${invited ? 'Then sign in with it.' : 'This signs you out everywhere and revokes your API tokens.'}`;
     return;
   }
   if (!(await loadMe()) || loginError) { showLogin(loginError); return; }

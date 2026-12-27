@@ -63,12 +63,18 @@ func TestInviteByMail(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if left := time.Until(*u.InviteExpiresAt); u.HasPassword || left < inviteTTL-time.Minute || left > inviteTTL {
+	if left := time.Until(*u.InviteExpiresAt); u.HasPassword || left < 24*time.Hour-time.Minute || left > 24*time.Hour {
 		t.Errorf("invited user: %+v", u)
 	}
 	first := token()
-	if _, err := s.InviteUser(admin, u.ID); err != nil {
+	if _, err := pool.Exec(bg, `UPDATE ipam.settings SET invite_valid_hours = 72`); err != nil {
 		t.Fatal(err)
+	}
+	if u, err = s.InviteUser(admin, u.ID); err != nil {
+		t.Fatal(err)
+	}
+	if left := time.Until(*u.InviteExpiresAt); left < 72*time.Hour-time.Minute || left > 72*time.Hour {
+		t.Errorf("the setting does not count: %s left", left)
 	}
 	second := token()
 	if err := confirm(first); !domain.IsCode(err, domain.CodeUnauthenticated) {
@@ -95,6 +101,12 @@ func TestInviteByMail(t *testing.T) {
 	}
 	if n := count(`SELECT count(*) FROM ipam.audit_log WHERE op = 'PASSWORD_RESET' AND new_row ->> 'invitation' = 'true'`); n != 1 {
 		t.Errorf("accepted invitations in the audit log: %d", n)
+	}
+
+	for n, want := range map[int]string{1: "1 hour", 24: "24 hours", 36: "36 hours", 72: "3 days"} {
+		if got := hoursText(n); got != want {
+			t.Errorf("hoursText(%d) = %q, want %q", n, got, want)
+		}
 	}
 
 	// Links die with the invitation.

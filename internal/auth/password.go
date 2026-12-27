@@ -11,6 +11,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"golang.org/x/crypto/argon2"
 )
@@ -24,6 +26,8 @@ const (
 	argonSaltLen = 16
 
 	MinPasswordLength = 12
+	// From this length on a password may be a passphrase of one kind of character.
+	passphraseLength = 20
 )
 
 // hashSlots caps concurrent argon2 runs: each takes 19 MiB, so unbounded
@@ -80,9 +84,39 @@ func VerifyPassword(hash, password string) bool {
 	return subtle.ConstantTimeCompare(got, want) == 1
 }
 
-// ValidatePassword enforces the local password policy.
+// ValidatePassword enforces the policy for passwords that people choose.
 func ValidatePassword(pw string) error {
-	if len(pw) < MinPasswordLength {
+	if err := ValidatePasswordLength(pw); err != nil {
+		return err
+	}
+	var lower, upper, digit, other int
+	seen := map[rune]bool{}
+	for _, r := range pw {
+		seen[r] = true
+		switch {
+		case unicode.IsLower(r):
+			lower = 1
+		case unicode.IsUpper(r):
+			upper = 1
+		case unicode.IsDigit(r):
+			digit = 1
+		default:
+			other = 1
+		}
+	}
+	if len(seen) < 5 {
+		return errors.New("must have at least 5 different characters")
+	}
+	if utf8.RuneCountInString(pw) < passphraseLength && lower+upper+digit+other < 3 {
+		return fmt.Errorf("must mix three of lower case, upper case, digits and other characters, or have at least %d characters", passphraseLength)
+	}
+	return nil
+}
+
+// ValidatePasswordLength is all that is asked of the bootstrap password: an
+// operator sets it, often from a generator, and a refusal would stop the server.
+func ValidatePasswordLength(pw string) error {
+	if utf8.RuneCountInString(pw) < MinPasswordLength {
 		return fmt.Errorf("must be at least %d characters", MinPasswordLength)
 	}
 	if len(pw) > 256 {

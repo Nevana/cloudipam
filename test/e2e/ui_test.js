@@ -891,6 +891,7 @@ async function openStatus(p) {
   await page.click('#admin-body button:has-text("New user")');
   const pwRow = page.locator('#modal .field:has([name=password])');
   check('inviting is the default and hides the password', (await page.locator('#modal select[name=first]').inputValue()) === 'invite' && await pwRow.isHidden());
+  check('  and says how long the link works', /valid for 24 hours/.test(await page.locator('#modal .field:has([name=first]) .help').textContent()));
   await page.selectOption('#modal select[name=first]', 'password');
   check('  setting a password shows it', await pwRow.isVisible());
   await page.selectOption('#modal select[name=first]', 'invite');
@@ -918,6 +919,7 @@ async function openStatus(p) {
   await ip.waitForSelector('#reset-form:not([hidden])');
   check('the link welcomes the user', (await ip.locator('.login-card h1').textContent()) === 'Welcome to cloudipam' && !ip.url().includes('ipam_r_'));
   await ip.screenshot({ path: `${OUT}/20-welcome.png` });
+  check('  and names the password rule', /At least 12 characters, with three of these/.test(await ip.locator('#reset-help').textContent()));
   await ip.fill('#reset-form input[name=new_password]', 'invited-ui-password-1');
   await ip.click('#reset-form button[type=submit]');
   await ip.waitForSelector('#login-note:not([hidden])');

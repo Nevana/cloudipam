@@ -12,9 +12,6 @@ import (
 	"github.com/Nevana/cloudipam/internal/repository/postgres"
 )
 
-// inviteTTL is longer than resetTTL: nobody waits for an invitation.
-const inviteTTL = 7 * 24 * time.Hour
-
 // inviteReady fails unless this server can invite local users by mail.
 func (s *Service) inviteReady(ctx context.Context) error {
 	if s.mailer == nil {
@@ -71,7 +68,11 @@ func (s *Service) sendInvite(ctx context.Context, r *postgres.Repo, id, email st
 	if err != nil {
 		return err
 	}
-	expires := time.Now().Add(inviteTTL)
+	settings, err := r.GetSettings(ctx, false)
+	if err != nil {
+		return err
+	}
+	expires := time.Now().Add(time.Duration(settings.InviteValidHours) * time.Hour)
 	if err := r.StartInvite(ctx, id, expires); err != nil {
 		return err
 	}
@@ -81,10 +82,21 @@ func (s *Service) sendInvite(ctx context.Context, r *postgres.Repo, id, email st
 	// The token sits in the fragment for the same reason as in sendReset.
 	if _, err := s.mailer.Send(ctx, ipammail.Message{To: []string{email}, Subject: "You are invited to cloudipam", Text: fmt.Sprintf(
 		"%s invited you to cloudipam, which manages the IP addresses of your networks.\n\n"+
-			"Choose a password within 7 days:\n%s/#invite=%s\n\n"+
+			"Choose a password within %s:\n%s/#invite=%s\n\n"+
 			"Then sign in with this email address: %s\n"+
-			"If you did not expect this mail, ignore it.\n", p.Email, s.publicURL, token, email)}); err != nil {
+			"If you did not expect this mail, ignore it.\n", p.Email, hoursText(settings.InviteValidHours), s.publicURL, token, email)}); err != nil {
 		return domain.Errorf(domain.CodeUnavailable, "the invitation could not be mailed: %v", err)
 	}
 	return nil
+}
+
+// hoursText says 36 as "36 hours" and 48 as "2 days".
+func hoursText(n int) string {
+	switch {
+	case n == 1:
+		return "1 hour"
+	case n > 24 && n%24 == 0:
+		return fmt.Sprintf("%d days", n/24)
+	}
+	return fmt.Sprintf("%d hours", n)
 }

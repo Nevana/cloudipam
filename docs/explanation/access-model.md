@@ -26,6 +26,15 @@ database constraint trigger refuses to demote, disable or delete the last one
 mail](../how-to/send-mail.md#reset-passwords) or with `ipamd reset-password
 <email>`.
 
+## Passwords
+
+Passwords of local users have 12 to 256 characters, at least 5 of them
+different. Below 20 characters they also need three of these four: lower case
+letters, upper case letters, digits, other characters. A longer passphrase needs
+no mix. The rules apply whenever a password is set; existing passwords keep
+working. For the first admin's password from the deployment
+(`IPAM_BOOTSTRAP_ADMIN_PASSWORD`) only the length counts.
+
 ## Login throttling
 
 Failed local sign-ins are counted in the database (`ipam.login_failures`, keyed
