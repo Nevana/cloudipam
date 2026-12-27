@@ -137,13 +137,13 @@ tags:
       (`ImportDocument`); CSV has one row per resource:
 
       ```
-      kind,parent,name,cidr,prefix_length,type,region,cloud_ref,display_name,hyperscaler,description,labels,members
-      org,,eu.region.acme,,,,,,ACME EU,gcp,,team=net,
-      block,eu.region.acme,core,10.0.0.0/12,,,,,,,,,
-      stage,eu.region.acme/core,prod,10.0.0.0/14,,,,,,,,,
-      subnetwork,eu.region.acme/core/prod,web,,24,internal,europe-west3,,,,,,
-      secondary_range,eu.region.acme/core/prod/web,pods,10.4.0.0/16,,pods,,,,,,,
-      binding,eu.region.acme/core,roles/ipam.viewer,,,,,,,,,,user:alice@acme.test;group:netops
+      kind,parent,name,cidr,prefix_length,type,region,cloud_ref,display_name,hyperscaler,description,labels,deletion_protection,members
+      org,,eu.region.acme,,,,,,ACME EU,gcp,,team=net,true,
+      block,eu.region.acme,core,10.0.0.0/12,,,,,,,,,true,
+      stage,eu.region.acme/core,prod,10.0.0.0/14,,,,,,,,,,
+      subnetwork,eu.region.acme/core/prod,web,,24,internal,europe-west3,,,,,,,
+      secondary_range,eu.region.acme/core/prod/web,pods,10.4.0.0/16,,pods,,,,,,,,
+      binding,eu.region.acme/core,roles/ipam.viewer,,,,,,,,,,,user:alice@acme.test;group:netops
       ```
 
       Any subset of the columns works in any order (`kind` and `name` are
@@ -1090,6 +1090,8 @@ paths:
         Bindings (`iam` in YAML/JSON, `binding` rows in CSV) are ignored
         unless `include_iam=true`; then their members are added to the role
         (never removed), which needs `ipam.iam.setPolicy` on the resource.
+        Changing `deletion_protection` of an existing resource needs the
+        permission to delete it, as in a `PATCH`.
         Users are named by email, groups by name; an id works for either.
 
         `dry_run=true` does all of this and rolls back: the report is exactly
@@ -4815,6 +4817,7 @@ components:
               hyperscaler: { $ref: '#/components/schemas/Slug' }
               description: { $ref: '#/components/schemas/Description' }
               labels: { $ref: '#/components/schemas/Labels' }
+              deletion_protection: { type: boolean, description: 'Left out: off for a new resource.' }
               iam: { $ref: '#/components/schemas/ImportBindings' }
               blocks:
                 type: array
@@ -4826,6 +4829,7 @@ components:
                     cidr: { $ref: '#/components/schemas/Cidr' }
                     description: { $ref: '#/components/schemas/Description' }
                     labels: { $ref: '#/components/schemas/Labels' }
+                    deletion_protection: { type: boolean, description: 'Left out: the Protect new blocks setting for a new block.' }
                     iam: { $ref: '#/components/schemas/ImportBindings' }
                     stages:
                       type: array
@@ -4839,6 +4843,7 @@ components:
                           prefix_length: { $ref: '#/components/schemas/PrefixLength' }
                           description: { $ref: '#/components/schemas/Description' }
                           labels: { $ref: '#/components/schemas/Labels' }
+                          deletion_protection: { type: boolean, description: 'Left out: off for a new resource.' }
                           iam: { $ref: '#/components/schemas/ImportBindings' }
                           subnetworks:
                             type: array

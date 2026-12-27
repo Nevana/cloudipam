@@ -19,9 +19,11 @@ orgs:
     blocks:
       - name: core
         cidr: 10.0.0.0/12
+        deletion_protection: true
         stages:
           - stage_type: prod
             cidr: 10.0.0.0/14
+            deletion_protection: false
             subnetworks:
               - name: gke-a
                 subnet_type: gke
@@ -31,13 +33,13 @@ orgs:
                   - {name: pods, kind: pods, cidr: 10.4.0.0/16}
 `
 
-const sampleCSV = `kind,parent,name,cidr,prefix_length,type,region,cloud_ref,display_name,hyperscaler,description,labels,members
-org,,eu.region.acme,,,,,,,gcp,,,
-binding,eu.region.acme,roles/ipam.viewer,,,,,,,,,,group:netops
-block,eu.region.acme,core,10.0.0.0/12,,,,,,,,,
-stage,eu.region.acme/core,prod,10.0.0.0/14,,,,,,,,,
-subnetwork,eu.region.acme/core/prod,gke-a,,20,gke,,,,,,team=platform,
-secondary_range,eu.region.acme/core/prod/gke-a,pods,10.4.0.0/16,,pods,,,,,,,
+const sampleCSV = `kind,parent,name,cidr,prefix_length,type,region,cloud_ref,display_name,hyperscaler,description,labels,deletion_protection,members
+org,,eu.region.acme,,,,,,,gcp,,,,
+binding,eu.region.acme,roles/ipam.viewer,,,,,,,,,,,group:netops
+block,eu.region.acme,core,10.0.0.0/12,,,,,,,,,TRUE,
+stage,eu.region.acme/core,prod,10.0.0.0/14,,,,,,,,,false,
+subnetwork,eu.region.acme/core/prod,gke-a,,20,gke,,,,,,team=platform,,
+secondary_range,eu.region.acme/core/prod/gke-a,pods,10.4.0.0/16,,pods,,,,,,,,
 `
 
 func ptr[T any](v T) *T { return &v }
@@ -71,16 +73,16 @@ func TestFormatsAgree(t *testing.T) {
 		}
 	}
 	sub := fromYAML[4]
-	if sub.Line != 15 || *sub.PrefixLength != 20 || *sub.Type != "gke" || sub.Labels["team"] != "platform" ||
+	if sub.Line != 17 || *sub.PrefixLength != 20 || *sub.Type != "gke" || sub.Labels["team"] != "platform" ||
 		PathString(sub.Path) != "eu.region.acme/core/prod/gke-a" {
 		t.Errorf("subnetwork item: %+v", sub)
 	}
 }
 
 func TestRoundTrip(t *testing.T) {
-	doc := &Document{Version: 1, Orgs: []*Org{{Name: "corp.internal", Hyperscaler: ptr("aws"), Description: ptr("a, \"quoted\" text"),
+	doc := &Document{Version: 1, Orgs: []*Org{{Name: "corp.internal", Hyperscaler: ptr("aws"), DeletionProtection: ptr(true), Description: ptr("a, \"quoted\" text"),
 		IAM: []*Binding{{Role: "roles/ipam.owner", Members: []string{"user:a@corp.example", "group:ops"}}},
-		Blocks: []*Block{{Name: "b1", CIDR: ptr("10.0.0.0/8"), Labels: domain.Labels{"a": "1", "b": "2"},
+		Blocks: []*Block{{Name: "b1", CIDR: ptr("10.0.0.0/8"), DeletionProtection: ptr(false), Labels: domain.Labels{"a": "1", "b": "2"},
 			Stages: []*Stage{{StageType: "dev", CIDR: ptr("10.0.0.0/16"),
 				Subnetworks: []*Subnetwork{{Name: "s1", SubnetType: ptr("vpc"), CIDR: ptr("10.0.0.0/24"), Region: ptr("eu-central-1"),
 					SecondaryRanges: []*SecondaryRange{{Name: "svc", Kind: ptr("services"), CIDR: ptr("10.0.1.0/24")}}}}}}}}}}}

@@ -19,6 +19,7 @@ orgs:
     blocks:
       - name: core
         cidr: 10.0.0.0/12
+        deletion_protection: true
         stages:
           - stage_type: prod
             cidr: 10.0.0.0/14
@@ -45,9 +46,6 @@ subnetwork,eu.region.acme/core/prod,web,,24,internal,team=platform
 
 ## Behaviour
 
-The file format carries no deletion protection. Blocks an import creates follow
-Global settings → *Protect new blocks*.
-
 - **Size:** at most 5 MB and 1,000 resources per file. A larger import would
   not finish inside the 30 s write timeout (measured: 9 s for 1,000 resources
   that allocate by `prefix_length`, 25 s for 2,000, 98 s for 5,000). Split a
@@ -62,6 +60,10 @@ Global settings → *Protect new blocks*.
 - **Existing resources:** they are skipped and reported with the fields that
   differ. `?on_existing=update` writes those fields instead. Fields the file
   leaves out are kept, and nothing is ever deleted.
+- **Deletion protection:** exports carry `deletion_protection` for orgs, blocks
+  and stages. When a file leaves it out, new blocks follow Global settings →
+  *Protect new blocks* and new orgs and stages are unprotected. Changing it on an
+  existing resource needs the permission to delete that resource.
 - **Bindings:** ignored unless `?include_iam=true`. Even then they only add
   members, never remove any.
 - **Export:** `GET /v1/export?resource_kind=stage&resource_id=…&format=csv`

@@ -121,3 +121,57 @@ func TestImportRollsBackOnAnyError(t *testing.T) {
 		t.Error("the valid org must not survive a failed import")
 	}
 }
+
+func TestImportKeepsDeletionProtection(t *testing.T) {
+	ctx := context.Background()
+	src := newTestService(t)
+	org, blk, stg := tree(t, src)
+	on, off := domain.Optional[bool]{Set: true, Value: true}, domain.Optional[bool]{Set: true}
+	if _, err := src.UpdateOrg(ctx, org.ID, 0, domain.OrgUpdate{DeletionProtection: on}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := src.UpdateBlock(ctx, blk.ID, 0, domain.BlockUpdate{DeletionProtection: off}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := src.UpdateStage(ctx, stg.ID, 0, domain.StageUpdate{DeletionProtection: on}); err != nil {
+		t.Fatal(err)
+	}
+	doc, err := src.Export(ctx, domain.LevelRoot, "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, format := range transfer.Formats {
+		file, err := transfer.Encode(format, doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		items, err := transfer.Parse(format, file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		dst := newTestService(t) // protects new blocks, so false has to come from the file
+		if res, err := dst.Import(ctx, format, items, domain.ImportOptions{}); err != nil || !res.Applied {
+			t.Fatalf("%s: %+v, %v", format, res, err)
+		}
+		got, err := dst.Export(ctx, domain.LevelRoot, "", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		o := got.Orgs[0]
+		if b := o.Blocks[0]; !*o.DeletionProtection || *b.DeletionProtection || !*b.Stages[0].DeletionProtection {
+			t.Errorf("%s: protection of org, block and stage must be true, false, true", format)
+		}
+
+		// The report names the field; only an update writes it.
+		no := false
+		change := []transfer.Item{{Line: 1, Level: domain.LevelOrg, Path: []string{"corp"}, DeletionProtection: &no}}
+		res, err := dst.Import(ctx, format, change, domain.ImportOptions{Update: true, DryRun: true})
+		if err != nil || res.Items[0].Action != domain.ImportUpdate || len(res.Items[0].Changes) != 1 || res.Items[0].Changes[0] != "deletion_protection" {
+			t.Errorf("%s: dry run %+v, %v", format, res, err)
+		}
+		change[0].DeletionProtection = nil
+		if res, err = dst.Import(ctx, format, change, domain.ImportOptions{Update: true}); err != nil || res.Items[0].Action != domain.ImportUnchanged {
+			t.Errorf("%s: a file without the field must change nothing: %+v, %v", format, res, err)
+		}
+	}
+}

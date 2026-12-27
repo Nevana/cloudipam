@@ -221,6 +221,27 @@ check("  everything created again", res.get("applied") and set(res["summary"]) =
 s, again, _ = export("format=json&include_iam=true")
 check("  export after the round trip is identical", again == full, json.dumps(again)[:300])
 
+# ── deletion protection: in the file, and changed only by those who may delete
+expect("custom role: update blocks, not delete them", "POST", "/v1/iam/roles", {"name": "updater", "title": "Updater",
+       "permissions": ["ipam.orgs.get", "ipam.blocks.get", "ipam.blocks.update"]}, 201)
+PROTECT = "kind,parent,name,description,deletion_protection\nblock,eu.region.acme,core,%s,%s\n"
+res = imp("protect the block", PROTECT % ("kept", "true"), "on_existing=update", content_type="text/csv")
+check("  listed as a change", res["items"][0]["changes"] == ["description", "deletion_protection"], res)
+s, text, _ = export("format=csv")
+check("  the CSV export carries it", "deletion_protection" in text and ",true" in text, text[:300])
+carol = expect("create carol", "POST", "/v1/iam/users", {"email": "carol@acme.test", "password": "carol-password-1"}, 201)
+IAM = """{"version": 1, "orgs": [{"name": "eu.region.acme", "iam": [{"role": "roles/custom.updater", "members": ["user:carol@acme.test"]}]}]}"""
+imp("grant carol the role", IAM, "include_iam=true", content_type="application/json")
+s, _, h = call("POST", "/v1/auth/login", {"email": "carol@acme.test", "password": "carol-password-1"})
+req = urllib.request.Request(BASE + "/v1/iam/tokens", data=b'{"name":"c"}', method="POST")
+req.add_header("Content-Type", "application/json")
+req.add_header("Cookie", h.get("set-cookie", "").split(";")[0])
+carol_tok = json.loads(urllib.request.urlopen(req).read())["token"]
+imp("she may change the description", PROTECT % ("by carol", "true"), "on_existing=update", token=carol_tok, content_type="text/csv")
+res = imp("but not the protection", PROTECT % ("by carol", "false"), "on_existing=update", token=carol_tok, content_type="text/csv", status=422)
+check("  permission denied", res["items"][0]["error"]["code"] == "PERMISSION_DENIED", res)
+imp("admin removes the protection", PROTECT % ("by carol", "false"), "on_existing=update", content_type="text/csv")
+
 # ── a viewer can export but not import
 alice_tok = None
 s, _, h = call("POST", "/v1/auth/login", {"email": "alice@acme.test", "password": "alice-password-1"})
