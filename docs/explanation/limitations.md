@@ -17,7 +17,7 @@ has limits.
   log reaches back). Orgs and subnetworks have none.
 - **Webhooks.** Delivery is at least once. The 24 hour give-up clock restarts
   when the leader changes, and a webhook cannot use an HTTP proxy.
-- **Mail.** Plain text in English, one mail per event, no digest. A password
+- **Mail.** Plain text in English. A password
   reset mail is tried once; if it fails, the user asks again. Invitations go to
   local users only, one at a time. SMTP servers that
   accept only OAuth (XOAUTH2) are not supported.

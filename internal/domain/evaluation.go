@@ -33,8 +33,15 @@ type EvaluationInput struct {
 	Rows            []CapacityRow
 	SubnetAllocated map[[2]string]*big.Int // (org, block) → addresses held by subnetworks
 	Counts          map[Level]int
-	CrossOrg        []CrossOrgOverlap
+	SharedBlocks    []OverlapNode // blocks that overlap a block of another org
 	Silences        []SilenceRule // active ones only
+}
+
+// AlertEvent is an alert that starts, ends or changes its silence. Op is
+// ALERT_FIRING, ALERT_RESOLVED, ALERT_SILENCED or ALERT_UNSILENCED.
+type AlertEvent struct {
+	Op    string
+	Alert Alert
 }
 
 // EvaluationResult is one evaluator run on this replica. Alerts, gauges and
@@ -47,7 +54,6 @@ type EvaluationResult struct {
 	ReplicaName string    // hostname; super admins only
 	Interval    time.Duration
 	Rows        []CapacityRow
-	Overlaps    []CrossOrgOverlap
 	Alerts      []Alert // with scope, sorted by fingerprint
 	LastError   string  // "" until a run fails
 	LastErrorAt time.Time
@@ -58,19 +64,11 @@ func (r *EvaluationResult) LastRunFailed() bool {
 	return !r.LastErrorAt.IsZero() && r.LastErrorAt.After(r.EvaluatedAt)
 }
 
-// CrossOrgOverlap is one pair of overlapping blocks in different orgs,
-// reported once with the lower block id as side A.
-type CrossOrgOverlap struct {
-	PathA, PathB        NodePath
-	OrgA, BlockA, CIDRA string
-	OrgB, BlockB, CIDRB string
-}
-
-// AlertScope is what an alert is about: the node at Level/Path, and for a
-// cross-org overlap also the other block (side B).
+// AlertScope is what an alert is about: the node at Level/Path, and for an
+// overlap every node of the group, widest range first.
 type AlertScope struct {
-	Level                           Level
-	Path                            NodePath
-	Other                           *NodePath
-	OtherOrg, OtherBlock, OtherCIDR string
+	Level  Level
+	Path   NodePath
+	Nodes  []OverlapNode
+	Hidden bool // the group has nodes the reader may not see
 }

@@ -195,10 +195,10 @@ func TestStatusOrgLinesPerFamily(t *testing.T) {
 	}
 }
 
-func TestStatusMergedOverlapCountsOnce(t *testing.T) {
+func TestStatusCountsRedactedOverlaps(t *testing.T) {
 	_, st := statusFor(t, caller{rows: []postgres.AccessRow{grant(domain.LevelOrg, pZ, viewer)}}, statusResult())
-	if c := st.Alerts.Counts; len(st.Alerts.Items) != 1 || c.Warning != 1 || c.Critical != 0 {
-		t.Fatalf("zeta owner: %d items, counts %+v; want the two redacted overlaps merged into one warning", len(st.Alerts.Items), c)
+	if c := st.Alerts.Counts; len(st.Alerts.Items) != 2 || c.Warning != 2 || c.Critical != 0 {
+		t.Fatalf("zeta owner: %d items, counts %+v; want one warning for each of the two ranges", len(st.Alerts.Items), c)
 	}
 }
 
@@ -291,7 +291,7 @@ func TestStatusOrgFilter(t *testing.T) {
 		{"super admin, zeta", caller{super: true}, "Z", []string{"zeta"}, []string{"Y"}, 2},
 		{"acme owner, acme", caller{rows: []postgres.AccessRow{grant(domain.LevelOrg, pA, viewer)}}, "A", []string{"acme"}, []string{"B", "C", "S1", "S2"}, 5},
 		{"acme owner, zeta", caller{rows: []postgres.AccessRow{grant(domain.LevelOrg, pA, viewer)}}, "Z", []string{}, []string{}, 0},
-		{"zeta owner, zeta", caller{rows: []postgres.AccessRow{grant(domain.LevelOrg, pZ, viewer)}}, "Z", []string{"zeta"}, []string{"Y"}, 1},
+		{"zeta owner, zeta", caller{rows: []postgres.AccessRow{grant(domain.LevelOrg, pZ, viewer)}}, "Z", []string{"zeta"}, []string{"Y"}, 2},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

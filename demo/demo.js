@@ -217,7 +217,7 @@
       return { path, level: kind, capacity: c };
     })).filter(mine);
     const split = (pick) => ({ ipv4: pick(entries.filter((e) => e.capacity.family === 'ipv4')), ipv6: pick(entries.filter((e) => e.capacity.family === 'ipv6')) });
-    const act = alerts().filter((a) => !orgId || a.labels.org === find('org', orgId)?.name);
+    const act = alerts().filter((a) => { const org = orgId && find('org', orgId)?.name; return !orgId || a.labels.org === org || a.nodes?.some((n) => n.org === org); });
     const count = (sev) => act.filter((a) => a.labels.severity === sev).length;
     return {
       evaluation: { ...base.evaluation, as_of: now, evaluated_at: now },
@@ -351,7 +351,7 @@
   }
 
   // ── Routing ──
-  function answer(method, u, body) { // → [status, body]
+  function answer(method, u, body) { // → [status, body, headers]
     const p = u.pathname, q = u.searchParams, full = p + u.search;
     if (method === 'POST') {
       if (p === '/v1/auth/login') return [200, D.get['/v1/auth/session']];
@@ -421,7 +421,11 @@
       if (!e) throw notInDemo();
       return [200, e];
     }
-    if (p === '/v1/alerts') return [200, q.get('silenced') === 'only' ? [] : alerts()];
+    if (p === '/v1/alerts') {
+      const all = q.get('silenced') === 'only' ? [] : alerts(), from = +q.get('offset') || 0;
+      return [200, all.slice(from, from + (+q.get('limit') || all.length)),
+        { 'X-Total-Count': String(all.length), 'X-Critical-Count': String(all.filter((a) => a.labels.severity === 'critical').length) }];
+    }
     if (p === '/v1/status') return [200, status(q.get('org_id'))];
     if (p === '/v1/trash') return [200, { items: [] }];
     if (p === '/v1/iam/policy' && q.get('resource_kind') !== 'root') {
@@ -440,14 +444,14 @@
     if (!/^\/(v1\/|readyz)/.test(to)) return realFetch(input, init);
     await ready;
     const method = init.method || 'GET';
-    let status, body;
+    let status, body, extra;
     try {
-      [status, body] = answer(method, new URL(to, location.origin), init.body ? JSON.parse(init.body) : undefined);
+      [status, body, extra] = answer(method, new URL(to, location.origin), init.body ? JSON.parse(init.body) : undefined);
     } catch (e) {
       if (!(e instanceof Problem)) { console.error('demo backend', method, to, e); e = new Problem(500, 'INTERNAL', 'Internal error', 'the demo could not answer this'); }
       [status, body] = [e.body.status, e.body];
     }
     // A copy, so the page never holds the demo's own objects.
-    return new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+    return new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...extra } });
   };
 })();

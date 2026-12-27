@@ -1497,6 +1497,36 @@ async function openStatus(p) {
     check('the node page shows the silence next to its figures', /silenced until/.test(await p2.locator('#detail .silence-hint').first().textContent()));
   }
 
+  // ── one alert per overlapping range, with its blocks; accepted ranges in the global settings
+  const shared = await p2.evaluate(async () => {
+    const post = (path, body) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
+    for (const n of ['one', 'two', 'three']) {
+      const org = await post('/v1/orgs', { name: `shared-${n}.acme`, hyperscaler: 'aws' });
+      await post(`/v1/orgs/${org.id}/blocks`, { name: 'default', cidr: '172.31.0.0/16' });
+    }
+    for (let i = 0; i < 40; i++) {
+      const hit = (await (await fetch('/v1/alerts')).json()).filter((a) => a.labels.cidr === '172.31.0.0/16' && a.nodes);
+      if (hit.length) return hit;
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    return [];
+  });
+  check('three orgs with one range give one alert', shared.length === 1 && shared[0].nodes_total === 3, JSON.stringify(shared));
+  await p2.goto(BASE + '/explorer');
+  await p2.waitForSelector('#tree .row');
+  await p2.click('#alerts-pill');
+  const sharedRow = p2.locator('#modal tr:has-text("172.31.0.0/16")');
+  await sharedRow.locator('.alert-nodes summary').click();
+  check('the alert lists the three blocks', (await sharedRow.locator('.alert-nodes li').count()) === 3);
+  await sharedRow.locator('button:text-is("Silence")').click();
+  await p2.waitForSelector('#modal select[name=node]');
+  check('a silence asks which of the blocks', (await p2.locator('#modal select[name=node] option').count()) === 3);
+  await p2.goto(BASE + '/admin/settings');
+  await p2.fill('.settings-form textarea[name=accepted]', '172.31.0.0/16\n100.64.0.0/10');
+  await p2.click('.settings-form button[type=submit]');
+  await p2.waitForSelector('.toast:has-text("Global settings saved")');
+  check('accepted overlaps are saved', JSON.stringify(await p2.evaluate(() => fetch('/v1/settings').then((r) => r.json()).then((s) => s.accepted_overlap_ranges))) === '["172.31.0.0/16","100.64.0.0/10"]');
+
   // ── every view on a phone, a small phone and a landscape phone, with touch
   await phoneChecks({ browser, BASE, OUT, check, email: ADMIN_EMAIL, password: ADMIN_PASSWORD });
   await apiFirstOpen({ browser, BASE, check, email: ADMIN_EMAIL, password: ADMIN_PASSWORD });

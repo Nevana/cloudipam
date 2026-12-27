@@ -232,6 +232,22 @@ for _ in range(80):
 s, al, _ = call("GET", "/v1/alerts")
 names = sorted({a["labels"]["alertname"] for a in al})
 check("alerts: cross-org overlap fired", "IpamCrossOrgOverlap" in names, names)
+ov = [a for a in al if a["labels"]["alertname"] == "IpamCrossOrgOverlap"]
+check("  one alert per range, naming its blocks", len({a["labels"]["cidr"] for a in ov}) == len(ov) and all(a["nodes_total"] == len(a["nodes"]) >= 2 for a in ov), ov)
+s, page, h = call("GET", "/v1/alerts?limit=1&offset=1")
+check("  paged, with the counts in headers", page == al[1:2] and h.get("x-total-count") == str(len(al)), (h, page))
+expect("  limit out of range", "GET", "/v1/alerts?limit=501", status=400, code="MALFORMED_REQUEST")
+for bad in (["10.0.0.1/8"], ["x"], ["10.0.0.0/8", "10.0.0.0/8"]):
+    expect(f"  accepted ranges {bad} rejected", "PATCH", "/v1/settings", {"accepted_overlap_ranges": bad}, 422, "VALIDATION_FAILED")
+expect("  accept every overlapping range", "PATCH", "/v1/settings", {"accepted_overlap_ranges": [a["labels"]["cidr"] for a in ov], "alert_eval_interval_seconds": 10}, 200)
+overlaps = lambda: [a for a in call("GET", "/v1/alerts")[1] if a["labels"]["alertname"] == "IpamCrossOrgOverlap"]
+for want in ([], [a["labels"]["cidr"] for a in ov]):
+    for _ in range(80):
+        if [a["labels"]["cidr"] for a in overlaps()] == want:
+            break
+        time.sleep(1)
+    check("  no overlap alert while accepted" if not want else "  the alert is back when the range leaves the list", [a["labels"]["cidr"] for a in overlaps()] == want, overlaps())
+    expect("  settings back", "PATCH", "/v1/settings", {"accepted_overlap_ranges": []}, 200)
 check("alerts: alertmanager-shaped", all("startsAt" in a and "labels" in a for a in al), al[:1])
 for m in ["ipam_http_requests_total", "ipam_http_request_duration_seconds", "ipam_allocation_ops_total",
           "ipam_validation_rejections_total", "ipam_db_pool_connections", "ipam_allocations", "ipam_utilization_ratio"]:

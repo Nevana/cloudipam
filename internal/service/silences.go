@@ -49,6 +49,11 @@ func (s *Service) hiding() map[string]bool {
 				out[id] = true
 			}
 		}
+		for _, n := range a.Scope.Nodes {
+			for _, id := range n.SilencedBy {
+				out[id] = true
+			}
+		}
 	}
 	return out
 }

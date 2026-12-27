@@ -169,6 +169,7 @@ settings: {}
 #  trashRetentionDays: 30              # 0 deletes at once
 #  capacityExhaustionAlertDays: 30     # 0 is off
 #  inviteValidHours: 24                # 1-720
+#  acceptedOverlapRanges: [172.31.0.0/16]  # overlaps between orgs inside these raise no alert
 #  protectNewBlocks: true
 #  requireMfaLocalAdmins: true
 #  webhookAllowPrivateTargets: false

@@ -89,6 +89,8 @@ type Settings struct {
 	CapacityExhaustionAlertDays int `json:"capacity_exhaustion_alert_days"`
 	// InviteValidHours is how long a mailed invitation works.
 	InviteValidHours int `json:"invite_valid_hours"`
+	// AcceptedOverlapRanges are CIDRs whose overlaps raise no alert.
+	AcceptedOverlapRanges []string `json:"accepted_overlap_ranges"`
 	// WebhookAllowPrivateTargets lets webhooks reach private, loopback and link-local addresses.
 	WebhookAllowPrivateTargets bool      `json:"webhook_allow_private_targets"`
 	Webhooks                   []Webhook `json:"webhooks"`
@@ -409,10 +411,23 @@ type Alert struct {
 	Status *AlertStatus `json:"status,omitempty"`
 	// Target is set by the API only: the ids to start a silence from.
 	Target *SilenceTarget `json:"target,omitempty"`
+	// Nodes is set by the API only: the networks of an overlap the caller may
+	// see, up to MaxAlertNodes. NodesTotal counts all of those.
+	Nodes      []AlertNode `json:"nodes,omitempty"`
+	NodesTotal int         `json:"nodes_total,omitempty"`
 
 	// Scope names the nodes the alert is about, for IAM filtering. It is
 	// never serialized: neither clients nor Alertmanager see it.
 	Scope AlertScope `json:"-"`
+}
+
+// AlertNode is one network of an overlap.
+type AlertNode struct {
+	Kind Level  `json:"kind"`
+	ID   string `json:"id"`
+	Org  string `json:"org"`
+	Name string `json:"name"` // below the org, such as "core"
+	CIDR string `json:"cidr"`
 }
 
 // Fingerprint identifies an alert by its label set, as Alertmanager does.

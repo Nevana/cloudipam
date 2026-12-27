@@ -95,7 +95,7 @@ func buildStatus(vis Visibility, res *domain.EvaluationResult, now time.Time, or
 
 	items := scopeAlerts(vis, res.Alerts, "")
 	if org != "" {
-		items = slices.DeleteFunc(items, func(a domain.Alert) bool { return !alertInOrg(vis, a, org) })
+		items = slices.DeleteFunc(items, func(a domain.Alert) bool { return !alertInOrg(a, org) })
 	}
 	out.Alerts = domain.AlertsSection{Section: head, Items: items}
 	for _, a := range items {
@@ -111,15 +111,11 @@ func buildStatus(vis Visibility, res *domain.EvaluationResult, now time.Time, or
 	return out
 }
 
-// alertInOrg reports whether an already scoped alert concerns org. An
-// overlap counts for both of its orgs, but only a super admin matches on the
-// side the alert does not name: anyone else would learn that a hidden org's
-// block overlaps theirs.
-func alertInOrg(vis Visibility, a domain.Alert, org string) bool {
-	if a.Scope.Path.Org == org {
-		return true
-	}
-	return vis.SuperAdmin() && a.Scope.Other != nil && a.Scope.Other.Org == org
+// alertInOrg reports whether an already scoped alert concerns org. An overlap
+// counts for every org the caller sees in it, and only for those: anything
+// else would tell them that a hidden org's block overlaps theirs.
+func alertInOrg(a domain.Alert, org string) bool {
+	return a.Scope.Path.Org == org || slices.ContainsFunc(a.Scope.Nodes, func(n domain.OverlapNode) bool { return n.Path.Org == org })
 }
 
 // orgLines sums each org's block rows per family, for the orgs whose

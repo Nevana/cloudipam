@@ -257,9 +257,8 @@ expect(api, "alert interval 10s", "PATCH", "/v1/settings", {"alert_eval_interval
 expect(api, "fill dev completely", "POST", f"/v1/stages/{dev['id']}/subnetworks", {"name": "dev-all", "subnet_type": "internal", "cidr": "10.0.64.0/18"}, 201)
 expect(api, "org B block overlapping core", "POST", f"/v1/orgs/{orgB['id']}/blocks", {"name": "b-overlap", "cidr": "10.0.200.0/24"}, 201)
 def ready(al):
-    names = {(a["labels"].get("alertname"), a["labels"].get("node"), a["labels"].get("block"), a["labels"].get("other_block")) for a in al}
-    dev_full = any(n[0] == "IpamCapacityCritical" and n[1] == "core/dev" for n in names)
-    overlap = any(n[0] == "IpamCrossOrgOverlap" and "b-overlap" in (n[2], n[3]) for n in names)
+    dev_full = any(a["labels"]["alertname"] == "IpamCapacityCritical" and a["labels"].get("node") == "core/dev" for a in al)
+    overlap = any(a["labels"]["alertname"] == "IpamCrossOrgOverlap" and "b-overlap" in [n["name"] for n in a["nodes"]] for a in al)
     return dev_full and overlap
 for _ in range(80):  # the new interval applies after the current sleep (up to 60 s)
     _, al, _ = api.call("GET", "/v1/alerts")
@@ -274,8 +273,8 @@ check("  bob sees no block or overlap alert",
 b, _ = expect(ua, "alice lists alerts", "GET", "/v1/alerts")
 check("  alice sees the dev alert", any(a["labels"].get("node") == "core/dev" for a in b), json.dumps(b)[:300])
 ov = [a for a in b if a["labels"].get("alertname") == "IpamCrossOrgOverlap"]
-check("  alice sees one redacted overlap", len(ov) == 1 and ov[0]["labels"].get("org") == "a.acme"
-      and ov[0]["labels"].get("other_org") == "another org", json.dumps(ov)[:300])
+check("  alice sees one redacted overlap", len(ov) == 1 and [n["org"] for n in ov[0]["nodes"]] == ["a.acme"]
+      and "another org" in ov[0]["annotations"]["summary"], json.dumps(ov)[:300])
 check("  overlap names nothing of org B", not any(v in json.dumps(ov) for v in ("b.acme", "b-overlap", "10.0.200.0/24")), json.dumps(ov)[:300])
 
 # ── /v1/status is scoped the same way, from the same evaluation

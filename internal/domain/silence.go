@@ -26,8 +26,8 @@ type AlertStatus struct {
 }
 
 // SilenceTarget names the nodes of an alert by id: what POST
-// /v1/alert-silences takes. OtherNode is empty when the caller may not see
-// the other block of an overlap.
+// /v1/alert-silences takes. OtherNode is set when an overlap has exactly two
+// blocks and the caller may see both.
 type SilenceTarget struct {
 	Node      string `json:"node"`
 	OtherNode string `json:"other_node,omitempty"`
@@ -41,24 +41,24 @@ type SilenceRule struct {
 	OtherNode string // overlaps: the other block, "" for any
 }
 
-// Matches reports whether the rule hides the alert.
+// Matches reports whether the rule is about the alert. It hides a capacity
+// alert; an overlap alert has several overlaps, see Alert.Silence.
 func (s SilenceRule) Matches(a Alert) bool {
 	if a.Labels["alertname"] != s.Alertname {
 		return false
 	}
 	sc := a.Scope
-	if sc.Other == nil {
+	if sc.Nodes == nil {
 		node := sc.Path.Block
 		if sc.Level == LevelStage {
 			node = sc.Path.Stage
 		}
 		return node == s.Node
 	}
-	ends := []string{sc.Path.Block, sc.Other.Block}
-	if s.OtherNode == "" {
-		return slices.Contains(ends, s.Node)
+	has := func(id string) bool {
+		return slices.ContainsFunc(sc.Nodes, func(n OverlapNode) bool { return n.ID == id })
 	}
-	return (ends[0] == s.Node && ends[1] == s.OtherNode) || (ends[1] == s.Node && ends[0] == s.OtherNode)
+	return has(s.Node) && (s.OtherNode == "" || has(s.OtherNode))
 }
 
 // AlertSilence is one stored silence as the API shows it.

@@ -1648,7 +1648,7 @@ paths:
         | `IpamCapacityWarning` | utilization of a block or stage ≥ `utilization_warning_threshold` |
         | `IpamCapacityCritical` | utilization ≥ `utilization_critical_threshold` |
         | `IpamCapacityExhaustionSoon` | the forecast says a block or stage is full within `capacity_exhaustion_alert_days` |
-        | `IpamCrossOrgOverlap` | blocks in different orgs overlap |
+        | `IpamCrossOrgOverlap` | blocks in different orgs overlap: one alert per range, with the blocks in `nodes` |
 
         The body is a valid `POST /api/v2/alerts` payload. When
         `settings.alertmanager_url` is set, the service also pushes it to
@@ -1656,11 +1656,18 @@ paths:
 
         Alerts are scoped like capacity: you get a capacity alert only for a
         block or stage you hold a read grant on (directly or inherited), not
-        for nodes you can only browse. A cross-org overlap is shown from your
-        side when you may read your block; if you may not read the other
-        block, `other_org` is `"another org"` and `other_block`/`other_cidr`
-        are omitted, and identical redacted alerts are merged into one.
+        for nodes you can only browse. `nodes` of a cross-org overlap has only
+        the blocks you may read; the others appear as "another org", without
+        a name, a range or a number. When the widest range of the group is
+        one of those, you get one alert per range of yours inside it.
         Super admins get every alert unredacted, as does Alertmanager.
+
+        Everything inside the widest shared range is one overlap alert. Its
+        labels name only that range (`cidr`), so it stays the same alert when
+        an org joins or leaves. Overlaps inside
+        `settings.accepted_overlap_ranges` raise none.
+
+        Critical alerts come first. Use `limit` and `offset` to load a page.
 
         A silence (`/v1/alert-silences`) hides an alert: by default it is left
         out, and it is not pushed to Alertmanager.
@@ -1672,9 +1679,20 @@ paths:
           in: query
           description: '`exclude` leaves silenced alerts out, `include` adds them, `only` returns just them. They carry `status.silencedBy`.'
           schema: { type: string, enum: [exclude, include, only], default: exclude }
+        - name: limit
+          in: query
+          description: Return at most this many alerts; all of them when left out.
+          schema: { type: integer, minimum: 1, maximum: 500 }
+        - name: offset
+          in: query
+          description: Skip this many alerts.
+          schema: { type: integer, minimum: 0, default: 0 }
       responses:
         '200':
           description: Active alerts
+          headers:
+            X-Total-Count: { description: Alerts that match the filters, on all pages., schema: { type: integer } }
+            X-Critical-Count: { description: How many of them are critical., schema: { type: integer } }
           content:
             application/json:
               schema:
@@ -3682,6 +3700,16 @@ components:
           maximum: 720
           default: 24
           description: Hours an invitation by mail is valid (`inviteUser`). A change applies to invitations sent from then on.
+        accepted_overlap_ranges:
+          type: array
+          maxItems: 100
+          uniqueItems: true
+          default: []
+          items: { $ref: '#/components/schemas/Cidr' }
+          description: |
+            Ranges that several orgs may use, such as `172.31.0.0/16`. An
+            overlap that lies inside one of them raises no `IpamCrossOrgOverlap`
+            alert. A `PATCH` replaces the whole list.
         webhook_allow_private_targets:
           type: boolean
           default: false
@@ -3727,6 +3755,10 @@ components:
           maxItems: 50
           description: Email addresses, at least one; required for kind `email` and only allowed there. All of them are in the To line.
           items: { type: string, format: email, maxLength: 254 }
+        digest:
+          type: boolean
+          default: false
+          description: Only for kind `email`. Send one mail for all events since the last one, instead of one per event.
         events:
           type: array
           description: Event types to send; empty means all.
@@ -4290,11 +4322,25 @@ components:
             silencedBy: { type: array, items: { $ref: '#/components/schemas/Uuid' } }
         target:
           type: object
-          description: The nodes to send to `POST /v1/alert-silences`. `other_node` is missing when you may not see the other block of an overlap. Never pushed to Alertmanager.
+          description: The nodes to send to `POST /v1/alert-silences`. `other_node` is set when an overlap has exactly two blocks and you may see both; with more, a silence covers one block of `nodes`. Never pushed to Alertmanager.
           required: [node]
           properties:
             node: { $ref: '#/components/schemas/Uuid' }
             other_node: { $ref: '#/components/schemas/Uuid' }
+        nodes:
+          type: array
+          maxItems: 100
+          description: The networks of an overlap that you may see, widest range first. Never pushed to Alertmanager.
+          items:
+            type: object
+            required: [kind, id, org, name, cidr]
+            properties:
+              kind: { type: string, enum: [block] }
+              id: { $ref: '#/components/schemas/Uuid' }
+              org: { type: string }
+              name: { type: string, description: 'Below the org, e.g. `core-eu-1`.' }
+              cidr: { $ref: '#/components/schemas/Cidr' }
+        nodes_total: { type: integer, description: How many networks of the overlap you may see; `nodes` lists the first 100. }
     AlertSilence:
       type: object
       required: [id, alertname, node, node_kind, org, node_name, reason, enabled, expires_at, state, silencing,

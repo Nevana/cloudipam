@@ -317,29 +317,41 @@ func (r *Repo) EvaluationData(ctx context.Context) (*domain.EvaluationInput, err
 	snap.Counts[domain.LevelSubnetwork] = subnets
 	snap.Counts[domain.LevelSecondaryRange] = secondaries
 
-	rows, err = r.q.Query(ctx, `
-		SELECT x.org_a::text, x.block_a::text, oa.name::text, ba.name::text, x.cidr_a::text,
-		       x.org_b::text, x.block_b::text, ob.name::text, bb.name::text, x.cidr_b::text
-		FROM ipam.cross_org_overlaps x
-		JOIN ipam.ip_blocks ba ON ba.id = x.block_a JOIN ipam.orgs oa ON oa.id = x.org_a
-		JOIN ipam.ip_blocks bb ON bb.id = x.block_b JOIN ipam.orgs ob ON ob.id = x.org_b`)
+	if snap.SharedBlocks, err = r.sharedBlocks(ctx); err != nil {
+		return nil, err
+	}
+	snap.Silences, err = r.activeSilences(ctx)
+	return snap, err
+}
+
+// sharedBlocks returns every block that overlaps a block of another org.
+func (r *Repo) sharedBlocks(ctx context.Context) ([]domain.OverlapNode, error) {
+	rows, err := r.q.Query(ctx, `
+		SELECT b.id::text, o.id::text, b.id::text, '', '', o.name::text, b.name::text, b.cidr::text
+		FROM ipam.ip_blocks b JOIN ipam.orgs o ON o.id = b.org_id
+		WHERE EXISTS (SELECT 1 FROM ipam.ip_blocks x WHERE x.cidr && b.cidr AND x.org_id <> b.org_id)`)
+	return overlapNodes(rows, err, domain.LevelBlock)
+}
+
+// overlapNodes reads rows of (id, org, block, stage and subnetwork id, org name, name, cidr).
+func overlapNodes(rows pgx.Rows, err error, level domain.Level) ([]domain.OverlapNode, error) {
 	if err != nil {
 		return nil, mapErr(err)
 	}
 	defer rows.Close()
+	var out []domain.OverlapNode
 	for rows.Next() {
-		var o domain.CrossOrgOverlap
-		if err := rows.Scan(&o.PathA.Org, &o.PathA.Block, &o.OrgA, &o.BlockA, &o.CIDRA,
-			&o.PathB.Org, &o.PathB.Block, &o.OrgB, &o.BlockB, &o.CIDRB); err != nil {
+		n := domain.OverlapNode{Level: level}
+		var cidr string
+		if err := rows.Scan(&n.ID, &n.Path.Org, &n.Path.Block, &n.Path.Stage, &n.Path.Subnetwork, &n.Org, &n.Name, &cidr); err != nil {
 			return nil, mapErr(err)
 		}
-		snap.CrossOrg = append(snap.CrossOrg, o)
+		if n.CIDR, err = netip.ParsePrefix(cidr); err != nil {
+			return nil, err
+		}
+		out = append(out, n)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, mapErr(err)
-	}
-	snap.Silences, err = r.activeSilences(ctx)
-	return snap, err
+	return out, mapErr(rows.Err())
 }
 
 // EvaluationData and Settings on the Store satisfy alerting.Source. The

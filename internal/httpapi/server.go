@@ -6,8 +6,10 @@ import (
 	"context"
 	"io/fs"
 	"log/slog"
+	"math"
 	"net/http"
 	"net/netip"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -295,9 +297,30 @@ func New(cfg Config) http.Handler {
 		if sil != "" && sil != "exclude" && sil != "include" && sil != "only" {
 			return malformed("silenced must be exclude, include or only")
 		}
+		limit, err := intParam(r, "limit", 0, 1, 500)
+		if err != nil {
+			return err
+		}
+		offset, err := intParam(r, "offset", 0, 0, math.MaxInt32)
+		if err != nil {
+			return err
+		}
 		alerts, err := s.Alerts(r.Context(), sev, sil)
 		if err != nil {
 			return err
+		}
+		critical := 0
+		for _, a := range alerts {
+			if a.Labels["severity"] == "critical" {
+				critical++
+			}
+		}
+		// The body is Alertmanager's array, so the counts go into headers.
+		w.Header().Set("X-Total-Count", strconv.Itoa(len(alerts)))
+		w.Header().Set("X-Critical-Count", strconv.Itoa(critical))
+		alerts = alerts[min(offset, len(alerts)):]
+		if limit > 0 {
+			alerts = alerts[:min(limit, len(alerts))]
 		}
 		return writeJSON(w, http.StatusOK, alerts)
 	})

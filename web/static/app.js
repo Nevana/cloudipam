@@ -181,7 +181,7 @@ class ApiError extends Error {
 }
 
 // api calls the REST API with a JSON body, or with raw (a media type) a text body as is.
-async function api(method, path, body, { rev, raw } = {}) {
+async function api(method, path, body, { rev, raw, onHeaders } = {}) {
   const headers = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = raw || (method === 'PATCH' ? 'application/merge-patch+json' : 'application/json');
   if (rev) headers['If-Match'] = `"${rev}"`;
@@ -200,6 +200,7 @@ async function api(method, path, body, { rev, raw } = {}) {
     showLogin('Your session ended. Please sign in again.');
   }
   if (!res.ok) throw new ApiError(data || {}, res.status);
+  onHeaders?.(res.headers);
   return data;
 }
 
@@ -1940,7 +1941,17 @@ function openPalette() {
 
 // ─── Alerts, health, help ───────────────────────────────────────────────────
 
-let alerts = [];
+const ALERT_PAGE = 50;
+let alerts = { items: [], total: 0, critical: 0 }; // the first page, and the counts of all
+
+// alertPage loads one page of the alerts, critical ones first.
+async function alertPage(offset = 0, silenced = 'exclude') {
+  const out = {};
+  out.items = await api('GET', `/v1/alerts?silenced=${silenced}&limit=${ALERT_PAGE}&offset=${offset}`, undefined, {
+    onHeaders: (hd) => { out.total = Number(hd.get('X-Total-Count')); out.critical = Number(hd.get('X-Critical-Count')); },
+  });
+  return out;
+}
 
 // The pill is painted from the last known counts at once, so a reload does not show an empty circle until the poll answers.
 function paintAlerts(crit, n) {
@@ -1957,10 +1968,9 @@ function paintAlerts(crit, n) {
 
 async function pollAlerts() {
   try {
-    alerts = await api('GET', '/v1/alerts');
-    const crit = alerts.filter((a) => a.labels.severity === 'critical').length;
-    paintAlerts(crit, alerts.length);
-    store.set('ipam.alerts', `${crit},${alerts.length}`);
+    alerts = await alertPage();
+    paintAlerts(alerts.critical, alerts.total);
+    store.set('ipam.alerts', `${alerts.critical},${alerts.total}`);
   } catch { /* health dot shows the outage */ }
 }
 
@@ -2006,8 +2016,8 @@ async function openSystemStatus() {
     h('h2', null, 'Capacity evaluation'),
     st instanceof Error ? h('div', { class: 'faint' }, st.message) : st.evaluation ? evaluationView(st.evaluation) : h('div', { class: 'faint' }, 'Not reported by this server.'),
     h('h2', null, 'Alerts'),
-    h('p', null, alerts.length ? `${plural(alerts.length, 'active alert')} you can see. ` : 'No active alerts you can see. ',
-      alerts.length ? h('button', { class: 'btn small', onclick: openAlerts }, 'Show them') : null));
+    h('p', null, alerts.total ? `${plural(alerts.total, 'active alert')} you can see. ` : 'No active alerts you can see. ',
+      alerts.total ? h('button', { class: 'btn small', onclick: openAlerts }, 'Show them') : null));
   openModal({ title: 'System status', wide: true, body });
 }
 
@@ -2024,30 +2034,58 @@ function evaluationView(ev) {
 const ALERT_NAMES = { IpamCapacityCritical: 'Capacity critical', IpamCapacityWarning: 'Capacity warning', IpamCapacityExhaustionSoon: 'Full soon', IpamCrossOrgOverlap: 'Overlap between orgs' };
 
 async function openAlerts() {
-  // The node an alert is about, found by kind and CIDR among what the tree shows.
-  const nodeOf = (a) => [...S.byId.values()].find((n) => n.kind === (a.labels.level || 'block') && n.cidr === a.labels.cidr);
-  const quiet = await api('GET', '/v1/alerts?silenced=only').catch(() => []);
+  const none = { items: [], total: 0 };
+  const quiet = await alertPage(0, 'only').catch(() => none);
   const silence = !!S.me?.can_silence_alerts;
-  const summary = (a) => {
-    const n = nodeOf(a);
-    return n ? h('a', { href: '#', onclick: (e) => { e.preventDefault(); modal.close(); select(n.id); document.body.classList.add('show-detail'); } }, a.annotations.summary) : a.annotations.summary;
+  const link = (id, text) => (S.byId.has(id)
+    ? h('a', { href: '#', onclick: (e) => { e.preventDefault(); modal.close(); select(id); document.body.classList.add('show-detail'); } }, text) : text);
+  // An overlap names many networks; the first ones are in the summary, all are one click away.
+  const summary = (a) => (a.nodes ? [a.annotations.summary,
+    h('details', { class: 'alert-nodes' }, h('summary', null, a.nodes_total === 1 ? '1 network you can see' : `${a.nodes_total} networks`),
+      h('ul', null, a.nodes.map((n) => h('li', null, link(n.id, `${n.org} / ${n.name}`), ' ', h('span', { class: 'faint mono' }, n.cidr))),
+        a.nodes_total > a.nodes.length ? h('li', { class: 'faint' }, `and ${a.nodes_total - a.nodes.length} more`) : null))]
+    : link(a.target?.node, a.annotations.summary));
+  const name = (a) => ALERT_NAMES[a.labels.alertname] || a.labels.alertname;
+  const row = (a) => h('tr', null,
+    h('td', { class: a.labels.severity === 'critical' ? 'crit' : 'warn' }, a.labels.severity),
+    h('td', { title: a.labels.alertname }, name(a)),
+    h('td', { class: 'dim wrap' }, summary(a),
+      a.labels.level === 'block' ? h('div', { class: 'faint' }, 'Carved into stages: little or no room for another stage. What subnetworks use is on the block page.') : null),
+    h('td', { class: 'faint' }, ago(a.startsAt)),
+    silence && a.target ? h('td', { class: 'r' }, h('button', { class: 'btn small', 'data-tip': 'Hide this alert on purpose, with a reason and an end date. It comes back when the silence ends or is turned off.', onclick: () => openSilence(a) }, 'Silence')) : null);
+  const quietRow = (a) => h('li', null, h('span', { class: 'faint' }, name(a)), ' ', h('span', { class: 'dim' }, summary(a)));
+  // paged fills list with the first page and returns a button that adds the next one.
+  const paged = (list, first, render, silenced) => {
+    let shown = first.items.length;
+    list.append(...first.items.map(render));
+    const more = h('button', { class: 'btn small more', type: 'button', hidden: shown >= first.total, onclick: async () => {
+      more.disabled = true;
+      try {
+        const next = await alertPage(shown, silenced);
+        list.append(...next.items.map(render));
+        shown += next.items.length;
+        more.hidden = !next.items.length || shown >= next.total;
+        label(next.total);
+      } catch (e) { toast(e.message, true); }
+      more.disabled = false;
+    } });
+    const label = (total) => { more.textContent = `Show more (${shown} of ${total})`; };
+    label(first.total);
+    return more;
   };
+  const rows = h('tbody');
+  const more = paged(rows, alerts, row, 'exclude');
+  const quietList = h('ul', { class: 'silenced-list' });
+  const moreQuiet = paged(quietList, quiet, quietRow, 'only');
   openModal({
-    title: `Alerts (${alerts.length})`,
+    title: `Alerts (${alerts.total})`,
     wide: true,
-    body: h('div', null, alerts.length ? cards(h('table', null,
+    body: h('div', null, alerts.total ? [cards(h('table', null,
       h('thead', null, h('tr', null, h('th', null, 'Severity'), h('th', null, 'Alert'), h('th', null, 'Summary'), h('th', null, 'Since'), silence ? h('th') : null)),
-      h('tbody', null, alerts.map((a) => h('tr', null,
-        h('td', { class: a.labels.severity === 'critical' ? 'crit' : 'warn' }, a.labels.severity),
-        h('td', { title: a.labels.alertname }, ALERT_NAMES[a.labels.alertname] || a.labels.alertname),
-        h('td', { class: 'dim wrap' }, summary(a),
-          a.labels.level === 'block' ? h('div', { class: 'faint' }, 'Carved into stages: little or no room for another stage. What subnetworks use is on the block page.') : null),
-        h('td', { class: 'faint' }, ago(a.startsAt)),
-        silence && a.target ? h('td', { class: 'r' }, h('button', { class: 'btn small', 'data-tip': 'Hide this alert on purpose, with a reason and an end date. It comes back when the silence ends or is turned off.', onclick: () => openSilence(a) }, 'Silence')) : null)))), 'alerts')
+      rows), 'alerts'), more]
       : h('div', { class: 'empty' }, 'No active alerts.'),
-    quiet.length ? h('details', { class: 'silenced' },
-      h('summary', null, `Silenced (${quiet.length})`),
-      h('ul', { class: 'silenced-list' }, quiet.map((a) => h('li', null, h('span', { class: 'faint' }, ALERT_NAMES[a.labels.alertname] || a.labels.alertname), ' ', h('span', { class: 'dim' }, summary(a))))),
+    quiet.total ? h('details', { class: 'silenced' },
+      h('summary', null, `Silenced (${quiet.total})`), quietList, moreQuiet,
       silence ? h('button', { class: 'btn small', onclick: () => { modal.close(); navigate('/admin/alert-silences'); } }, 'Manage silences') : null) : null),
   });
 }
@@ -2084,9 +2122,14 @@ function silenceEnd(v) {
 function openSilence(a) {
   openForm({
     title: `Silence ${ALERT_NAMES[a.labels.alertname] || a.labels.alertname}`, submitLabel: 'Silence',
-    fields: silenceFields(),
+    fields: [
+      // With more than two networks a silence covers the overlaps of one of them.
+      ...(a.nodes?.length > 1 && !a.target.other_node ? [{ key: 'node', label: 'Block', type: 'select', value: a.target.node,
+        options: a.nodes.map((n) => ({ value: n.id, label: `${n.org} / ${n.name}` })),
+        help: 'Hides every overlap of this block. The alert goes away once no overlap is left. To accept a range that many orgs use, add it to "Accepted overlaps" in the global settings.' }] : []),
+      ...silenceFields()],
     submit: async (v) => {
-      const body = { alertname: a.labels.alertname, ...a.target, reason: v.reason.trim() };
+      const body = { alertname: a.labels.alertname, ...a.target, ...(v.node ? { node: v.node } : {}), reason: v.reason.trim() };
       const end = silenceEnd(v);
       if (end) body.expires_at = end;
       await api('POST', '/v1/alert-silences', body);
@@ -2366,8 +2409,9 @@ function settingsView() {
     mfa: h('input', { type: 'checkbox', checked: s.require_mfa_local_admins }),
     capacity: h('input', { type: 'number', min: 0, max: 3650, value: s.capacity_exhaustion_alert_days }),
     invite: h('input', { type: 'number', min: 1, max: 720, value: s.invite_valid_hours }),
+    accepted: h('textarea', { rows: 3, spellcheck: 'false', placeholder: '172.31.0.0/16' }, (s.accepted_overlap_ranges || []).join('\n')),
   };
-  const fieldOf = { warn: 'utilization_warning_threshold', crit: 'utilization_critical_threshold', interval: 'alert_eval_interval_seconds', retention: 'audit_retention_days', trash: 'trash_retention_days', protect: 'protect_new_blocks', mfa: 'require_mfa_local_admins', capacity: 'capacity_exhaustion_alert_days', invite: 'invite_valid_hours' };
+  const fieldOf = { warn: 'utilization_warning_threshold', crit: 'utilization_critical_threshold', interval: 'alert_eval_interval_seconds', retention: 'audit_retention_days', trash: 'trash_retention_days', protect: 'protect_new_blocks', mfa: 'require_mfa_local_admins', capacity: 'capacity_exhaustion_alert_days', invite: 'invite_valid_hours', accepted: 'accepted_overlap_ranges' };
   for (const [key, el] of Object.entries(f)) { el.name = key; el.readOnly = isManaged(fieldOf[key]); if (el.type === 'checkbox') el.disabled = el.readOnly; }
   const err = h('div');
   const row = (label, el, help) => h('div', { class: 'field' }, labelFor(el, label), h('div', { class: 'ctl' }, el, h('div', { class: 'help' }, managedHelp(el.readOnly, help))));
@@ -2387,6 +2431,7 @@ function settingsView() {
           trash_retention_days: Number(f.trash.value),
           capacity_exhaustion_alert_days: Number(f.capacity.value),
           invite_valid_hours: Number(f.invite.value),
+          accepted_overlap_ranges: f.accepted.value.split(/[\s,;]+/).filter(Boolean),
         }, { rev: s.revision });
         await loadCatalogs();
         toast('Global settings saved');
@@ -2401,6 +2446,7 @@ function settingsView() {
   row('Critical at', f.crit, 'utilization ratio that raises IpamCapacityCritical; must exceed warning'),
   row('Check interval', f.interval, 'seconds between alert evaluations'),
   row('Forecast alert', f.capacity, 'days: raise IpamCapacityExhaustionSoon when a block or stage is forecast to be full within this time; 0 = off'),
+  row('Accepted overlaps', f.accepted, 'one CIDR per line: ranges that several orgs may use, such as the default network of a cloud. Overlaps inside them raise no alert'),
   h('div', { class: 'field' }, labelFor(f.protect, 'Protect new blocks'), h('div', { class: 'ctl' }, h('label', { class: 'check' }, f.protect, 'on'), h('div', { class: 'help' }, managedHelp(f.protect.disabled, 'new blocks refuse deletion until protection is turned off; a create can override it')))),
   h('div', { class: 'field' }, labelFor(f.mfa, 'Require MFA'), h('div', { class: 'ctl' }, h('label', { class: 'check' }, f.mfa, 'on'), h('div', { class: 'help' }, managedHelp(f.mfa.disabled, 'local super admins must set up an authenticator before they can use anything else')))),
   row('Invitations valid', f.invite, 'hours a new user has to set a password with the mailed link, 1 to 720'),
@@ -2592,6 +2638,7 @@ function webhooksView(close) {
       url: h('input', { name: 'url_env', required: true, value: w.url_env, spellcheck: 'false', placeholder: 'IPAM_WEBHOOK_SLACK_URL', autocapitalize: 'off' }),
       secret: h('input', { name: 'secret_env', value: w.secret_env || '', spellcheck: 'false', placeholder: 'IPAM_WEBHOOK_SIGNING_SECRET', autocapitalize: 'off' }),
       to: h('textarea', { name: 'recipients', rows: 3, spellcheck: 'false', placeholder: 'netops@example.com', autocapitalize: 'off' }, (w.recipients || []).join('\n')),
+      digest: h('input', { type: 'checkbox', name: 'digest', checked: !!w.digest }),
       enabled: h('input', { type: 'checkbox', name: 'enabled', checked: w.enabled }),
     };
     const secretStar = star();
@@ -2600,11 +2647,12 @@ function webhooksView(close) {
       url: h('div', { class: 'field' }, labelFor(f.url, 'URL variable', star()), h('div', { class: 'ctl' }, f.url, h('div', { class: 'help' }, 'name of the server variable holding the URL (IPAM_WEBHOOK_…); the URL itself is never stored'))),
       secret: h('div', { class: 'field' }, labelFor(f.secret, 'Secret variable', secretStar), h('div', { class: 'ctl' }, f.secret, h('div', { class: 'help' }, 'name of the variable holding the signing secret; required for Generic JSON, whose requests carry X-IPAM-Signature'))),
       to: h('div', { class: 'field' }, labelFor(f.to, 'Recipients', star()), h('div', { class: 'ctl' }, f.to, h('div', { class: 'help' }, 'one email address per line; they see each other. Needs a mail server on the server (IPAM_SMTP_HOST)'))),
+      digest: h('div', { class: 'field' }, labelFor(f.digest, 'Digest'), h('div', { class: 'ctl' }, h('label', { class: 'check' }, f.digest, 'on'), h('div', { class: 'help' }, 'one mail for everything new instead of one mail per event'))),
     };
     const byKind = () => {
       const email = f.kind.value === 'email';
       rows.url.hidden = rows.secret.hidden = email;
-      rows.to.hidden = !email;
+      rows.to.hidden = rows.digest.hidden = !email;
       f.url.required = !email;
       f.to.required = email;
       f.secret.required = f.kind.value === 'json';
@@ -2620,7 +2668,7 @@ function webhooksView(close) {
       class: 'hook-form',
       onsubmit: (e) => {
         e.preventDefault();
-        const target = f.kind.value === 'email' ? { recipients: f.to.value.split(/[\s,;]+/).filter(Boolean) }
+        const target = f.kind.value === 'email' ? { recipients: f.to.value.split(/[\s,;]+/).filter(Boolean), digest: f.digest.checked }
           : { url_env: f.url.value.trim(), secret_env: f.secret.value.trim() || null };
         const next = { name: f.name.value.trim(), kind: f.kind.value, ...target,
           events: events.filter(([, i]) => i.checked).map(([k]) => k), enabled: f.enabled.checked };
@@ -2631,7 +2679,7 @@ function webhooksView(close) {
     h('h3', null, hookEdit === 'new' ? 'New webhook' : `Edit ${w.name}`),
     h('div', { class: 'field' }, labelFor(f.name, 'Name', star()), h('div', { class: 'ctl' }, f.name, h('div', { class: 'help' }, 'lower case; cannot be changed later'))),
     h('div', { class: 'field' }, labelFor(f.kind, 'Kind'), h('div', { class: 'ctl' }, f.kind)),
-    rows.url, rows.secret, rows.to,
+    rows.url, rows.secret, rows.to, rows.digest,
     h('div', { class: 'field' }, h('label', null, 'Events'), h('div', { class: 'ctl' },
       events.map(([, i, label]) => h('label', { class: 'check' }, i, label)), h('div', { class: 'help' }, 'none selected sends every event'))),
     h('div', { class: 'field' }, labelFor(f.enabled, 'Enabled'), h('div', { class: 'ctl' }, h('label', { class: 'check' }, f.enabled, 'on'))),
@@ -2640,7 +2688,7 @@ function webhooksView(close) {
   };
   const targets = (s.webhooks || []).map((w) => h('div', { class: 'hook' },
     h('div', { class: 'hook-head' }, h('strong', null, w.name), h('span', { class: 'tag' }, WEBHOOK_KINDS[w.kind])),
-    w.kind === 'email' ? h('div', { class: 'help' }, `to ${(w.recipients || []).join(', ')}`) : null,
+    w.kind === 'email' ? h('div', { class: 'help' }, `to ${(w.recipients || []).join(', ')}${w.digest ? ', as a digest' : ''}`) : null,
     h('div', { class: 'help' }, w.events.length ? w.events.map((e) => WEBHOOK_EVENTS[e]).join(', ') : 'every event'),
     h('div', { class: 'help' }, statusLine(w)),
     h('div', { class: 'd-actions' },

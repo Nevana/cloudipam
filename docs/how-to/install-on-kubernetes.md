@@ -189,6 +189,7 @@ settings:
   trashRetentionDays: 30             # 0 deletes at once
   capacityExhaustionAlertDays: 30    # 0 turns the forecast alert off
   inviteValidHours: 24               # how long invitations by mail work
+  acceptedOverlapRanges: []          # overlaps between orgs inside these raise no alert
   protectNewBlocks: true
   requireMfaLocalAdmins: true
   webhookAllowPrivateTargets: false

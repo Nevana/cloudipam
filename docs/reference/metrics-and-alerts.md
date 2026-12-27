@@ -21,9 +21,19 @@ cloudipam.
   `IpamCrossOrgOverlap` in Alertmanager v2 format (a block, whose figure is
   space carved into stages, only ever raises the warning), scoped by IAM like
   capacity: only alerts for nodes you hold a read grant on, and overlaps with
-  another org's hidden block show it as `"another org"`. When
+  another org's hidden block show it as `"another org"`. Critical alerts come
+  first, `limit` and `offset` return a page, and the headers `X-Total-Count` and
+  `X-Critical-Count` count all of them. When
   `settings.alertmanager_url` is set, the service also pushes all of them,
   unredacted, to Alertmanager.
+- **Overlaps between orgs:** one alert per range. CIDRs are nested or apart, so
+  everything inside the widest shared range is one group: `10.0.0.0/8` in one org
+  with `10.1.0.0/16` and `10.2.0.0/16` in two others is one alert with
+  `cidr="10.0.0.0/8"`. `nodes` lists the blocks (up to 100, `nodes_total` counts
+  them), and the annotations name the first ones. When an org joins or leaves,
+  the alert keeps its labels and start time. When you may not see the widest
+  block, you get one alert for each range of yours inside it. Overlaps inside
+  `accepted_overlap_ranges` raise no alert.
 - **Silences:** `/v1/alert-silences` hides one alert on one block or stage, or
   a block's cross-org overlaps (see
   [Silence an alert you accept](../how-to/monitor-with-prometheus.md#silence-an-alert-you-accept)).

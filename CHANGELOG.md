@@ -23,12 +23,17 @@ The release workflow publishes the section of a version as its release notes.
 - **Search by name in the API and `ipamctl`.** `GET /v1/search?q=` and `ipamctl search` find orgs, blocks, stages, subnetworks and secondary ranges by a part of their name or the start of their CIDR. ([#PR](https://github.com/Nevana/cloudipam/pull/PR))
 - **Import up to 100,000 resources.** The full export of a large estate can be imported again; the limit was 1,000 resources and 5 MB, now it is 100,000 and 20 MB. Above 1,000 resources the import runs in the background: `POST /v1/import` answers `202` with a job, and the web UI and `ipamctl` show its progress. It is still all or nothing. See [Import and export formats](https://github.com/Nevana/cloudipam/blob/main/docs/reference/import-export-formats.md#behaviour). ([#PR](https://github.com/Nevana/cloudipam/pull/PR))
 
+- **Accepted overlaps.** Ranges that several orgs use on purpose, such as `172.31.0.0/16`, raise no overlap alert once you add them to the global setting `accepted_overlap_ranges`. ([#PR](https://github.com/Nevana/cloudipam/pull/PR))
+- **Alerts by mail as a digest.** With `digest` on, an email target gets one mail for everything new instead of one per event. See [Send alerts](https://github.com/Nevana/cloudipam/blob/main/docs/how-to/send-mail.md#send-alerts). ([#PR](https://github.com/Nevana/cloudipam/pull/PR))
+
 ### Changed
 
+- **Breaking:** `IpamCrossOrgOverlap` is one alert per range with all blocks that share it, instead of one per pair of blocks: 50 orgs with the same range gave 1,225 alerts and now give one. Its labels name only the range (`cidr`); `org`, `block`, `other_org`, `other_block` and `other_cidr` are gone, so change Alertmanager routes and webhook receivers that use them. In the API, `nodes` lists the blocks. Silences keep working. See [Metrics and alerts](https://github.com/Nevana/cloudipam/blob/main/docs/reference/metrics-and-alerts.md). ([#PR](https://github.com/Nevana/cloudipam/pull/PR))
 - **Stricter passwords for local users.** A new password needs three of these: lower case, upper case, digits, other characters; from 20 characters on, any mix will do. Existing passwords keep working. See [Passwords](https://github.com/Nevana/cloudipam/blob/main/docs/explanation/access-model.md#passwords). ([#48](https://github.com/Nevana/cloudipam/pull/48))
 
 ### Fixed
 
+- The dashboard and the alert list stay fast when many blocks of different orgs overlap; the list loads 50 alerts at a time. ([#PR](https://github.com/Nevana/cloudipam/pull/PR))
 - Exports and imports keep the deletion protection of orgs, blocks and stages. Before, an imported org or stage was unprotected and nothing said so. Files without `deletion_protection` import as before. See [Import and export formats](https://github.com/Nevana/cloudipam/blob/main/docs/reference/import-export-formats.md#behaviour). ([#PR](https://github.com/Nevana/cloudipam/pull/PR))
 - The search in the top bar finds every stage and subnetwork in estates with more than 500 blocks. Before, it missed those that were not loaded yet and said that nothing matched. ([#PR](https://github.com/Nevana/cloudipam/pull/PR))
 

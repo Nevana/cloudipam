@@ -37,7 +37,9 @@ ones stand out.
    resolved once in Alertmanager and is sent to webhooks as `alert.silenced`.
 
 A silence covers one alert on one block or stage: a silenced
-`IpamCapacityWarning` still lets `IpamCapacityCritical` through. You need
+`IpamCapacityWarning` still lets `IpamCapacityCritical` through. An overlap alert
+is about one range and names every block that shares it; a silence covers one of
+these blocks, and the alert goes away once none of its overlaps is left. You need
 `ipam.alerts.silence` on the node, which editors and owners have; for an
 overlap, on your own block. Admin → **Alert silences** lists every silence you
 can see. Turn one off and on with its switch, edit its reason or end date, or
@@ -47,7 +49,10 @@ The API is `/v1/alert-silences`.
 
 Silence an alert when the state is right for now. When the same alert is noise
 everywhere, raise `utilization_warning_threshold` or
-`utilization_critical_threshold` (Admin → Global settings) instead. Silences in
+`utilization_critical_threshold` (Admin → Global settings) instead. When many
+orgs use the same range on purpose, such as the default network of a cloud, add
+it to *Accepted overlaps* there (`accepted_overlap_ranges`): overlaps that lie
+inside an accepted range raise no alert. Silences in
 Alertmanager itself still work for the alerts cloudipam pushes there; a
 silence here also hides the alert in the UI, in `GET /v1/alerts` and from
 webhooks.

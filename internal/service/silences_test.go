@@ -13,7 +13,7 @@ func TestAlertsSilencedFilterAndTarget(t *testing.T) {
 	quiet := capacityAlert(domain.LevelStage, pS1, "B/S1")
 	quiet.Status = &domain.AlertStatus{SilencedBy: []string{"s1"}}
 	evals := fakeEvals{capacityAlert(domain.LevelBlock, pB, "B"), quiet,
-		overlapAlert(pB, "a", "B", "10.0.0.0/16", pY, "z", "Y", "10.0.128.0/20", t0)}
+		overlapOf(t0, blockNode(pB, "a", "10.0.0.0/16"), blockNode(pY, "z", "10.0.128.0/20"))}
 	s := New(nil, nil, testAuthz{access: iam.NewAccess(false, []postgres.AccessRow{grant(domain.LevelOrg, pA, viewer)})}, evals)
 	for mode, want := range map[string][]string{"": {"B", ""}, "exclude": {"B", ""}, "include": {"B", "B/S1", ""}, "only": {"B/S1"}} {
 		got, err := s.Alerts(context.Background(), "", mode)

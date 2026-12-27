@@ -14,9 +14,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -281,6 +283,33 @@ func Mail(ev Event, to []string) mail.Message {
 	return mail.Message{To: to, Subject: "[cloudipam] " + ev.Text(), Text: b.String()}
 }
 
+// digestLines is how many events a digest describes; the rest is counted.
+const digestLines = 100
+
+// DigestMail is one message about several events.
+func DigestMail(events []Event, to []string) mail.Message {
+	if len(events) == 1 {
+		return Mail(events[0], to)
+	}
+	counts := map[string]int{}
+	for _, ev := range events {
+		counts[ev.Type]++
+	}
+	var kinds []string
+	for _, t := range slices.Sorted(maps.Keys(counts)) {
+		kinds = append(kinds, fmt.Sprintf("%d %s", counts[t], t))
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "%d events: %s\n\n", len(events), strings.Join(kinds, ", "))
+	for _, ev := range events[:min(len(events), digestLines)] {
+		fmt.Fprintf(&b, "%s  %s\n", ev.OccurredAt.UTC().Format("2006-01-02 15:04 UTC"), ev.Text())
+	}
+	if n := len(events) - digestLines; n > 0 {
+		fmt.Fprintf(&b, "\nand %d more. The full list is in the audit log.\n", n)
+	}
+	return mail.Message{To: to, Subject: fmt.Sprintf("[cloudipam] %d events: %s", len(events), strings.Join(kinds, ", ")), Text: b.String()}
+}
+
 // Send delivers one event to a target of any kind and says how it went. An
 // email target succeeds when at least one recipient is accepted: repeating the
 // mail for one bad address would only send it to the others again.
@@ -382,8 +411,47 @@ func (d *Deliverer) tick(ctx context.Context) time.Duration {
 	return interval
 }
 
+// digestEvents bounds the events of one digest. An evaluation writes all its
+// events at once, so only one with more alerts than this takes two mails.
+const digestEvents = 5000
+
+// digest sends one mail for every event since the last one.
+func (d *Deliverer) digest(ctx context.Context, w domain.Webhook, st *targetState) error {
+	rctx, cancel := context.WithTimeout(ctx, roundTimeout)
+	defer cancel()
+	_, err := d.src.ExportRound(rctx, domain.WebhookSink(w.Name), digestEvents, func(audit []*domain.AuditEvent) error {
+		var events []Event
+		for _, e := range audit {
+			if ev, ok := EventOf(e); ok && w.Wants(ev.Type) {
+				events = append(events, ev)
+			}
+		}
+		if len(events) == 0 {
+			return nil
+		}
+		refused, err := d.mailer.Send(rctx, DigestMail(events, w.Recipients))
+		if err == nil && len(refused) > 0 {
+			d.log.Warn("mail recipients refused", "target", w.Name, "refused", len(refused), "recipients", len(w.Recipients))
+		}
+		d.metrics.WebhookDelivery(w.Name, resultOf(err))
+		if err != nil && st.failures > 0 && d.now().Sub(st.since) >= giveUpAfter {
+			d.metrics.WebhookDelivery(w.Name, "failed")
+			return &postgres.SkippedError{Count: len(events), Msg: fmt.Sprintf("gave up on %d events after 24 hours: %v", len(events), err)}
+		}
+		return truncate(err)
+	})
+	var sk *postgres.SkippedError
+	if errors.Is(err, postgres.ErrExportBusy) || errors.As(err, &sk) {
+		return nil
+	}
+	return err
+}
+
 // drain handles events one at a time, so a failure repeats only that event.
 func (d *Deliverer) drain(ctx context.Context, client *http.Client, w domain.Webhook, st *targetState) error {
+	if w.Digest {
+		return d.digest(ctx, w, st)
+	}
 	sink := domain.WebhookSink(w.Name)
 	for range maxRounds {
 		rctx, cancel := context.WithTimeout(ctx, roundTimeout)
