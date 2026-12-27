@@ -67,8 +67,15 @@ func (s *Service) CreateUser(ctx context.Context, in domain.UserCreate) (*domain
 	validateEmail(&f, "email", in.Email)
 	f.MaxLen("display_name", in.DisplayName, 128)
 	var hash *string
+	if in.Invite && in.Provider != "local" {
+		f.Add("invite", domain.CodeValidation, "federated users sign in with their identity provider")
+	}
 	if in.Provider == "local" {
-		if in.Password == nil {
+		if in.Invite {
+			if in.Password != nil {
+				f.Add("password", domain.CodeValidation, "an invited user sets it")
+			}
+		} else if in.Password == nil {
 			f.Add("password", domain.CodeValidation, "is required for local users")
 		} else if err := auth.ValidatePassword(*in.Password); err != nil {
 			f.Add("password", domain.CodeValidation, "%s", err.Error())
@@ -82,6 +89,11 @@ func (s *Service) CreateUser(ctx context.Context, in domain.UserCreate) (*domain
 	if err := f.Err(); err != nil {
 		return nil, err
 	}
+	if in.Invite {
+		if err := s.inviteReady(ctx); err != nil {
+			return nil, err
+		}
+	}
 	if in.Password != nil {
 		h, err := auth.HashPassword(*in.Password)
 		if err != nil {
@@ -93,7 +105,10 @@ func (s *Service) CreateUser(ctx context.Context, in domain.UserCreate) (*domain
 	err := s.store.InTx(ctx, func(r *postgres.Repo) error {
 		var err error
 		id, err = r.CreateUser(ctx, &domain.User{Provider: in.Provider, Email: in.Email, DisplayName: in.DisplayName, IsSuperAdmin: in.IsSuperAdmin, ExternalSubject: in.ExternalSubject}, hash)
-		return err
+		if err != nil || !in.Invite {
+			return err
+		}
+		return s.sendInvite(ctx, r, id, in.Email)
 	})
 	if err != nil {
 		return nil, err

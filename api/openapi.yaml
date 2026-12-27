@@ -1882,8 +1882,9 @@ paths:
     post:
       tags: [auth]
       operationId: confirmPasswordReset
-      summary: Set a new password with a mailed token
+      summary: Set a password with a mailed token
       description: |
+        Takes the token of a password reset or of an invitation (`inviteUser`).
         Ends every session of the user and revokes their API tokens. It does not sign in, and two-factor sign-in stays
         on. `401` when the token is unknown, expired or used, or when the password or the email of the account changed
         since. Audited as `password_reset`.
@@ -1898,7 +1899,7 @@ paths:
               required: [token, new_password]
               properties:
                 token: { type: string }
-                new_password: { type: string, minLength: 12, maxLength: 256, writeOnly: true }
+                new_password: { $ref: '#/components/schemas/NewPassword' }
       responses:
         '204': { description: Password changed }
         '401': { $ref: '#/components/responses/Unauthenticated' }
@@ -2142,7 +2143,7 @@ paths:
               required: [current_password, new_password]
               properties:
                 current_password: { type: string }
-                new_password: { type: string, minLength: 12, maxLength: 256 }
+                new_password: { $ref: '#/components/schemas/NewPassword' }
       responses:
         '204': { description: Changed }
         '401': { $ref: '#/components/responses/Unauthenticated' }
@@ -2438,6 +2439,31 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/MailFailed' }
+
+  /v1/iam/users/{userId}/invite:
+    post:
+      tags: [iam]
+      operationId: inviteUser
+      summary: Mail a new invitation to a local user without a password
+      description: |
+        The link is valid for `invite_valid_hours` (a setting, 24 by default) and works once; links mailed before stop working. Use it when an invitation
+        expired or got lost, or after changing the email of an invited user. `422` when the server has no mail server
+        (`IPAM_SMTP_HOST`), or when the user has a password, is disabled or signs in with an identity provider.
+      x-ipam-role: super-admin
+      parameters:
+        - { name: userId, in: path, required: true, schema: { $ref: '#/components/schemas/Uuid' } }
+      responses:
+        '200':
+          description: The mail server took the mail
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '403': { $ref: '#/components/responses/PermissionDenied' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/MailFailed' }
 
   /v1/iam/users/{userId}/mfa:
     delete:
@@ -3221,6 +3247,11 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
+    MailFailed:
+      description: The mail server did not take the mail; nothing changed (code UNAVAILABLE)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
     Unprocessable:
       description: |
         Semantic validation failed (codes VALIDATION_FAILED, CIDR_NOT_CANONICAL,
@@ -3583,6 +3614,12 @@ components:
           maximum: 3650
           default: 30
           description: Raise `IpamCapacityExhaustionSoon` (a warning) when a block or stage is forecast to be full within this many days. 0 turns it off.
+        invite_valid_hours:
+          type: integer
+          minimum: 1
+          maximum: 720
+          default: 24
+          description: Hours an invitation by mail is valid (`inviteUser`). A change applies to invitations sent from then on.
         webhook_allow_private_targets:
           type: boolean
           default: false
@@ -4472,8 +4509,17 @@ components:
             disabled: { type: boolean }
             has_password: { type: boolean }
             mfa_enabled: { type: boolean, description: Two-factor sign-in is on. }
+            invite_expires_at: { type: [string, 'null'], format: date-time, description: 'Set while an invitation by mail is open, also after it expired; null once the user has a password.' }
             last_login_at: { type: [string, 'null'], format: date-time }
             groups: { type: array, items: { $ref: '#/components/schemas/GroupRef' } }
+    NewPassword:
+      type: string
+      minLength: 12
+      maxLength: 256
+      writeOnly: true
+      description: |
+        At least 12 characters with 5 different ones. Below 20 characters it also needs three of these four: lower case
+        letters, upper case letters, digits, other characters.
     UserCreate:
       type: object
       additionalProperties: false
@@ -4482,7 +4528,8 @@ components:
         provider: { $ref: '#/components/schemas/Slug', default: local }
         email: { type: string, format: email }
         display_name: { type: string, maxLength: 128 }
-        password: { type: string, minLength: 12, description: Required for local users; not allowed for federated ones. }
+        password: { type: string, minLength: 12, maxLength: 256, description: 'Required for local users, unless `invite` is true; not allowed for federated ones. See `NewPassword` for the rules.' }
+        invite: { type: boolean, default: false, description: 'Local users only, instead of `password`. Mails a link with which the user sets the password; it is valid for `invite_valid_hours` (a setting, 24 by default) and works once. Needs a mail server (`IPAM_SMTP_HOST`). If the mail cannot be sent, no user is created.' }
         is_super_admin: { type: boolean, default: false }
         external_subject: { type: string, description: 'Federated users only. Links the account to the identity provider''s subject (Entra: the `oid`) so the first sign-in matches without relying on the email claim.' }
     UserUpdate:
@@ -4492,7 +4539,7 @@ components:
       properties:
         email: { type: string, format: email }
         display_name: { type: string, maxLength: 128 }
-        password: { type: string, minLength: 12 }
+        password: { $ref: '#/components/schemas/NewPassword' }
         is_super_admin: { type: boolean }
         disabled: { type: boolean }
     Me:

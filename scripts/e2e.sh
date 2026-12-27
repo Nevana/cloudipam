@@ -37,7 +37,7 @@ fresh_db() {
 }
 
 # What the managed suite's deployment declares (IPAM_MANAGED_SETTINGS, IPAM_MANAGED_IAM).
-MANAGED_SETTINGS='{"audit_retention_days": 400, "dashboard_default_layout": [{"panel": "Alerts", "x": 0, "y": 0, "w": 12, "h": 6}],
+MANAGED_SETTINGS='{"audit_retention_days": 400, "invite_valid_hours": 48, "dashboard_default_layout": [{"panel": "Alerts", "x": 0, "y": 0, "w": 12, "h": 6}],
   "webhooks": [{"name": "ops", "kind": "slack", "url_env": "IPAM_WEBHOOK_E2E_SLACK_URL", "enabled": true}]}'
 MANAGED_IAM='{"identity_providers": [{"id": "corp", "kind": "keycloak", "display_name": "Corp SSO",
   "issuer": "https://sso.example.invalid/realms/corp", "client_id": "ipam", "client_secret_env": "FAKE_IDP_SECRET"}],

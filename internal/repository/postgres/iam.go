@@ -80,13 +80,13 @@ func (r *Repo) DeleteProvider(ctx context.Context, id string) error {
 const userSelect = `
 	SELECT u.id::text, u.provider::text, u.email, u.display_name, u.external_subject, u.is_super_admin, u.disabled,
 	       u.password_hash IS NOT NULL, u.last_login_at, u.revision, u.created_at, u.updated_at, u.is_service_account,
-	       EXISTS (SELECT 1 FROM ipam.user_mfa m WHERE m.user_id = u.id AND m.confirmed)
+	       EXISTS (SELECT 1 FROM ipam.user_mfa m WHERE m.user_id = u.id AND m.confirmed), u.invite_expires_at
 	FROM ipam.users u`
 
 func scanUser(row pgx.Row) (*domain.User, error) {
 	var u domain.User
 	err := row.Scan(&u.ID, &u.Provider, &u.Email, &u.DisplayName, &u.ExternalSubject, &u.IsSuperAdmin, &u.Disabled,
-		&u.HasPassword, &u.LastLoginAt, &u.Revision, &u.CreatedAt, &u.UpdatedAt, &u.IsServiceAccount, &u.MFAEnabled)
+		&u.HasPassword, &u.LastLoginAt, &u.Revision, &u.CreatedAt, &u.UpdatedAt, &u.IsServiceAccount, &u.MFAEnabled, &u.InviteExpiresAt)
 	u.Groups = []domain.GroupRef{}
 	return &u, err
 }
@@ -174,9 +174,18 @@ func (r *Repo) UpdateUser(ctx context.Context, u *domain.User) error {
 	return mapErr(err)
 }
 
-// SetPassword stores a new password hash; reset links mailed before stop working.
+// SetPassword stores a new password hash; reset links and invitations mailed before stop working.
 func (r *Repo) SetPassword(ctx context.Context, userID, hash string) error {
-	if _, err := r.q.Exec(ctx, `UPDATE ipam.users SET password_hash = $2 WHERE id = $1::uuid`, userID, hash); err != nil {
+	if _, err := r.q.Exec(ctx, `UPDATE ipam.users SET password_hash = $2, invite_expires_at = NULL WHERE id = $1::uuid`, userID, hash); err != nil {
+		return mapErr(err)
+	}
+	_, err := r.q.Exec(ctx, `DELETE FROM ipam.password_resets WHERE user_id = $1::uuid`, userID)
+	return mapErr(err)
+}
+
+// StartInvite marks a user without a password as invited; links mailed before stop working.
+func (r *Repo) StartInvite(ctx context.Context, userID string, expires time.Time) error {
+	if _, err := r.q.Exec(ctx, `UPDATE ipam.users SET invite_expires_at = $2 WHERE id = $1::uuid`, userID, expires); err != nil {
 		return mapErr(err)
 	}
 	_, err := r.q.Exec(ctx, `DELETE FROM ipam.password_resets WHERE user_id = $1::uuid`, userID)
@@ -191,16 +200,17 @@ func (r *Repo) CreatePasswordReset(ctx context.Context, hash []byte, userID, ema
 
 // TakePasswordReset consumes a reset token and returns its user, or "" when it
 // is unknown or expired, or the account was disabled or got another email since.
-func (r *Repo) TakePasswordReset(ctx context.Context, hash []byte) (userID, email string, err error) {
+// invited: the user has an open invitation, so this is their first password.
+func (r *Repo) TakePasswordReset(ctx context.Context, hash []byte) (userID, email string, invited bool, err error) {
 	err = r.q.QueryRow(ctx, `
 		DELETE FROM ipam.password_resets p USING ipam.users u
 		WHERE p.token_hash = $1 AND p.expires_at > now() AND u.id = p.user_id AND u.email = p.email
 		  AND u.provider = 'local' AND NOT u.disabled
-		RETURNING u.id::text, u.email`, hash).Scan(&userID, &email)
+		RETURNING u.id::text, u.email, u.invite_expires_at IS NOT NULL`, hash).Scan(&userID, &email, &invited)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", "", nil
+		return "", "", false, nil
 	}
-	return userID, email, mapErr(err)
+	return userID, email, invited, mapErr(err)
 }
 
 func (r *Repo) TouchLogin(ctx context.Context, userID string) error {

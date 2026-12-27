@@ -87,6 +87,8 @@ type Settings struct {
 	RequireMFALocalAdmins        bool    `json:"require_mfa_local_admins"`
 	// CapacityExhaustionAlertDays raises IpamCapacityExhaustionSoon when a forecast ends within this many days; 0 is off.
 	CapacityExhaustionAlertDays int `json:"capacity_exhaustion_alert_days"`
+	// InviteValidHours is how long a mailed invitation works.
+	InviteValidHours int `json:"invite_valid_hours"`
 	// WebhookAllowPrivateTargets lets webhooks reach private, loopback and link-local addresses.
 	WebhookAllowPrivateTargets bool      `json:"webhook_allow_private_targets"`
 	Webhooks                   []Webhook `json:"webhooks"`

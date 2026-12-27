@@ -2331,8 +2331,9 @@ function settingsView() {
     protect: h('input', { type: 'checkbox', checked: s.protect_new_blocks }),
     mfa: h('input', { type: 'checkbox', checked: s.require_mfa_local_admins }),
     capacity: h('input', { type: 'number', min: 0, max: 3650, value: s.capacity_exhaustion_alert_days }),
+    invite: h('input', { type: 'number', min: 1, max: 720, value: s.invite_valid_hours }),
   };
-  const fieldOf = { warn: 'utilization_warning_threshold', crit: 'utilization_critical_threshold', interval: 'alert_eval_interval_seconds', retention: 'audit_retention_days', trash: 'trash_retention_days', protect: 'protect_new_blocks', mfa: 'require_mfa_local_admins', capacity: 'capacity_exhaustion_alert_days' };
+  const fieldOf = { warn: 'utilization_warning_threshold', crit: 'utilization_critical_threshold', interval: 'alert_eval_interval_seconds', retention: 'audit_retention_days', trash: 'trash_retention_days', protect: 'protect_new_blocks', mfa: 'require_mfa_local_admins', capacity: 'capacity_exhaustion_alert_days', invite: 'invite_valid_hours' };
   for (const [key, el] of Object.entries(f)) { el.name = key; el.readOnly = isManaged(fieldOf[key]); if (el.type === 'checkbox') el.disabled = el.readOnly; }
   const err = h('div');
   const row = (label, el, help) => h('div', { class: 'field' }, labelFor(el, label), h('div', { class: 'ctl' }, el, h('div', { class: 'help' }, managedHelp(el.readOnly, help))));
@@ -2351,6 +2352,7 @@ function settingsView() {
           require_mfa_local_admins: f.mfa.checked,
           trash_retention_days: Number(f.trash.value),
           capacity_exhaustion_alert_days: Number(f.capacity.value),
+          invite_valid_hours: Number(f.invite.value),
         }, { rev: s.revision });
         await loadCatalogs();
         toast('Global settings saved');
@@ -2367,6 +2369,7 @@ function settingsView() {
   row('Forecast alert', f.capacity, 'days: raise IpamCapacityExhaustionSoon when a block or stage is forecast to be full within this time; 0 = off'),
   h('div', { class: 'field' }, labelFor(f.protect, 'Protect new blocks'), h('div', { class: 'ctl' }, h('label', { class: 'check' }, f.protect, 'on'), h('div', { class: 'help' }, managedHelp(f.protect.disabled, 'new blocks refuse deletion until protection is turned off; a create can override it')))),
   h('div', { class: 'field' }, labelFor(f.mfa, 'Require MFA'), h('div', { class: 'ctl' }, h('label', { class: 'check' }, f.mfa, 'on'), h('div', { class: 'help' }, managedHelp(f.mfa.disabled, 'local super admins must set up an authenticator before they can use anything else')))),
+  row('Invitations valid', f.invite, 'hours a new user has to set a password with the mailed link, 1 to 720'),
   row('Keep deleted', f.trash, 'days a deleted org, block or stage can be restored from the Trash in Activity; 0 deletes at once'),
   row('Keep history', f.retention, 'days to keep audit events; 0 keeps them forever. Waits for every enabled log export (Integrations)'),
   defaultDashboardRow(err),
@@ -2688,7 +2691,7 @@ function loginMessage(err) {
 }
 
 // bindPasswordReset wires "Forgot password?" and the form a mailed link opens.
-let resetToken = null;
+let resetToken = null, invited = false; // invited: the link came with an invitation
 function bindPasswordReset() {
   $('#forgot').addEventListener('click', () => {
     const email = $('#login-form').email.value;
@@ -2713,7 +2716,7 @@ function bindPasswordReset() {
       f.new_password.value = '';
       resetToken = null;
       await showLogin();
-      $('#login-note').textContent = 'Your password is changed. Sign in with the new one.';
+      $('#login-note').textContent = invited ? 'Your password is set. Sign in with it.' : 'Your password is changed. Sign in with the new one.';
       $('#login-note').hidden = false;
     } catch (err) { loginMessage(err); }
   });
@@ -2817,7 +2820,7 @@ function passwordPanel() {
   const err = h('div');
   return h('div', null,
     h('div', { class: 'field' }, labelFor(cur, 'current password'), h('div', { class: 'ctl' }, cur)),
-    h('div', { class: 'field' }, labelFor(next, 'new password'), h('div', { class: 'ctl' }, next), h('div', { class: 'help' }, 'At least 12 characters.')),
+    h('div', { class: 'field' }, labelFor(next, 'new password'), h('div', { class: 'ctl' }, next), h('div', { class: 'help' }, PASSWORD_RULE)),
     err,
     h('button', { class: 'btn primary', onclick: async () => {
       try {
@@ -3097,17 +3100,34 @@ async function openAccessPanel(res, pol, save, p) {
 
 // ── Admin: users, groups, identity providers, global access ──
 
+const PASSWORD_RULE = 'At least 12 characters, with three of these: lower case, upper case, digits, other characters. From 20 characters on, any mix will do.';
+const hoursText = (n) => (n === 1 ? '1 hour' : n > 24 && n % 24 === 0 ? `${n / 24} days` : `${n} hours`);
+
 async function renderUsers(el) {
-  const [page, providers] = await Promise.all([api('GET', '/v1/iam/users?limit=500'), api('GET', '/v1/iam/identity-providers')]);
+  const [page, providers, signIn] = await Promise.all([api('GET', '/v1/iam/users?limit=500'), api('GET', '/v1/iam/identity-providers'), api('GET', '/v1/auth/providers')]);
+  const canInvite = signIn.items.some((p) => p.password_reset); // local sign-in is on and the server sends mail
+  const expired = (u) => new Date(u.invite_expires_at) < Date.now();
+  // The new user dialog shows only the fields that fit the choices made.
+  const fitNewUser = (_, v) => {
+    const show = (key, on) => { const el = modal.querySelector(`[name=${key}]`); if (el) el.closest('.field').hidden = !on; };
+    show('first', v.provider === 'local');
+    show('password', v.provider === 'local' && v.first !== 'invite');
+  };
   const reload = () => renderUsers(el);
   const rows = page.items.map((u) => h('tr', null,
     h('td', null, u.display_name || h('span', { class: 'faint' }, '—')),
     h('td', { class: 'mono' }, u.email),
     h('td', null, h('span', { class: 'badge muted' }, u.provider)),
-    h('td', null, u.is_super_admin ? h('span', { class: 'badge' }, 'Super admin') : null, ' ', u.disabled ? h('span', { class: 'badge warn' }, 'Disabled') : null, ' ', u.mfa_enabled ? h('span', { class: 'badge muted' }, '2FA') : null),
+    h('td', null, u.is_super_admin ? h('span', { class: 'badge' }, 'Super admin') : null, ' ', u.disabled ? h('span', { class: 'badge warn' }, 'Disabled') : null, ' ', u.mfa_enabled ? h('span', { class: 'badge muted' }, '2FA') : null,
+      u.invite_expires_at ? h('span', { class: `badge ${expired(u) ? 'warn' : 'muted'}`, title: `The link ${expired(u) ? 'expired' : 'is valid until'} ${new Date(u.invite_expires_at).toLocaleString()}` }, expired(u) ? 'Invitation expired' : 'Invited') : null),
     h('td', { class: 'dim' }, u.groups.map((g) => g.name).join(', ')),
     h('td', { class: 'dim' }, u.last_login_at ? ago(u.last_login_at) : 'never'),
     h('td', { class: 'r' },
+      u.invite_expires_at && canInvite && !u.disabled ? h('button', { class: 'btn small', title: 'Mail a new link; the old one stops working',
+        onclick: async (e) => {
+          e.target.disabled = true;
+          try { await api('POST', `/v1/iam/users/${u.id}/invite`); toast(`Invited ${u.email} again`); reload(); } catch (ex) { toast(ex.message, true); e.target.disabled = false; }
+        } }, 'Invite again') : null,
       u.mfa_enabled ? h('button', { class: 'btn small', title: 'Remove their authenticator, for a lost device',
         onclick: async () => { try { await api('DELETE', `/v1/iam/users/${u.id}/mfa`); toast(`Reset two-factor for ${u.email}`); reload(); } catch (e) { toast(e.message, true); } } }, 'Reset 2FA') : null,
       h('button', {
@@ -3117,7 +3137,7 @@ async function renderUsers(el) {
             { key: 'display_name', label: 'display name', value: u.display_name },
             { key: 'is_super_admin', label: 'super admin', type: 'checkbox', value: u.is_super_admin },
             { key: 'disabled', label: 'disabled', type: 'checkbox', value: u.disabled, help: 'Disabling signs the user out everywhere.' },
-            u.provider === 'local' ? { key: 'password', label: 'new password', type: 'password', help: 'Leave empty to keep the current password.' } : null,
+            u.provider === 'local' ? { key: 'password', label: 'new password', type: 'password', help: `Leave empty to keep the current password. ${PASSWORD_RULE}` } : null,
           ].filter(Boolean),
           submit: async (v) => {
             const patch = {};
@@ -3139,24 +3159,27 @@ async function renderUsers(el) {
   el.replaceChildren(
     h('div', { class: 'toolbar' }, h('span', { class: 'grow' }),
       h('button', {
-        class: 'btn primary', onclick: () => openForm({
+        class: 'btn primary', onclick: () => { openForm({
           title: 'New user',
           submitLabel: 'Create',
           fields: [
-            { key: 'provider', label: 'signs in with', type: 'select', value: 'local', options: providers.items.map((p) => ({ value: p.id, label: p.display_name })) },
+            { key: 'provider', label: 'signs in with', type: 'select', value: 'local', options: providers.items.map((p) => ({ value: p.id, label: p.display_name })), onchange: canInvite ? fitNewUser : null },
             { key: 'email', label: 'email', required: true },
             { key: 'display_name', label: 'display name' },
-            { key: 'password', label: 'password', type: 'password', help: 'Local users only, at least 12 characters. Federated users are linked when they first sign in.' },
+            canInvite ? { key: 'first', label: 'first password', type: 'select', value: 'invite', onchange: fitNewUser, help: `An invitation mails a link that is valid for ${hoursText(S.settings.invite_valid_hours)}. The user sets the password with it.`,
+              options: [{ value: 'invite', label: 'Mail an invitation' }, { value: 'password', label: 'Set a password now' }] } : null,
+            { key: 'password', label: 'password', type: 'password', help: `Local users only. ${PASSWORD_RULE} Federated users are linked when they first sign in.` },
             { key: 'is_super_admin', label: 'super admin', type: 'checkbox' },
-          ],
+          ].filter(Boolean),
           submit: async (v) => {
+            const invite = v.provider === 'local' && v.first === 'invite';
             const body = { provider: v.provider, email: v.email, display_name: v.display_name, is_super_admin: v.is_super_admin };
-            if (v.provider === 'local') body.password = v.password;
+            if (invite) body.invite = true; else if (v.provider === 'local') body.password = v.password;
             await api('POST', '/v1/iam/users', body);
-            toast(`Created ${v.email}`);
+            toast(`${invite ? 'Invited' : 'Created'} ${v.email}`);
             reload();
           },
-        }),
+        }); if (canInvite) fitNewUser(null, { provider: 'local', first: 'invite' }); },
       }, 'New user')),
     h('p', { class: 'dim' }, 'At least one active super admin must always exist. The server refuses changes that would remove the last one.'),
     cards(h('table', null, h('thead', null, h('tr', null, ['Name', 'Email', 'Provider', 'Role', 'Groups', 'Last sign-in', ''].map((t) => h('th', null, t)))), h('tbody', null, rows))));
@@ -3411,7 +3434,7 @@ async function renderRootAccess(el) {
 
 const VERB = {
   create: 'created', update: 'changed', delete: 'deleted', sign_in: 'signed in', sign_in_failed: 'failed to sign in',
-  sign_out: 'signed out', token_created: 'created an API token', token_revoked: 'revoked an API token', mfa_enabled: 'turned on two-factor sign-in', mfa_reset: 'removed two-factor sign-in', password_reset: 'reset their password by mail',
+  sign_out: 'signed out', token_created: 'created an API token', token_revoked: 'revoked an API token', mfa_enabled: 'turned on two-factor sign-in', mfa_reset: 'removed two-factor sign-in', password_reset: 'set their password by mail',
 };
 const KIND_LABEL = {
   org: 'org', block: 'block', stage: 'stage', subnetwork: 'subnetwork', secondary_range: 'secondary range',
@@ -5627,11 +5650,14 @@ async function boot() {
   const params = new URLSearchParams(location.search);
   const loginError = params.get('login_error');
   if (loginError) history.replaceState(null, '', location.pathname);
-  resetToken = /^#reset=([\w-]+)$/.exec(location.hash)?.[1];
-  if (resetToken) { // from a mailed link; the token must not stay in the address bar or the history
+  const link = /^#(reset|invite)=([\w-]+)$/.exec(location.hash);
+  if (link) { // from a mailed link; the token must not stay in the address bar or the history
+    invited = link[1] === 'invite';
+    resetToken = link[2];
     history.replaceState(null, '', location.pathname);
     await showLogin();
-    loginStep('reset-form', 'Set a new password');
+    loginStep('reset-form', invited ? 'Welcome to cloudipam' : 'Set a new password');
+    $('#reset-help').textContent = `${PASSWORD_RULE} ${invited ? 'Then sign in with it.' : 'This signs you out everywhere and revokes your API tokens.'}`;
     return;
   }
   if (!(await loadMe()) || loginError) { showLogin(loginError); return; }

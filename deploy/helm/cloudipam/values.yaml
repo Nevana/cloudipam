@@ -168,6 +168,7 @@ settings: {}
 #  auditRetentionDays: 365             # 0 keeps forever
 #  trashRetentionDays: 30              # 0 deletes at once
 #  capacityExhaustionAlertDays: 30     # 0 is off
+#  inviteValidHours: 24                # 1-720
 #  protectNewBlocks: true
 #  requireMfaLocalAdmins: true
 #  webhookAllowPrivateTargets: false

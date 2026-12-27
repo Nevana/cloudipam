@@ -36,7 +36,7 @@ Steps for one task. Each page assumes you know the basics.
 | [Manage as code](how-to/manage-as-code.md) | Use the OpenTofu or the Crossplane provider |
 | [Import and export](how-to/import-and-export.md) | Load and export networks in the web UI |
 | [Set up webhooks](how-to/set-up-webhooks.md) | Notify Slack, Teams or an HTTPS endpoint |
-| [Send mail](how-to/send-mail.md) | Connect your mail server for password resets and alerts |
+| [Send mail](how-to/send-mail.md) | Connect your mail server for invitations, password resets and alerts |
 | [Ship audit logs](how-to/ship-audit-logs.md) | Send audit events to Elastic or Splunk |
 | [Monitor with Prometheus and Grafana](how-to/monitor-with-prometheus.md) | Scrape metrics, load rules and the dashboard |
 | [Harden for a public deployment](how-to/harden-for-public-deployment.md) | TLS, the admin password, trusted proxies and `/metrics` before going public |

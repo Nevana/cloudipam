@@ -255,6 +255,8 @@ expect("capacity history bad date", "GET", f"/v1/blocks/{blk['id']}/capacity-his
 expect("exhaustion alert days out of range", "PATCH", "/v1/settings", {"capacity_exhaustion_alert_days": 4000}, 422, "VALIDATION_FAILED")
 b, _ = expect("exhaustion alert off", "PATCH", "/v1/settings", {"capacity_exhaustion_alert_days": 0})
 check("  stored", b["capacity_exhaustion_alert_days"] == 0, b)
+for hours in (0, 721):
+    expect(f"invitations valid for {hours} hours", "PATCH", "/v1/settings", {"invite_valid_hours": hours}, 422, "VALIDATION_FAILED")
 expect("exhaustion alert back to 30 days", "PATCH", "/v1/settings", {"capacity_exhaustion_alert_days": 30})
 s, al2, _ = call("GET", "/v1/alerts")
 check("  alerts agree with /v1/alerts", sorted(json.dumps(a, sort_keys=True) for a in st["alerts"]["items"]) == sorted(json.dumps(a, sort_keys=True) for a in al2))

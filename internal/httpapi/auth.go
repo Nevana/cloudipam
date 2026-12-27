@@ -480,6 +480,18 @@ func (a *api) routeIAM(h func(string, apiFunc)) {
 	}, "", "", func(u *domain.User) string { return "/v1/iam/users/" + u.ID }))
 	h("GET /v1/iam/users/{userId}", get("userId", "user", s.GetUser))
 	h("PATCH /v1/iam/users/{userId}", update("userId", "user", s.UpdateUser))
+	h("POST /v1/iam/users/{userId}/invite", func(w http.ResponseWriter, r *http.Request) error {
+		id, err := pathID(r, "userId", "user")
+		if err != nil {
+			return err
+		}
+		u, err := s.InviteUser(r.Context(), id)
+		if err != nil {
+			return err
+		}
+		setETag(w, u)
+		return writeJSON(w, http.StatusOK, u)
+	})
 	h("DELETE /v1/iam/users/{userId}/mfa", func(w http.ResponseWriter, r *http.Request) error {
 		id, err := pathID(r, "userId", "user")
 		if err != nil {

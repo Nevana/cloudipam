@@ -58,6 +58,7 @@ st = expect("settings", "GET", "/v1/settings")
 check(f"[{PHASE}] managed settings applied", st["audit_retention_days"] == 400 and st["dashboard_default_layout"][0]["panel"] == "Alerts"
       and [w["name"] for w in st["webhooks"]] == ["ops"], st)
 check(f"[{PHASE}] managed fields listed", {"audit_retention_days", "webhooks", "dashboard_default_layout"} <= set(st["managed_fields"]), st["managed_fields"])
+check(f"[{PHASE}] invitations from the deployment", st["invite_valid_hours"] == 48 and "invite_valid_hours" in st["managed_fields"], st)
 expect("change a managed setting", "PATCH", "/v1/settings", {"audit_retention_days": 10}, 422, "VALIDATION_FAILED")
 expect("replace managed webhooks", "PATCH", "/v1/settings", {"webhooks": []}, 422, "VALIDATION_FAILED")
 expect("an unmanaged setting stays editable", "PATCH", "/v1/settings", {"trash_retention_days": 7})

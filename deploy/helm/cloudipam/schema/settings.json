@@ -99,6 +99,11 @@
       "minimum": 0,
       "maximum": 3650
     },
+    "inviteValidHours": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 720
+    },
     "protectNewBlocks": {
       "type": "boolean"
     },

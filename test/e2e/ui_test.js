@@ -885,6 +885,59 @@ async function openStatus(p) {
   check('a used link says so', /invalid, expired or used/.test(await rp.locator('#login-error').textContent()));
   await resetCtx.close();
 
+  // ── invite a user: the admin enters no password, the user sets it with the mailed link
+  await page.waitForSelector('dialog[open]', { state: 'detached' });
+  await page.goto(BASE + '/admin/users');
+  await page.click('#admin-body button:has-text("New user")');
+  const pwRow = page.locator('#modal .field:has([name=password])');
+  check('inviting is the default and hides the password', (await page.locator('#modal select[name=first]').inputValue()) === 'invite' && await pwRow.isHidden());
+  check('  and says how long the link works', /valid for 24 hours/.test(await page.locator('#modal .field:has([name=first]) .help').textContent()));
+  await page.selectOption('#modal select[name=first]', 'password');
+  check('  setting a password shows it', await pwRow.isVisible());
+  await page.selectOption('#modal select[name=first]', 'invite');
+  await page.screenshot({ path: `${OUT}/18-invite-user.png` });
+  await page.fill('#modal input[name=email]', 'refused-ui@acme.test>');
+  await page.click('#modal button[type=submit]');
+  await page.waitForSelector('#modal .err:not(:empty)');
+  check('  an address that cannot get mail is refused next to the field', /can receive mail/.test(await page.locator('#modal .field:has([name=email]) .err').textContent()));
+  problems.splice(problems.findIndex((x) => /status of 422/.test(x)), 1); // the refusal just asked for
+  await page.fill('#modal input[name=email]', 'invited-ui@acme.test');
+  await page.click('#modal button[type=submit]');
+  const invitedRow = page.locator('#admin-body tr:has-text("invited-ui@acme.test")');
+  await invitedRow.locator('.badge:text-is("Invited")').waitFor();
+  await page.waitForSelector('dialog[open]', { state: 'detached' });
+  await page.screenshot({ path: `${OUT}/19-invited.png` });
+  await inbox.next();
+  await invitedRow.locator('button:has-text("Invite again")').click();
+  const invitation = await inbox.next();
+  check('the mail names who invites', /admin@cloudipam\.local invited you/.test(invitation), invitation);
+  const inviteLink = /http\S+#invite=\S+/.exec(invitation)?.[0] || BASE;
+  const inviteCtx = await browser.newContext();
+  const ip = await inviteCtx.newPage();
+  watch(ip, 'invite');
+  await ip.goto(inviteLink);
+  await ip.waitForSelector('#reset-form:not([hidden])');
+  check('the link welcomes the user', (await ip.locator('.login-card h1').textContent()) === 'Welcome to cloudipam' && !ip.url().includes('ipam_r_'));
+  await ip.screenshot({ path: `${OUT}/20-welcome.png` });
+  check('  and names the password rule', /At least 12 characters, with three of these/.test(await ip.locator('#reset-help').textContent()));
+  await ip.fill('#reset-form input[name=new_password]', 'invited-ui-password-1');
+  await ip.click('#reset-form button[type=submit]');
+  await ip.waitForSelector('#login-note:not([hidden])');
+  await ip.fill('#login-form input[name=email]', 'invited-ui@acme.test');
+  await ip.fill('#login-form input[name=password]', 'invited-ui-password-1');
+  await ip.click('#login-form button[type=submit]');
+  await ip.waitForSelector('#user-btn');
+  await ip.waitForSelector('#login-screen', { state: 'hidden' });
+  check('the invited user signs in', true);
+  await inviteCtx.close();
+  await page.goto(BASE + '/admin/users');
+  await invitedRow.waitFor();
+  check('the invitation is closed', (await invitedRow.locator('.badge:text-is("Invited")').count()) === 0 && (await invitedRow.locator('button:has-text("Invite again")').count()) === 0);
+  await page.goto(BASE + '/');
+  await page.waitForSelector('#view-status:not([hidden])');
+  await page.click('.views [data-view=tree]');
+  await page.waitForSelector('#tree .row');
+
   // ── admin IAM tabs
   await page.waitForSelector('dialog[open]', { state: 'detached' }); // the export dialog fades out
   await page.locator('#tree').focus();

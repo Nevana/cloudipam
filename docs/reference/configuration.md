@@ -28,7 +28,7 @@ Elastic and Splunk connections under Admin → Integrations, or via `PATCH
 | `IPAM_METRICS_TOKEN` | unset: `/metrics` is open; set to require `Authorization: Bearer <token>` |
 | `IPAM_MFA_KEY` | unset: local users cannot set up two-factor sign-in. 32 random bytes, base64 (`openssl rand -base64 32`); seals the TOTP secrets in the database. Losing or changing it locks out everyone who uses two-factor until a super admin resets them. See [IAM](../how-to/configure-sign-in.md#two-factor-sign-in). |
 | `IPAM_DEMO` | `off` (default) or `on`: anyone who can reach the server may sign in without a password and read all networks. Nothing can be changed that way. See [Run a public demo](../how-to/run-a-public-demo.md). |
-| `IPAM_SMTP_HOST` | unset: no mail is sent. Host name of the SMTP server for password resets and [email targets](../how-to/send-mail.md). |
+| `IPAM_SMTP_HOST` | unset: no mail is sent. Host name of the SMTP server for [invitations, password resets and email targets](../how-to/send-mail.md). |
 | `IPAM_SMTP_FROM` | sender address, required with a host, for example `cloudipam <ipam@example.com>` |
 | `IPAM_SMTP_TLS` | `starttls` (default), `tls` (TLS from the start) or `none` (unencrypted, only without a password) |
 | `IPAM_SMTP_PORT` | `587` with `starttls`, `465` with `tls`, `25` with `none` |

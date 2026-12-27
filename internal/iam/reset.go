@@ -90,7 +90,7 @@ func (s *Service) sendReset(ctx context.Context, email string) error {
 	return err
 }
 
-// ConfirmPasswordReset sets the new password for a mailed token and ends the
+// ConfirmPasswordReset sets the password for a mailed reset or invitation token and ends the
 // user's sessions and API tokens. It signs nobody in, so two-factor still applies.
 func (s *Service) ConfirmPasswordReset(ctx context.Context, in domain.PasswordResetConfirm, clientIP string, perIP bool) error {
 	if err := s.resetReady(ctx); err != nil {
@@ -100,8 +100,9 @@ func (s *Service) ConfirmPasswordReset(ctx context.Context, in domain.PasswordRe
 		return fieldErr("new_password", err.Error())
 	}
 	var id, email string
+	var invited bool
 	if err := s.store.InTx(reqctx.WithActor(ctx, "system:password-reset"), func(r *postgres.Repo) (err error) {
-		if id, email, err = r.TakePasswordReset(ctx, auth.HashToken(in.Token)); err != nil {
+		if id, email, invited, err = r.TakePasswordReset(ctx, auth.HashToken(in.Token)); err != nil {
 			return err
 		}
 		if id == "" {
@@ -121,6 +122,10 @@ func (s *Service) ConfirmPasswordReset(ctx context.Context, in domain.PasswordRe
 	if err := s.store.Read().ClearLoginFailures(ctx, throttleKey(strings.ToLower(email), clientIP, perIP)); err != nil {
 		s.log.Warn("clear login failures", "err", err)
 	}
-	s.security(ctx, "PASSWORD_RESET", email, id, email, map[string]any{"ip": clientIP})
+	detail := map[string]any{"ip": clientIP}
+	if invited {
+		detail["invitation"] = true
+	}
+	s.security(ctx, "PASSWORD_RESET", email, id, email, detail)
 	return nil
 }

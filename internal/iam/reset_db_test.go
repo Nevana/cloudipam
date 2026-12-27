@@ -139,7 +139,7 @@ func TestPasswordResetByMail(t *testing.T) {
 	} {
 		reset()
 		email := tc.name + "@example.com"
-		pw := "bobs-first-password"
+		pw := "bobs-password-1"
 		if _, err := s.CreateUser(admin, domain.UserCreate{Email: email, Password: &pw}); err != nil {
 			t.Fatal(err)
 		}
