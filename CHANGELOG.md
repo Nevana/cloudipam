@@ -17,6 +17,10 @@ The release workflow publishes the section of a version as its release notes.
 
 ## [Unreleased]
 
+### Added
+
+- **Invite users by mail.** With a mail server, a super admin enters only the email address, and the new user chooses the password with the mailed link. Before, the admin had to pass on a first password. See [Invite users](https://github.com/Nevana/cloudipam/blob/main/docs/how-to/send-mail.md#invite-users). ([#48](https://github.com/Nevana/cloudipam/pull/48))
+
 ## [0.1.0-alpha.5] - 2026-12-27
 
 cloudipam can now send mail: password resets for local users, and alerts to any address. Nothing changes until you set up a mail server.

@@ -1,8 +1,8 @@
 # Send mail
 
-This guide connects cloudipam to your mail server, so that local users can reset
-their password and teams get alerts by mail. It is for the people who run the
-server.
+This guide connects cloudipam to your mail server, so that you can invite users,
+local users can reset their password and teams get alerts by mail. It is for the
+people who run the server.
 
 cloudipam runs no mail service. It hands its mail to an SMTP server you already
 have, and sends none until you set one.
@@ -32,8 +32,8 @@ The server signs in with AUTH PLAIN or AUTH LOGIN. For a certificate of an
 internal CA see [Trust an internal
 CA](install-on-kubernetes.md#trust-an-internal-ca).
 
-On Kubernetes, set the variables in `extraEnv`. The api pods send the password
-resets, the worker pods the alerts, and `extraEnv` reaches both:
+On Kubernetes, set the variables in `extraEnv`. The api pods send invitations and
+password resets, the worker pods the alerts, and `extraEnv` reaches both:
 
 ```yaml
 extraEnv:
@@ -45,6 +45,27 @@ extraEnv:
 
 With `networkPolicy.enabled`, allow the SMTP port in `apiEgress` and
 `workerEgress`. Mail does not use the outbound proxy.
+
+## Invite users
+
+Under Admin → Users → **New user**, a super admin enters the email and keeps
+**Mail an invitation**. The user gets a link, chooses the password with it and
+signs in. Nobody else knows the password.
+
+- The link is valid for seven days and works once. The list shows who has not
+  accepted yet; **Invite again** mails a new link and ends the old one.
+- If the mail server refuses the mail, no user is created and the dialog says
+  why. A mail that bounces later is not noticed: check the address and invite
+  again.
+- You can add the user to groups and grant roles before they accept.
+- To withdraw an invitation, delete or disable the user.
+- Only local users are invited. People who use Google, Entra ID or another
+  identity provider [sign in there](configure-sign-in.md) and need no password.
+- The audit log shows who created the user and who invited them again. Accepting
+  is a `password_reset` with `invitation: true`.
+
+With the API, send `"invite": true` instead of a `password` to `POST
+/v1/iam/users`. `POST /v1/iam/users/{id}/invite` invites again.
 
 ## Reset passwords
 

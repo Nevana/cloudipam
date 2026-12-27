@@ -658,12 +658,12 @@ expect(api, "turn the policy off", "PATCH", "/v1/settings", {"require_mfa_local_
 box = Mailbox(SMTP_PORT)
 
 
-def reset_link(address, n):
+def reset_link(address, n, kind="reset"):
     """The token of the n-th mail to address."""
     deadline = time.time() + 10
     while len(box.to(address)) < n and time.time() < deadline:
         time.sleep(0.1)
-    return re.search(re.escape(BASE) + r"/#reset=(\S+)", box.to(address)[n - 1][1])[1]
+    return re.search(re.escape(BASE) + rf"/#{kind}=(\S+)", box.to(address)[n - 1][1])[1]
 
 
 b, _ = expect(anon, "the sign-in page offers the reset", "GET", "/v1/auth/providers")
@@ -693,6 +693,34 @@ for _ in range(2):
     Client().call("POST", "/v1/auth/password-reset", {"email": "nobody@acme.test"})
 expect(Client(), "the 4th request for one email is throttled", "POST", "/v1/auth/password-reset", {"email": "nobody@acme.test"}, 429, "TOO_MANY_REQUESTS")
 check("nobody else got a mail", {a for to, _ in box.mails for a in to} == {"paula@acme.test", "root2@acme.test"}, box.mails)
+
+# ── invitations by mail: the user sets the first password, nobody else knows it
+ivy, _ = expect(api, "invite ivy", "POST", "/v1/iam/users", {"email": "ivy@acme.test", "invite": True}, 201, headers={"Host": "evil.test"})
+check("  no password yet, and an end date", ivy["has_password"] is False and ivy["invite_expires_at"], ivy)
+tok = reset_link("ivy@acme.test", 1, "invite")
+check("  the mail names who invites", ADMIN in box.to("ivy@acme.test")[0][1], box.to("ivy@acme.test"))
+check("  the answer has no token", tok not in json.dumps(ivy), ivy)
+expect(Client(), "  nobody can sign in yet", "POST", "/v1/auth/login", {"email": "ivy@acme.test", "password": ""}, 401)
+expect(paula := login("paula@acme.test", "paula-password-34"), "a plain user cannot invite", "POST", "/v1/iam/users", {"email": "z@acme.test", "invite": True}, 403, "PERMISSION_DENIED")
+expect(paula, "  nor invite again", "POST", f"/v1/iam/users/{ivy['id']}/invite", status=403, code="PERMISSION_DENIED")
+expect(Client(), "  nor can a stranger", "POST", f"/v1/iam/users/{ivy['id']}/invite", status=401)
+expect(api, "invite ivy again", "POST", f"/v1/iam/users/{ivy['id']}/invite")
+tok2 = reset_link("ivy@acme.test", 2, "invite")
+expect(Client(), "  the first link is dead", "POST", "/v1/auth/password-reset/confirm", {"token": tok, "new_password": "ivy-password-1234"}, 401, "UNAUTHENTICATED")
+expect(Client(), "  the second sets the password", "POST", "/v1/auth/password-reset/confirm", {"token": tok2, "new_password": "ivy-password-1234"}, 204)
+login("ivy@acme.test", "ivy-password-1234")
+b, _ = expect(api, "the invitation is closed", "GET", f"/v1/iam/users/{ivy['id']}")
+check("  and she has a password", b["has_password"] and b["invite_expires_at"] is None, b)
+expect(api, "  so she cannot be invited again", "POST", f"/v1/iam/users/{ivy['id']}/invite", status=422, code="VALIDATION_FAILED")
+expect(api, "an unknown user", "POST", "/v1/iam/users/00000000-0000-0000-0000-00000000dead/invite", status=404, code="NOT_FOUND")
+b, _ = expect(api, "the audit log has the invitations", "GET", "/v1/audit?limit=100")
+mine = [(e["action"], e["actor"]) for e in b["items"] if e["resource"]["id"] == ivy["id"]]
+check("  who invited her, and who again", mine.count(("create", ADMIN)) == 1 and ("update", ADMIN) in mine, mine)
+check("  without the tokens", tok not in json.dumps(b) and tok2 not in json.dumps(b), b)
+expect(api, "a refused recipient", "POST", "/v1/iam/users", {"email": "refused@acme.test", "invite": True}, 503, "UNAVAILABLE")
+b, _ = expect(api, "  leaves no account", "GET", "/v1/iam/users?q=refused")
+check("    none", b["items"] == [], b)
+expect(api, "a federated user is not invited", "POST", "/v1/iam/users", {"provider": "fake", "email": "f@acme.test", "invite": True}, 422, "VALIDATION_FAILED")
 
 print(f"\n{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

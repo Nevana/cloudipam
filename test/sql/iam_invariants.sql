@@ -99,3 +99,9 @@ SELECT pg_temp.expect('email target without recipients',   $q$INSERT INTO webhoo
 SELECT pg_temp.expect('email target with a URL variable',  $q$INSERT INTO webhook_targets (name, kind, url_env, recipients) VALUES ('m3', 'email', 'IPAM_WEBHOOK_X', '{a@x.test}')$q$, '23514');
 SELECT pg_temp.expect('slack target without a URL',        $q$INSERT INTO webhook_targets (name, kind, url_env) VALUES ('s', 'slack', '')$q$, '23514');
 SELECT pg_temp.expect('slack target with recipients',      $q$INSERT INTO webhook_targets (name, kind, url_env, recipients) VALUES ('s2', 'slack', 'IPAM_WEBHOOK_X', '{a@x.test}')$q$, '23514');
+
+-- 0032: only a local user without a password can have an open invitation.
+INSERT INTO users (id, provider, email, invite_expires_at) VALUES ('00000000-0000-0000-0000-0000000000ab', 'local', 'invited@x.test', now());
+SELECT pg_temp.expect('a password ends the invitation',    $q$UPDATE users SET password_hash = 'x' WHERE id = '00000000-0000-0000-0000-0000000000ab'$q$, '23514');
+SELECT pg_temp.expect('  both change together',            $q$UPDATE users SET password_hash = 'x', invite_expires_at = NULL WHERE id = '00000000-0000-0000-0000-0000000000ab'$q$, NULL);
+SELECT pg_temp.expect('no invitation for federated users', $q$INSERT INTO users (provider, email, invite_expires_at) VALUES ('google', 'invited@x.test', now())$q$, '23514');

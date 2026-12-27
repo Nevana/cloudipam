@@ -26,7 +26,7 @@ type Service struct {
 	oidc      *auth.OIDC
 	log       *slog.Logger
 	mfaKey    []byte       // IPAM_MFA_KEY; nil turns enrollment off
-	mailer    *mail.Mailer // IPAM_SMTP_*; nil turns password reset by mail off
+	mailer    *mail.Mailer // IPAM_SMTP_*; nil turns password reset and invitations by mail off
 	publicURL string
 	managed   managed // IPAM_MANAGED_IAM; set once at startup
 	demoUser  string  // id of the shared demo account (IPAM_DEMO); "": demo mode is off
@@ -35,7 +35,7 @@ type Service struct {
 // SetMFAKey enables TOTP enrollment with the key that seals the secrets.
 func (s *Service) SetMFAKey(key []byte) { s.mfaKey = key }
 
-// SetMailer enables password reset by mail.
+// SetMailer enables password reset and invitations by mail.
 func (s *Service) SetMailer(m *mail.Mailer) { s.mailer = m }
 
 // Failed local sign-ins allowed per email and client IP inside the window,

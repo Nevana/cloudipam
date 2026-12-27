@@ -69,6 +69,9 @@ async function phoneChecks({ browser, BASE, OUT, check, email, password }) {
       await p.goto('about:blank');
       await p.goto(BASE + '/#reset=ipam_r_phone');
       await at('new password', '#reset-form:not([hidden])');
+      await p.goto('about:blank');
+      await p.goto(BASE + '/#invite=ipam_r_phone');
+      await at('invitation', '#reset-form:not([hidden])');
       await p.tap('#reset-form .login-back');
     }
     await p.tap('#login-federated button');
@@ -242,6 +245,19 @@ async function phoneChecks({ browser, BASE, OUT, check, email, password }) {
       await p.goto(`${BASE}/admin/${id}`);
       await at(`admin ${id}`, '#admin-body h1');
     }
+    // Users with an open and an expired invitation, faked here.
+    await p.route(/\/v1\/iam\/users\?/, async (route) => {
+      const res = await route.fetch();
+      const body = await res.json();
+      body.items.slice(0, 2).forEach((u, i) => { u.invite_expires_at = i ? '2020-01-01T00:00:00Z' : '2099-01-01T00:00:00Z'; });
+      route.fulfill({ response: res, json: body });
+    });
+    await p.goto(`${BASE}/admin/users`);
+    await at('invited users', '#admin-body .badge:text-is("Invitation expired")');
+    await p.unroute(/\/v1\/iam\/users\?/);
+    await p.locator('#admin-body button:has-text("New user")').tap();
+    await at('new user form', '#modal input[name=email]');
+    await p.keyboard.press('Escape');
     // The read-only state of what the deployment manages (IPAM_MANAGED_IAM, faked here).
     await p.route(/\/v1\/iam\/(identity-providers|groups|service-accounts)(\?.*)?$/, async (route) => {
       const res = await route.fetch();

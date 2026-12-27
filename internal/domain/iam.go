@@ -139,7 +139,8 @@ type User struct {
 	LastLoginAt      *time.Time `json:"last_login_at"`
 	Groups           []GroupRef `json:"groups"`
 	MFAEnabled       bool       `json:"mfa_enabled"`
-	IsServiceAccount bool       `json:"-"` // listed under /v1/iam/service-accounts instead
+	InviteExpiresAt  *time.Time `json:"invite_expires_at"` // set while an invitation by mail is open
+	IsServiceAccount bool       `json:"-"`                 // listed under /v1/iam/service-accounts instead
 	Meta
 }
 
@@ -324,6 +325,7 @@ type UserCreate struct {
 	Email        string  `json:"email"`
 	DisplayName  string  `json:"display_name"`
 	Password     *string `json:"password"`
+	Invite       bool    `json:"invite"` // mail a link to set the password instead
 	IsSuperAdmin bool    `json:"is_super_admin"`
 	// ExternalSubject links a pre-created federated user to its identity (Entra: the oid).
 	ExternalSubject *string `json:"external_subject"`
