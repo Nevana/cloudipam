@@ -17,6 +17,10 @@ The release workflow publishes the section of a version as its release notes.
 
 ## [Unreleased]
 
+## [0.1.0-alpha.5] - 2026-12-27
+
+cloudipam can now send mail: password resets for local users, and alerts to any address. Nothing changes until you set up a mail server.
+
 ### Added
 
 - **Mail through your own SMTP server.** Off until you set `IPAM_SMTP_HOST`. See [Send mail](https://github.com/Nevana/cloudipam/blob/main/docs/how-to/send-mail.md). ([#44](https://github.com/Nevana/cloudipam/pull/44))
@@ -83,7 +87,8 @@ First public release of cloudipam, a self-hosted IP address manager for AWS, Azu
 - **Operations.** Capacity forecasts, alerts and silences, Prometheus metrics, and a Helm chart with migrations and backups.
 - **Signed artifacts.** Image and chart are signed; the image has an SBOM and provenance. The image (`/licenses`) and the `ipamctl` downloads carry the license texts of third-party code.
 
-[Unreleased]: https://github.com/Nevana/cloudipam/compare/0.1.0-alpha.4...HEAD
+[Unreleased]: https://github.com/Nevana/cloudipam/compare/0.1.0-alpha.5...HEAD
+[0.1.0-alpha.5]: https://github.com/Nevana/cloudipam/compare/0.1.0-alpha.4...0.1.0-alpha.5
 [0.1.0-alpha.4]: https://github.com/Nevana/cloudipam/compare/0.1.0-alpha.3...0.1.0-alpha.4
 [0.1.0-alpha.3]: https://github.com/Nevana/cloudipam/compare/0.1.0-alpha.2...0.1.0-alpha.3
 [0.1.0-alpha.2]: https://github.com/Nevana/cloudipam/compare/0.1.0-alpha.1...0.1.0-alpha.2
