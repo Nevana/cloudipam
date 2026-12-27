@@ -262,7 +262,7 @@ kbd {
 .dot.down { background: var(--crit); }
 
 /* ─── Layout ──────────────────────────────────────────────────────────── */
-main { min-height: 0; overflow: hidden; }
+main { min-width: 0; min-height: 0; overflow: clip; } /* not hidden: a tap or focus during a slide would scroll it sideways */
 .view { height: 100%; min-height: 0; }
 .tree-view, .api-view { display: grid; grid-template-columns: clamp(240px, var(--side-w, 42%), calc(100% - 360px)) auto minmax(0, 1fr); }
 .api-view { --side-w: 26%; }
