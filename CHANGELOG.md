@@ -17,6 +17,10 @@ The release workflow publishes the section of a version as its release notes.
 
 ## [Unreleased]
 
+## [0.1.0-alpha.6] - 2026-12-28
+
+cloudipam finds more overlaps, brings deleted subnetworks back and copes with large estates. If you use the alert `IpamCrossOrgOverlap` in Alertmanager or webhooks, read the breaking change before the upgrade.
+
 ### Added
 
 - **Invite users by mail.** With a mail server, a super admin enters only the email address, and the new user chooses the password with the mailed link. The link is valid for 24 hours, which you can change in the global settings or in the deployment. Before, the admin had to pass on a first password. See [Invite users](https://github.com/Nevana/cloudipam/blob/main/docs/how-to/send-mail.md#invite-users). ([#48](https://github.com/Nevana/cloudipam/pull/48))
@@ -110,7 +114,8 @@ First public release of cloudipam, a self-hosted IP address manager for AWS, Azu
 - **Operations.** Capacity forecasts, alerts and silences, Prometheus metrics, and a Helm chart with migrations and backups.
 - **Signed artifacts.** Image and chart are signed; the image has an SBOM and provenance. The image (`/licenses`) and the `ipamctl` downloads carry the license texts of third-party code.
 
-[Unreleased]: https://github.com/Nevana/cloudipam/compare/0.1.0-alpha.5...HEAD
+[Unreleased]: https://github.com/Nevana/cloudipam/compare/0.1.0-alpha.6...HEAD
+[0.1.0-alpha.6]: https://github.com/Nevana/cloudipam/compare/0.1.0-alpha.5...0.1.0-alpha.6
 [0.1.0-alpha.5]: https://github.com/Nevana/cloudipam/compare/0.1.0-alpha.4...0.1.0-alpha.5
 [0.1.0-alpha.4]: https://github.com/Nevana/cloudipam/compare/0.1.0-alpha.3...0.1.0-alpha.4
 [0.1.0-alpha.3]: https://github.com/Nevana/cloudipam/compare/0.1.0-alpha.2...0.1.0-alpha.3
