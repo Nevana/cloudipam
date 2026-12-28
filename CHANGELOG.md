@@ -38,6 +38,7 @@ The release workflow publishes the section of a version as its release notes.
 - The dashboard and the alert list stay fast when many blocks of different orgs overlap; the list loads 50 alerts at a time, and `GET /v1/status` returns the first 100 with the counts of all. ([#63](https://github.com/Nevana/cloudipam/pull/63))
 - Exports and imports keep the deletion protection of orgs, blocks and stages. Before, an imported org or stage was unprotected and nothing said so. Files without `deletion_protection` import as before. See [Import and export formats](https://github.com/Nevana/cloudipam/blob/main/docs/reference/import-export-formats.md#behaviour). ([#63](https://github.com/Nevana/cloudipam/pull/63))
 - The search in the top bar finds every stage and subnetwork in estates with more than 500 blocks. Before, it missed those that were not loaded yet and said that nothing matched. ([#63](https://github.com/Nevana/cloudipam/pull/63))
+- On phones, an org with a long name no longer makes the dashboard scroll sideways. ([#63](https://github.com/Nevana/cloudipam/pull/63))
 
 ## [0.1.0-alpha.5] - 2026-12-27
 

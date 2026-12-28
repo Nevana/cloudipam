@@ -1501,7 +1501,7 @@ async function openStatus(p) {
   const shared = await p2.evaluate(async () => {
     const post = (path, body) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
     for (const n of ['one', 'two', 'three']) {
-      const org = await post('/v1/orgs', { name: `shared-${n}.acme`, hyperscaler: 'aws' });
+      const org = await post('/v1/orgs', { name: `shared-${n}.${n === 'one' ? 'a-long-name-for-an-org.' : ''}acme`, hyperscaler: 'aws' });
       await post(`/v1/orgs/${org.id}/blocks`, { name: 'default', cidr: '172.31.0.0/16' });
     }
     for (let i = 0; i < 90; i++) { // the evaluation before may still sleep for the old interval

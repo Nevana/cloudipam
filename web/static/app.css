@@ -1346,6 +1346,7 @@ table.plain tbody tr:hover { background: none; }
   /* Dashboard */
   .dash-head { gap: 6px 10px; padding-bottom: 10px; margin-bottom: 12px; }
   .dash-title { flex-basis: 100%; flex-wrap: nowrap; gap: 8px; }
+  .dash-title, .dash-title .org-pick, .dash-title .org-pick select { min-width: 0; } /* a long org name is cut, not the page widened */
   .dash-head h1 { font-size: 20px; }
   .status-fresh { flex: 1; font-size: 12px; }
   /* Keep the pill on one line; in edit mode the buttons wrap below it instead of covering it. */
