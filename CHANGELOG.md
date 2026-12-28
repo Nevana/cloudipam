@@ -19,7 +19,7 @@ The release workflow publishes the section of a version as its release notes.
 
 ### Fixed
 
-- `/metrics` accepts the token set in `IPAM_METRICS_TOKEN` (Helm: `metrics.tokenSecret`) on every server. Before, only workers did; all others answered `401`, so Prometheus could not scrape them. ([#PRNUM](https://github.com/Nevana/cloudipam/pull/PRNUM))
+- `/metrics` accepts the token set in `IPAM_METRICS_TOKEN` (Helm: `metrics.tokenSecret`) on every server. Before, only workers did; all others answered `401`, so Prometheus could not scrape them. ([#68](https://github.com/Nevana/cloudipam/pull/68))
 
 ## [0.1.0-alpha.6] - 2026-12-28
 
