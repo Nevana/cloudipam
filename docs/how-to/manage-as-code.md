@@ -5,10 +5,11 @@ OpenTofu, or from Kubernetes with Crossplane, instead of the web
 UI. It is for platform engineers who keep infrastructure in Git.
 
 Both providers cover the same objects: orgs, blocks, stages, subnetworks,
-secondary ranges, hyperscalers, stage and subnet types, custom roles, groups,
-service accounts and their tokens, identity providers and the global settings.
-Both let the server pick a free range when you give a prefix length. Both
-are alphas: anything may still change before 0.1.0.
+secondary ranges, hyperscalers, stage and subnet types, custom roles, role
+bindings, users, groups, service accounts and their tokens, identity providers
+and the global settings. The OpenTofu provider also manages webhooks. Both let
+the server pick a free range when you give a prefix length. Both are alphas:
+anything may still change before 0.1.0.
 
 | | OpenTofu | Crossplane |
 | --- | --- | --- |
@@ -16,11 +17,12 @@ are alphas: anything may still change before 0.1.0.
 | Install | OCI package `ghcr.io/nevana/terraform-provider-cloudipam` (OpenTofu 1.10 or newer) | Package `ghcr.io/nevana/provider-cloudipam` |
 | Runs | When you run `tofu apply` | Continuously in the cluster; corrects drift |
 | Reads existing objects | Data sources | Management policy `Observe` |
-| Token secrets | In the state | In a Kubernetes Secret |
+| Token secrets | In the state, or ephemeral with OpenTofu 1.11 | In a Kubernetes Secret |
 
 ## Prerequisites
 
-- A running cloudipam, version 0.1.0-alpha.1 or later.
+- A running cloudipam, version 0.1.0-alpha.1 or later. Inviting local users needs
+  0.1.0-alpha.6 or later.
 - A service account with a token and the roles for what you manage
   ([Automate with API tokens](automate-with-tokens.md#service-accounts)): for
   example `roles/ipam.allocator` on a stage to allocate subnetworks. Catalogs and
@@ -50,7 +52,7 @@ are alphas: anything may still change before 0.1.0.
    ```hcl
    terraform {
      required_providers {
-       cloudipam = { source = "nevana/cloudipam", version = "0.1.0-alpha.1" }
+       cloudipam = { source = "nevana/cloudipam", version = "0.1.0-alpha.2" }
      }
    }
 
@@ -99,7 +101,7 @@ end in `cloudipam.dev`.
    metadata:
      name: provider-cloudipam
    spec:
-     package: ghcr.io/nevana/provider-cloudipam:0.1.0-alpha.1
+     package: ghcr.io/nevana/provider-cloudipam:0.1.0-alpha.3
    ```
 
 2. Store the token and point the provider at the server:
