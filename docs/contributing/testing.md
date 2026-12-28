@@ -30,6 +30,7 @@ psql "$DB" -qtA -f test/sql/iam_invariants.sql | grep -E '^(PASS|FAIL)'
 psql "$DB" -qtA -f test/sql/audit_invariants.sql | grep -E '^(PASS|FAIL)'
 psql "$DB" -qtA -f test/sql/capacity_invariants.sql | grep -E '^(PASS|FAIL)'
 PSQL="psql $DB" ./test/sql/super_admin_race.sh         # concurrent demotion of two admins
+PSQL="psql $DB" ./test/sql/secondary_overlap_race.sh  # overlapping networks created at once
 
 # end-to-end, each against a fresh database:
 python3 test/e2e/api_test.py http://localhost:8080 "$ADMIN_PASSWORD"

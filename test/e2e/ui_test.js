@@ -1527,6 +1527,33 @@ async function openStatus(p) {
   await p2.waitForSelector('.toast:has-text("Global settings saved")');
   check('accepted overlaps are saved', JSON.stringify(await p2.evaluate(() => fetch('/v1/settings').then((r) => r.json()).then((s) => s.accepted_overlap_ranges))) === '["172.31.0.0/16","100.64.0.0/10"]');
 
+  // ── a secondary range over another subnetwork of the block: the form warns, or refuses
+  const gkeId = await p2.evaluate(async () => {
+    const post = (path, body) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
+    const org = await post('/v1/orgs', { name: 'pods.acme', hyperscaler: 'gcp' });
+    const block = await post(`/v1/orgs/${org.id}/blocks`, { name: 'core', cidr: '10.200.0.0/16' });
+    const stage = await post(`/v1/blocks/${block.id}/stages`, { stage_type: 'dev', cidr: '10.200.0.0/20' });
+    const subnet = (name, cidr) => post(`/v1/stages/${stage.id}/subnetworks`, { name, subnet_type: 'internal', cidr });
+    await subnet('web', '10.200.0.0/24');
+    return (await subnet('gke', '10.200.1.0/24')).id;
+  });
+  const typeRange = async () => {
+    await p2.goto(`${BASE}/explorer/subnetwork/${gkeId}`);
+    await p2.waitForSelector('#detail h1:has-text("gke")');
+    await p2.keyboard.press('n');
+    await p2.fill('dialog[open] input[name=cidr]', '10.200.0.0/26');
+    await p2.waitForSelector('.verdict.warn, .verdict.bad');
+    return p2.locator('.verdict').evaluate((el) => [el.className, el.textContent]);
+  };
+  const warned = await typeRange();
+  check('the form warns about an overlap in the block', warned[0] === 'verdict warn' && warned[1].includes('core/dev/web'), warned.join(' | '));
+  await p2.goto(BASE + '/admin/settings');
+  await p2.selectOption('.settings-form select[name=secondary]', 'reject');
+  await p2.click('.settings-form button[type=submit]');
+  await p2.waitForSelector('.toast:has-text("Global settings saved")');
+  const refused = await typeRange();
+  check('  and refuses it once the setting says so', refused[0] === 'verdict bad' && refused[1].includes('core/dev/web'), refused.join(' | '));
+
   // ── every view on a phone, a small phone and a landscape phone, with touch
   await phoneChecks({ browser, BASE, OUT, check, email: ADMIN_EMAIL, password: ADMIN_PASSWORD });
   await apiFirstOpen({ browser, BASE, check, email: ADMIN_EMAIL, password: ADMIN_PASSWORD });

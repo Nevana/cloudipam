@@ -190,6 +190,7 @@ settings:
   capacityExhaustionAlertDays: 30    # 0 turns the forecast alert off
   inviteValidHours: 24               # how long invitations by mail work
   acceptedOverlapRanges: []          # overlaps between orgs inside these raise no alert
+  secondaryRangeOverlap: warn        # or reject: overlaps with other subnetworks of the block
   protectNewBlocks: true
   requireMfaLocalAdmins: true
   webhookAllowPrivateTargets: false

@@ -320,6 +320,9 @@ func (r *Repo) EvaluationData(ctx context.Context) (*domain.EvaluationInput, err
 	if snap.SharedBlocks, err = r.sharedBlocks(ctx); err != nil {
 		return nil, err
 	}
+	if snap.SecondaryNodes, err = r.secondaryNodes(ctx); err != nil {
+		return nil, err
+	}
 	snap.Silences, err = r.activeSilences(ctx)
 	return snap, err
 }
@@ -331,6 +334,62 @@ func (r *Repo) sharedBlocks(ctx context.Context) ([]domain.OverlapNode, error) {
 		FROM ipam.ip_blocks b JOIN ipam.orgs o ON o.id = b.org_id
 		WHERE EXISTS (SELECT 1 FROM ipam.ip_blocks x WHERE x.cidr && b.cidr AND x.org_id <> b.org_id)`)
 	return overlapNodes(rows, err, domain.LevelBlock)
+}
+
+const (
+	blockSubnetworks = `
+		SELECT n.id::text, o.id::text, b.id::text, s.id::text, n.id::text, o.name::text, concat_ws('/', b.name, s.name, n.name), n.cidr::text
+		FROM ipam.subnetworks n JOIN ipam.stages s ON s.id = n.stage_id
+		JOIN ipam.ip_blocks b ON b.id = s.block_id JOIN ipam.orgs o ON o.id = b.org_id `
+	blockSecondaries = `
+		SELECT x.id::text, o.id::text, b.id::text, s.id::text, n.id::text, o.name::text, concat_ws('/', b.name, s.name, n.name, x.name), x.cidr::text
+		FROM ipam.secondary_ranges x JOIN ipam.subnetworks n ON n.id = x.subnetwork_id JOIN ipam.stages s ON s.id = n.stage_id
+		JOIN ipam.ip_blocks b ON b.id = s.block_id JOIN ipam.orgs o ON o.id = b.org_id `
+)
+
+// secondaryNodes returns every secondary range, and every subnetwork that a
+// secondary range of the same block overlaps.
+func (r *Repo) secondaryNodes(ctx context.Context) ([]domain.OverlapNode, error) {
+	rows, err := r.q.Query(ctx, blockSecondaries)
+	out, err := overlapNodes(rows, err, domain.LevelSecondaryRange)
+	if err != nil || len(out) == 0 {
+		return nil, err
+	}
+	rows, err = r.q.Query(ctx, blockSubnetworks+`
+		WHERE EXISTS (SELECT 1 FROM ipam.secondary_ranges x JOIN ipam.subnetworks xn ON xn.id = x.subnetwork_id
+			JOIN ipam.stages xs ON xs.id = xn.stage_id
+			WHERE x.cidr && n.cidr AND x.subnetwork_id <> n.id AND xs.block_id = s.block_id)`)
+	nets, err := overlapNodes(rows, err, domain.LevelSubnetwork)
+	return append(out, nets...), err
+}
+
+// OverlapsInBlock returns the networks of a stage's block that a subnetwork
+// (or, with secondary, a secondary range) with CIDR p must not overlap. The
+// subnetwork netID and its own secondary ranges are left out.
+func (r *Repo) OverlapsInBlock(ctx context.Context, stageID, netID string, p netip.Prefix, secondary bool) ([]domain.OverlapNode, error) {
+	const inBlock = ` AND s.block_id = (SELECT block_id FROM ipam.stages WHERE id = $1::uuid)`
+	rows, err := r.q.Query(ctx, blockSecondaries+`WHERE x.cidr && $3::text::cidr AND x.subnetwork_id::text <> $2`+inBlock+` ORDER BY x.cidr, x.id`, stageID, netID, p.String())
+	out, err := overlapNodes(rows, err, domain.LevelSecondaryRange)
+	if err != nil || !secondary {
+		return out, err
+	}
+	rows, err = r.q.Query(ctx, blockSubnetworks+`WHERE s.cidr && $3::text::cidr AND n.cidr && $3::text::cidr AND n.id::text <> $2`+inBlock+` ORDER BY n.cidr, n.id`, stageID, netID, p.String())
+	nets, err := overlapNodes(rows, err, domain.LevelSubnetwork)
+	return append(nets, out...), err
+}
+
+// RejectsSecondaryOverlap reports whether secondary_range_overlap is "reject".
+func (r *Repo) RejectsSecondaryOverlap(ctx context.Context) (bool, error) {
+	var mode string
+	err := r.q.QueryRow(ctx, `SELECT secondary_range_overlap FROM ipam.settings WHERE id`).Scan(&mode)
+	return mode == domain.OverlapReject, mapErr(err)
+}
+
+// StageOf returns the stage of a subnetwork.
+func (r *Repo) StageOf(ctx context.Context, subnetworkID string) (string, error) {
+	var id string
+	err := r.q.QueryRow(ctx, `SELECT stage_id::text FROM ipam.subnetworks WHERE id = $1::uuid`, subnetworkID).Scan(&id)
+	return id, mapErr(err)
 }
 
 // overlapNodes reads rows of (id, org, block, stage and subnetwork id, org name, name, cidr).

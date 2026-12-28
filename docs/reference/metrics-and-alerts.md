@@ -17,8 +17,8 @@ cloudipam.
   that no migrations are pending. `ipamd healthcheck` does the same from inside
   the distroless image.
 - **`/v1/alerts`** returns `IpamCapacityWarning`, `IpamCapacityCritical`,
-  `IpamCapacityExhaustionSoon` and
-  `IpamCrossOrgOverlap` in Alertmanager v2 format (a block, whose figure is
+  `IpamCapacityExhaustionSoon`, `IpamCrossOrgOverlap` and
+  `IpamSecondaryRangeOverlap` in Alertmanager v2 format (a block, whose figure is
   space carved into stages, only ever raises the warning), scoped by IAM like
   capacity: only alerts for nodes you hold a read grant on, and overlaps with
   another org's hidden block show it as `"another org"`. Critical alerts come
@@ -34,8 +34,12 @@ cloudipam.
   the alert keeps its labels and start time. When you may not see the widest
   block, you get one alert for each range of yours inside it. Overlaps inside
   `accepted_overlap_ranges` raise no alert.
-- **Silences:** `/v1/alert-silences` hides one alert on one block or stage, or
-  a block's cross-org overlaps (see
+- **Overlaps in a block:** `IpamSecondaryRangeOverlap` fires when a secondary
+  range overlaps another subnetwork of its block, or a secondary range of one:
+  one alert per block and widest range, with the labels `org`, `block` and
+  `cidr`. Accepted ranges and hidden networks work as above.
+- **Silences:** `/v1/alert-silences` hides one alert on one block or stage, a
+  block's cross-org overlaps, or one overlapping range in a block (see
   [Silence an alert you accept](../how-to/monitor-with-prometheus.md#silence-an-alert-you-accept)).
   A silence is active while it is on and before its `expires_at`. Silenced
   alerts carry `status.silencedBy`, are left out of `GET /v1/alerts` unless you

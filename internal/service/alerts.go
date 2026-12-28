@@ -55,7 +55,7 @@ func scopeAlerts(vis Visibility, all []domain.Alert, severity string) []domain.A
 }
 
 // scopeOverlap returns an overlap alert as the caller may see it. The nodes
-// the caller cannot count are reduced to "another org", without a number or a
+// the caller cannot count are reduced to "another org" or "a network you may not see", without a number or a
 // range. When the widest range is one of them, each range the caller can see
 // inside it is an alert of its own, since the shared one must stay hidden.
 func scopeOverlap(vis Visibility, a domain.Alert) []domain.Alert {
@@ -77,8 +77,8 @@ func scopeOverlap(vis Visibility, a domain.Alert) []domain.Alert {
 		for j < len(seen) && seen[i].CIDR.Overlaps(seen[j].CIDR) {
 			j++
 		}
-		v := domain.CrossOrgOverlapAlert(seen[i:j:j], true)
-		v.StartsAt, v.GeneratorURL, v.Status = a.StartsAt, a.GeneratorURL, statusOf(v.Scope.Nodes)
+		v := a.Regroup(seen[i:j:j])
+		v.Status = statusOf(v.Scope.Nodes)
 		out = append(out, withNodes(v))
 		i = j
 	}
@@ -102,9 +102,13 @@ func statusOf(nodes []domain.OverlapNode) *domain.AlertStatus {
 // withNodes fills in what the API adds to an overlap alert.
 func withNodes(a domain.Alert) domain.Alert {
 	nodes := a.Scope.Nodes
-	a.Target = &domain.SilenceTarget{Node: nodes[0].ID}
-	if len(nodes) == 2 && !a.Scope.Hidden {
-		a.Target.OtherNode = nodes[1].ID
+	switch {
+	case a.Labels["alertname"] == domain.AlertSecondaryOverlap:
+		a.Target = &domain.SilenceTarget{Node: a.Scope.Path.Block, CIDR: a.Labels["cidr"]}
+	case len(nodes) == 2 && !a.Scope.Hidden:
+		a.Target = &domain.SilenceTarget{Node: nodes[0].ID, OtherNode: nodes[1].ID}
+	default:
+		a.Target = &domain.SilenceTarget{Node: nodes[0].ID}
 	}
 	a.NodesTotal = len(nodes)
 	for _, n := range nodes[:min(len(nodes), domain.MaxAlertNodes)] {

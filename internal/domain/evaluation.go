@@ -34,7 +34,9 @@ type EvaluationInput struct {
 	SubnetAllocated map[[2]string]*big.Int // (org, block) → addresses held by subnetworks
 	Counts          map[Level]int
 	SharedBlocks    []OverlapNode // blocks that overlap a block of another org
-	Silences        []SilenceRule // active ones only
+	// SecondaryNodes are all secondary ranges and the subnetworks one of them overlaps.
+	SecondaryNodes []OverlapNode
+	Silences       []SilenceRule // active ones only
 }
 
 // AlertEvent is an alert that starts, ends or changes its silence. Op is

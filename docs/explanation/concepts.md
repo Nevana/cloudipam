@@ -40,11 +40,29 @@ move these checks into the application only.
 | Stage ⊆ block, subnetwork ⊆ stage | deferrable constraint trigger (`IP001`) | `422 CIDR_NOT_CONTAINED` |
 | Parent can't shrink away from children | constraint trigger (`IP002`) | `409 CIDR_WOULD_ORPHAN_CHILDREN` |
 | Secondary range ∩ own subnetwork primary = ∅ | constraint triggers on both tables (`IP003`) | `409 CIDR_OVERLAP` |
+| Secondary range ∩ other networks of the block = ∅, when `secondary_range_overlap` is `reject` | constraint triggers on both tables (`IP003`) | `409 CIDR_OVERLAP` |
 
 Creating a child under a parent locks the parent row. This serialises
 auto-allocation (`prefix_length` instead of `cidr`) under one parent, so two
 callers can never receive the same prefix. Every change is written to
 `ipam.audit_log` with the actor and request id (see [Audit model](audit-model.md)).
+
+### Secondary ranges and other subnetworks
+
+Most clouds refuse a subnetwork whose primary or secondary range overlaps
+another one in the same network. cloudipam does not know your networks, and one
+block can hold several that reuse the same pod range. So Global settings →
+*Secondary ranges* (`secondary_range_overlap`) decides what happens when a
+secondary range overlaps another subnetwork of its block, or a secondary range
+of one:
+
+- `warn` (default) allows it. The form and `POST /v1/validate/cidr` show a
+  warning, and the alert `IpamSecondaryRangeOverlap` fires.
+- `reject` refuses it with `409 CIDR_OVERLAP`, and auto-allocation of
+  subnetworks skips such ranges. Overlaps that exist already stay and keep their
+  alert.
+
+Different blocks are not compared with each other.
 
 ## Deletion protection
 

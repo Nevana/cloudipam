@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/netip"
+	"strings"
 
 	"github.com/Nevana/cloudipam/internal/cidr"
 	"github.com/Nevana/cloudipam/internal/domain"
@@ -56,6 +57,7 @@ var childLevel = map[domain.Level]domain.Level{
 type verdict struct {
 	canonical  *netip.Prefix
 	violations domain.FieldErrors
+	warnings   domain.FieldErrors // the write goes through
 	conflicts  []domain.Conflict
 }
 
@@ -112,12 +114,72 @@ func (s *Service) evaluate(ctx context.Context, r *postgres.Repo, t target, fiel
 		v.violations.Add(field, domain.CodeCIDROverlap, "%s overlaps the primary CIDR %s of subnetwork %q", p, c.CIDR, c.Name)
 	}
 
+	if err := s.checkBlock(ctx, r, t, field, p, ignoreID, &v); err != nil {
+		return v, err
+	}
 	if ignoreID != "" {
 		if err := s.checkOwnChildren(ctx, r, t.level, ignoreID, p, field, &v); err != nil {
 			return v, err
 		}
 	}
 	return v, nil
+}
+
+// checkBlock compares a secondary range with the other subnetworks of its
+// block and their secondary ranges, and a subnetwork with the latter. The
+// setting secondary_range_overlap makes an overlap a violation or a warning.
+// Networks the caller may not see count but are not named.
+func (s *Service) checkBlock(ctx context.Context, r *postgres.Repo, t target, field string, p netip.Prefix, ignoreID string, v *verdict) error {
+	stageID, netID := t.parentID, ignoreID
+	switch t.level {
+	case domain.LevelSubnetwork:
+	case domain.LevelSecondaryRange:
+		var err error
+		if stageID, err = r.StageOf(ctx, t.parentID); err != nil {
+			return err
+		}
+		netID = t.parentID
+	default:
+		return nil
+	}
+	nodes, err := r.OverlapsInBlock(ctx, stageID, netID, p, t.level == domain.LevelSecondaryRange)
+	if err != nil || len(nodes) == 0 {
+		return err
+	}
+	vis, err := s.authz.Visibility(ctx)
+	if err != nil {
+		return err
+	}
+	msg := fmt.Sprintf("%s overlaps a network of this block that you may not see", p)
+	seen := 0
+	for _, n := range nodes {
+		if !vis.CanSee(n.Level, n.Path) {
+			continue
+		}
+		if seen++; seen == 1 {
+			msg = fmt.Sprintf("%s overlaps %s %q (%s) of the same block", p, strings.ReplaceAll(string(n.Level), "_", " "), n.Name, n.CIDR)
+		}
+		v.conflicts = append(v.conflicts, domain.Conflict{Kind: n.Level, ID: n.ID, Name: n.Name, CIDR: n.CIDR.String(), Relation: cidr.Relation(n.CIDR, p)})
+	}
+	msg += more(seen)
+
+	reject, err := r.RejectsSecondaryOverlap(ctx)
+	if err != nil {
+		return err
+	}
+	if reject && ignoreID != "" { // an overlap from before the setting stays while the CIDR does
+		cur, err := r.NodeByID(ctx, t.level, ignoreID)
+		if err != nil {
+			return err
+		}
+		reject = cur.CIDR != p
+	}
+	if reject {
+		v.violations.Add(field, domain.CodeCIDROverlap, "%s", msg)
+	} else {
+		v.warnings.Add(field, domain.CodeCIDROverlap, "%s", msg)
+	}
+	return nil
 }
 
 // checkOwnChildren verifies that a node's children still fit after its CIDR
@@ -189,6 +251,13 @@ func (s *Service) freeIn(ctx context.Context, r *postgres.Repo, level domain.Lev
 	for i, k := range kids[parentID] {
 		used[i] = k.CIDR
 	}
+	if level == domain.LevelSubnetwork {
+		taken, err := s.takenBySecondaries(ctx, r, parentID, parent)
+		if err != nil {
+			return nil, err
+		}
+		used = append(used, taken...)
+	}
 	free, err := cidr.FreeBlocks(parent, used, bits, count)
 	if err != nil {
 		return nil, (&domain.FieldErrors{{Field: "prefix_length", Code: domain.CodeValidation, Message: err.Error()}}).Err()
@@ -197,6 +266,25 @@ func (s *Service) freeIn(ctx context.Context, r *postgres.Repo, level domain.Lev
 		return nil, domain.Errorf(domain.CodeCapacityExhausted, "no free /%d left in %s", bits, parent)
 	}
 	return free, nil
+}
+
+// takenBySecondaries returns the parts of a stage that secondary ranges of the
+// block use, when secondary_range_overlap refuses subnetworks there.
+func (s *Service) takenBySecondaries(ctx context.Context, r *postgres.Repo, stageID string, stage netip.Prefix) ([]netip.Prefix, error) {
+	if reject, err := r.RejectsSecondaryOverlap(ctx); err != nil || !reject {
+		return nil, err
+	}
+	nodes, err := r.OverlapsInBlock(ctx, stageID, "", stage, false)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]netip.Prefix, len(nodes))
+	for i, n := range nodes {
+		if out[i] = n.CIDR; n.CIDR.Bits() < stage.Bits() {
+			out[i] = stage // it covers the whole stage
+		}
+	}
+	return out, nil
 }
 
 func conflictOf(kind domain.Level, n postgres.Node, relation string) domain.Conflict {

@@ -239,9 +239,9 @@
 
   const LABEL = { subnetwork: ['stage', 'a subnetwork with this name already exists in the stage'], secondary_range: ['subnetwork', 'a secondary range with this name already exists in the subnetwork'] };
   function check(parentKind, parent, raw, ignore) { // like service.evaluate
-    const r = parse(raw), violations = [], conflicts = [];
+    const r = parse(raw), violations = [], warnings = [], conflicts = [];
     const add = (code, message) => violations.push({ field: 'cidr', code, message });
-    if (r.error) { add('CIDR_INVALID', `"${raw}" is not a valid CIDR: ${r.error}`); return { violations, conflicts, c: null }; }
+    if (r.error) { add('CIDR_INVALID', `"${raw}" is not a valid CIDR: ${r.error}`); return { violations, warnings, conflicts, c: null }; }
     const p = str(r.c), kind = CHILD[parentKind];
     if (!r.canonical) add('CIDR_NOT_CANONICAL', `${raw} has host bits set; did you mean ${p}?`);
     // A secondary range may lie outside its subnetwork; every other child must fit its parent.
@@ -253,7 +253,19 @@
       conflicts.push({ ...ref('subnetwork', parent), relation: relation(net(parent.cidr), r.c) });
       add('CIDR_OVERLAP', `${p} overlaps the primary CIDR ${parent.cidr} of subnetwork "${parent.name}"`);
     }
-    return { violations, conflicts, c: r.c };
+    // The other networks of the block. The demo keeps the default setting, which only warns.
+    const stage = parentKind === 'stage' ? parent : parentKind === 'subnetwork' && find('stage', parent.stage_id), own = parentKind === 'subnetwork' ? parent.id : ignore;
+    if (stage) {
+      const near = [], block = find('block', stage.block_id), look = (kind, x, path) => {
+        if (overlaps(net(x.cidr), r.c)) near.push([kind, x, [...path, x].map((n) => n.name).join('/')]);
+      };
+      const nets = kids('block', block.id).flatMap((s) => kids('stage', s.id).filter((n) => n.id !== own).map((n) => [s, n]));
+      if (parentKind === 'subnetwork') nets.forEach(([s, n]) => look('subnetwork', n, [block, s]));
+      nets.forEach(([s, n]) => kids('subnetwork', n.id).forEach((x) => look('secondary_range', x, [block, s, n])));
+      near.forEach(([kind, x, name]) => conflicts.push({ kind, id: x.id, name, cidr: x.cidr, relation: relation(net(x.cidr), r.c) }));
+      if (near.length) warnings.push({ field: 'cidr', code: 'CIDR_OVERLAP', message: `${p} overlaps ${near[0][0].replace('_', ' ')} "${near[0][2]}" (${near[0][1].cidr}) of the same block${near.length > 1 ? ` and ${near.length - 1} more` : ''}` });
+    }
+    return { violations, warnings, conflicts, c: r.c };
   }
   const TITLES = { CIDR_INVALID: [400, 'CIDR could not be parsed'], CIDR_NOT_CANONICAL: [422, 'CIDR has host bits set'], CIDR_NOT_CONTAINED: [422, 'CIDR is not contained in its parent'], CIDR_OVERLAP: [409, 'CIDR overlaps an existing allocation'] };
   function resolve(parentKind, parent, raw, ignore) {
@@ -361,7 +373,7 @@
         const parent = find(body.parent.kind, body.parent.id);
         if (!parent) throw notFound(body.parent.kind);
         const v = check(body.parent.kind, parent, body.cidr, body.ignore_id);
-        return [200, { valid: !v.violations.length, canonical_cidr: v.c && str(v.c), total_addresses: v.c && String(size(v.c)), violations: v.violations, conflicts: v.conflicts }];
+        return [200, { valid: !v.violations.length, canonical_cidr: v.c && str(v.c), total_addresses: v.c && String(size(v.c)), violations: v.violations, warnings: v.warnings, conflicts: v.conflicts }];
       }
     }
     if (method === 'PUT' && p === '/v1/auth/dashboard') { D.get[p].layout = body.layout?.length ? body.layout : null; return [204]; }

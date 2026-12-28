@@ -67,10 +67,10 @@ for (const [kind, child] of [['orgs', 'blocks'], ['blocks', 'stages'], ['stages'
 for (const p of paths) await both(p);
 
 // ── Checking and refusing ──
-for (const cidr of ['10.20.0.0/24', '10.20.32.0/21', '10.99.0.0/24', '10.20.60.1/24', '10.20.60.0/24', '10.20.0.0/18', 'zz', '1.2.3.4', '1.2.3.4/40', '::1/128', '300.1.1.1/24']) {
+for (const cidr of ['10.20.0.0/24', '10.20.32.0/21', '10.99.0.0/24', '10.20.60.1/24', '10.20.60.0/24', '10.20.0.0/18', 'zz', '1.2.3.4', '1.2.3.4/40', '::1/128', '300.1.1.1/24', '100.64.0.0/10']) {
   await both('/v1/validate/cidr', 'POST', { parent: { kind: 'stage', id: prod.id }, cidr });
 }
-for (const cidr of ['10.20.1.0/24', '100.64.0.0/16', '100.99.0.0/16']) await both('/v1/validate/cidr', 'POST', { parent: { kind: 'subnetwork', id: nodes.id }, cidr });
+for (const cidr of ['10.20.1.0/24', '10.20.32.0/21', '10.0.0.0/8', '100.64.0.0/16', '100.99.0.0/16']) await both('/v1/validate/cidr', 'POST', { parent: { kind: 'subnetwork', id: nodes.id }, cidr });
 const subnetworks = `/v1/stages/${prod.id}/subnetworks`, ok = { name: 'x', subnet_type: 'internal' };
 for (const body of [
   { ...ok, name: 'eks-nodes', prefix_length: 24 }, { ...ok, cidr: '10.20.0.0/24' }, { ...ok, prefix_length: 17 }, { ...ok, prefix_length: 19 },

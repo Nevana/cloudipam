@@ -370,6 +370,50 @@ expect(ud, "delete the dev silence", "DELETE", f"/v1/alert-silences/{s_dev['id']
 expect(api, "admin deletes the overlap silence", "DELETE", f"/v1/alert-silences/{s_ov['id']}", status=204)
 expect(ud, "deleted silence is gone", "GET", f"/v1/alert-silences/{s_dev['id']}", status=404, code="NOT_FOUND")
 
+# ── a secondary range over a network of the block that the caller may not see
+dn = api.call("GET", f"/v1/stages/{dev['id']}/subnetworks")[1]["items"][0]
+dp, _ = expect(api, "pod range in dev", "POST", f"/v1/subnetworks/{dn['id']}/secondary-ranges", {"name": "dev-pods", "kind": "pods", "cidr": "100.80.0.0/16"}, 201)
+pn, _ = expect(uc, "carl creates a subnetwork in prod", "POST", f"/v1/stages/{prod['id']}/subnetworks", {"name": "carl-net", "subnet_type": "internal", "prefix_length": 28}, 201)
+hidden = ("dev-pods", "dev-all", "100.80.0.0/16", dn["id"])
+own = {"name": "carl-pods", "kind": "pods", "cidr": "100.80.8.0/24"}
+dry = {"parent": {"kind": "subnetwork", "id": pn["id"]}, "cidr": own["cidr"]}
+b, _ = expect(uc, "carl checks a range over it", "POST", "/v1/validate/cidr", dry)
+check("  valid with a warning that names nothing", b["valid"] and len(b["warnings"]) == 1 and b["conflicts"] == [] and not any(v in json.dumps(b) for v in hidden), b)
+b, _ = expect(ua, "alice checks the same", "POST", "/v1/validate/cidr", dry)
+check("  she sees which one", "core/dev/dev-all/dev-pods" in b["warnings"][0]["message"] and [c["name"] for c in b["conflicts"]] == ["core/dev/dev-all/dev-pods"], b)
+expect(api, "secondary_range_overlap reject", "PATCH", "/v1/settings", {"secondary_range_overlap": "reject"})
+b, _ = expect(uc, "carl is refused", "POST", f"/v1/subnetworks/{pn['id']}/secondary-ranges", own, 409, "CIDR_OVERLAP")
+check("  without a name or range", "may not see" in b["detail"] and not any(v in json.dumps(b) for v in hidden), b)
+expect(api, "secondary_range_overlap warn", "PATCH", "/v1/settings", {"secondary_range_overlap": "warn"})
+expect(uc, "carl creates it", "POST", f"/v1/subnetworks/{pn['id']}/secondary-ranges", own, 201)
+in_block = lambda c, q="": [a for a in c.call("GET", "/v1/alerts" + q)[1] if a["labels"]["alertname"] == "IpamSecondaryRangeOverlap"]
+for _ in range(40):
+    if in_block(ua):
+        break
+    time.sleep(1)
+al = in_block(ua)
+check("alice sees one alert with both ranges", len(al) == 1 and al[0]["labels"].get("cidr") == "100.80.0.0/16" and {n["name"] for n in al[0]["nodes"]} == {"core/dev/dev-all/dev-pods", "core/prod/carl-net/carl-pods"}, al)
+al = in_block(uc)
+check("carl sees his own range only", len(al) == 1 and [n["name"] for n in al[0]["nodes"]] == ["core/prod/carl-net/carl-pods"] and "may not see" in al[0]["annotations"]["summary"] and not any(v in json.dumps(al) for v in hidden), al)
+target = in_block(ud)[0]["target"]
+check("  the silence names block and range", target == {"node": blk["id"], "cidr": "100.80.0.0/16"}, target)
+quiet = {"alertname": "IpamSecondaryRangeOverlap", **target, "reason": "separate networks"}
+expect(uc, "an editor of prod may not silence it", "POST", "/v1/alert-silences", {**quiet, "cidr": own["cidr"]}, 403, "PERMISSION_DENIED")
+expect(ud, "the range is required", "POST", "/v1/alert-silences", {k: v for k, v in quiet.items() if k != "cidr"}, 422, "VALIDATION_FAILED")
+expect(ud, "no other alert takes a range", "POST", "/v1/alert-silences", {**dev_alert, "cidr": own["cidr"]}, 422, "VALIDATION_FAILED")
+sil, _ = expect(ud, "dora silences it", "POST", "/v1/alert-silences", quiet, 201)
+check("  it keeps the range", sil.get("cidr") == "100.80.0.0/16", sil)
+b, _ = expect(uc, "carl lists silences", "GET", "/v1/alert-silences")
+check("  not this one, it names a range he may not see", b["items"] == [], b)
+for _ in range(40):
+    if not in_block(ua):
+        break
+    time.sleep(1)
+check("  silenced for all", not in_block(ua) and in_block(ua, "?silenced=only") and in_block(uc, "?silenced=only"), in_block(ua))
+expect(api, "delete the silence", "DELETE", f"/v1/alert-silences/{sil['id']}", status=204)
+expect(uc, "delete carl's subnetwork", "DELETE", f"/v1/subnetworks/{pn['id']}?recursive=true", status=204)
+expect(api, "delete the pod range in dev", "DELETE", f"/v1/secondary-ranges/{dp['id']}", status=204)
+
 # ── delegation: alice owner on block → may grant on dev
 pol, _ = expect(api, "get block policy", "GET", f"/v1/iam/policy?resource_kind=block&resource_id={blk['id']}")
 expect(api, "grant alice owner on block", "PUT", "/v1/iam/policy",

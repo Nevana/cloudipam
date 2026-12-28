@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Nevana/cloudipam/internal/cidr"
 	"github.com/Nevana/cloudipam/internal/domain"
 	"github.com/Nevana/cloudipam/internal/repository/postgres"
 )
@@ -62,6 +63,12 @@ func (s *Service) hiding() map[string]bool {
 // caller may not see it, the other block reduced to "another org" when only
 // one side of an overlap is countable.
 func scopeSilence(vis Visibility, x *domain.AlertSilence) *domain.AlertSilence {
+	if x.Alertname == domain.AlertSecondaryOverlap {
+		if !countable(vis, domain.LevelBlock, x.Path) {
+			return nil
+		}
+		return x
+	}
 	if x.Alertname != domain.AlertCrossOrgOverlap {
 		if !showsCapacity(vis, x.NodeKind, x.Path) {
 			return nil
@@ -113,6 +120,16 @@ func (s *Service) CreateAlertSilence(ctx context.Context, in domain.AlertSilence
 	if in.OtherNode != nil && (in.Alertname != domain.AlertCrossOrgOverlap || !domain.IsUUID(*in.OtherNode)) {
 		f.Add("other_node", domain.CodeValidation, "is the id of the other block, for IpamCrossOrgOverlap only")
 	}
+	rule := domain.SilenceRule{Alertname: in.Alertname}
+	if secondary := in.Alertname == domain.AlertSecondaryOverlap; secondary != (in.CIDR != nil) {
+		f.Add("cidr", domain.CodeValidation, "is the range, required for IpamSecondaryRangeOverlap and for no other alert")
+	} else if secondary {
+		p, canonical, err := cidr.Parse(*in.CIDR)
+		if err != nil || !canonical {
+			f.Add("cidr", domain.CodeValidation, "must be a canonical CIDR")
+		}
+		rule.CIDR = p
+	}
 	validateSilence(&f, in.Reason, in.ExpiresAt)
 	if err := f.Err(); err != nil {
 		return nil, err
@@ -137,10 +154,10 @@ func (s *Service) CreateAlertSilence(ctx context.Context, in domain.AlertSilence
 	if err := s.authz.Require(ctx, domain.PermAlertsSilence, level, in.Node); err != nil {
 		return nil, err
 	}
-	if in.Alertname == domain.AlertCrossOrgOverlap && level != domain.LevelBlock {
+	if (in.Alertname == domain.AlertCrossOrgOverlap || in.Alertname == domain.AlertSecondaryOverlap) && level != domain.LevelBlock {
 		return nil, domain.Errorf(domain.CodeValidation, "an overlap is silenced on a block, not a stage")
 	}
-	rule := domain.SilenceRule{Alertname: in.Alertname, Node: in.Node}
+	rule.Node = in.Node
 	if in.OtherNode != nil {
 		rule.OtherNode = *in.OtherNode
 	}

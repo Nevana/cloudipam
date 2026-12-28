@@ -58,6 +58,22 @@ INSERT INTO subnetworks (id, stage_id, name, subnet_type, cidr) VALUES ('0000000
 SELECT pg_temp.expect('secondary: other subnet primary OK', $q$INSERT INTO secondary_ranges (subnetwork_id, name, kind, cidr) VALUES ('00000000-0000-0000-0000-0000000000d1', 'p2', 'pods', '10.0.32.0/25')$q$, NULL);
 SELECT pg_temp.expect('secondary: reparent onto primary', $q$UPDATE secondary_ranges SET subnetwork_id = '00000000-0000-0000-0000-0000000000d2' WHERE name = 'p2'$q$, 'IP003');
 DELETE FROM secondary_ranges WHERE name IN ('adj', 'p2');
+-- 0035: with 'reject', secondary ranges against the other networks of the block, in both orders
+INSERT INTO stages (id, block_id, stage_type, cidr) VALUES ('00000000-0000-0000-0000-0000000000c9', '00000000-0000-0000-0000-0000000000b1', 'int', '10.0.192.0/20');
+INSERT INTO subnetworks (id, stage_id, name, subnet_type, cidr) VALUES ('00000000-0000-0000-0000-0000000000d9', '00000000-0000-0000-0000-0000000000c9', 'far', 'inbound', '10.0.192.0/24');
+SELECT pg_temp.expect('warn: secondary over a secondary OK', $q$INSERT INTO secondary_ranges (subnetwork_id, name, kind, cidr) VALUES ('00000000-0000-0000-0000-0000000000d9', 'old', 'pods', '100.64.0.0/24')$q$, NULL);
+UPDATE settings SET secondary_range_overlap = 'reject';
+SELECT pg_temp.expect('reject: an old overlap can be edited', $q$UPDATE secondary_ranges SET name = 'older' WHERE name = 'old'$q$, NULL);
+SELECT pg_temp.expect('reject: secondary over a primary', $q$INSERT INTO secondary_ranges (subnetwork_id, name, kind, cidr) VALUES ('00000000-0000-0000-0000-0000000000d9', 'p3', 'pods', '10.0.32.0/25')$q$, 'IP003');
+SELECT pg_temp.expect('reject: secondary over a secondary', $q$INSERT INTO secondary_ranges (subnetwork_id, name, kind, cidr) VALUES ('00000000-0000-0000-0000-0000000000d9', 'p3', 'pods', '100.65.0.0/24')$q$, 'IP003');
+SELECT pg_temp.expect('reject: moved onto a primary', $q$UPDATE secondary_ranges SET cidr = '10.0.32.0/25' WHERE name = 'older'$q$, 'IP003');
+SELECT pg_temp.expect('reject: a free secondary OK', $q$INSERT INTO secondary_ranges (subnetwork_id, name, kind, cidr) VALUES ('00000000-0000-0000-0000-0000000000d9', 'p3', 'pods', '10.0.40.0/24')$q$, NULL);
+SELECT pg_temp.expect('reject: subnetwork over a secondary', $q$INSERT INTO subnetworks (stage_id, name, subnet_type, cidr) VALUES ('00000000-0000-0000-0000-0000000000c1', 'late', 'inbound', '10.0.40.0/28')$q$, 'IP003');
+SELECT pg_temp.expect('reject: subnetwork grows over a secondary', $q$UPDATE subnetworks SET cidr = '10.0.32.0/20' WHERE id = '00000000-0000-0000-0000-0000000000d2'$q$, 'IP003');
+SELECT pg_temp.expect('reject: other block OK', $q$WITH s AS (INSERT INTO stages (block_id, stage_type, cidr) SELECT id, 'dev', '10.0.0.0/16' FROM ip_blocks WHERE org_id = '00000000-0000-0000-0000-000000000002' RETURNING id) INSERT INTO subnetworks (stage_id, name, subnet_type, cidr) SELECT id, 'n', 'inbound', '10.0.40.0/24' FROM s$q$, NULL);
+SELECT pg_temp.expect('settings: secondary_range_overlap value', $q$UPDATE settings SET secondary_range_overlap = 'x'$q$, '23514');
+UPDATE settings SET secondary_range_overlap = 'warn';
+DELETE FROM stages WHERE id = '00000000-0000-0000-0000-0000000000c9' OR block_id IN (SELECT id FROM ip_blocks WHERE org_id = '00000000-0000-0000-0000-000000000002');
 DELETE FROM subnetworks WHERE id = '00000000-0000-0000-0000-0000000000d2';
 -- Orphan protection
 SELECT pg_temp.expect('block shrink orphans stage',      $q$UPDATE ip_blocks SET cidr = '10.0.0.0/18' WHERE id = '00000000-0000-0000-0000-0000000000b1'$q$, 'IP002');

@@ -299,13 +299,13 @@ test-godb: db-up ## Go tests that need PostgreSQL (each test gets its own databa
 .PHONY: test-sql
 test-sql: db-up bin/ipamd ## SQL invariant tests, each on a freshly migrated database
 	@set -euo pipefail; fail=0; \
-	for f in test/sql/invariants.sql test/sql/iam_invariants.sql test/sql/audit_invariants.sql test/sql/capacity_invariants.sql test/sql/alert_silence_invariants.sql race; do \
+	for f in test/sql/invariants.sql test/sql/iam_invariants.sql test/sql/audit_invariants.sql test/sql/capacity_invariants.sql test/sql/alert_silence_invariants.sql test/sql/super_admin_race.sh test/sql/secondary_overlap_race.sh; do \
 		$(PSQL_DB) -d postgres -qc 'DROP DATABASE IF EXISTS $(SQL_TEST_DB) WITH (FORCE)' -c 'CREATE DATABASE $(SQL_TEST_DB)'; \
 		IPAM_DATABASE_URL='postgres://ipam:$(IPAM_DB_PASSWORD)@127.0.0.1:$(IPAM_DB_PORT)/$(SQL_TEST_DB)?sslmode=disable' \
 			IPAM_LOG_LEVEL=warn bin/ipamd migrate; \
-		if [ "$$f" = race ]; then \
-			echo "== test/sql/super_admin_race.sh"; \
-			out=$$(PSQL="$(COMPOSE) exec -T db psql -U ipam -d $(SQL_TEST_DB)" ./test/sql/super_admin_race.sh 2>&1) || fail=1; \
+		if [[ "$$f" = *.sh ]]; then \
+			echo "== $$f"; \
+			out=$$(PSQL="$(COMPOSE) exec -T db psql -U ipam -d $(SQL_TEST_DB)" "./$$f" 2>&1) || fail=1; \
 		else \
 			echo "== $$f"; \
 			out=$$($(COMPOSE) exec -T db psql -U ipam -d $(SQL_TEST_DB) -qtA < $$f 2>&1 | grep -E '^(PASS|FAIL)' || true); \

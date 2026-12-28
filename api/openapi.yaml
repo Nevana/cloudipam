@@ -1649,6 +1649,7 @@ paths:
         | `IpamCapacityCritical` | utilization ≥ `utilization_critical_threshold` |
         | `IpamCapacityExhaustionSoon` | the forecast says a block or stage is full within `capacity_exhaustion_alert_days` |
         | `IpamCrossOrgOverlap` | blocks in different orgs overlap: one alert per range, with the blocks in `nodes` |
+        | `IpamSecondaryRangeOverlap` | a secondary range overlaps another subnetwork of its block, or a secondary range of one: one alert per block and range |
 
         The body is a valid `POST /api/v2/alerts` payload. When
         `settings.alertmanager_url` is set, the service also pushes it to
@@ -1691,7 +1692,7 @@ paths:
         '200':
           description: Active alerts
           headers:
-            X-Total-Count: { description: Alerts that match the filters, on all pages., schema: { type: integer } }
+            X-Total-Count: { description: 'Alerts that match the filters, on all pages.', schema: { type: integer } }
             X-Critical-Count: { description: How many of them are critical., schema: { type: integer } }
           content:
             application/json:
@@ -3710,6 +3711,16 @@ components:
             Ranges that several orgs may use, such as `172.31.0.0/16`. An
             overlap that lies inside one of them raises no `IpamCrossOrgOverlap`
             alert. A `PATCH` replaces the whole list.
+        secondary_range_overlap:
+          type: string
+          enum: [warn, reject]
+          default: warn
+          description: |
+            What happens when a secondary range overlaps another subnetwork of
+            its block or that subnetwork's secondary ranges, in either
+            direction. `warn` allows it and raises `IpamSecondaryRangeOverlap`;
+            `reject` refuses the write with `409 CIDR_OVERLAP`. Overlaps that
+            exist already stay and keep their alert.
         webhook_allow_private_targets:
           type: boolean
           default: false
@@ -4209,7 +4220,7 @@ components:
           description: For edit forms. Excludes this node from the sibling-overlap check and, for blocks and stages, also checks that its children would still fit.
     ValidateCidrResult:
       type: object
-      required: [valid, violations, conflicts]
+      required: [valid, violations, warnings, conflicts]
       properties:
         valid: { type: boolean }
         canonical_cidr:
@@ -4222,8 +4233,13 @@ components:
         violations:
           type: array
           items: { $ref: '#/components/schemas/FieldError' }
+        warnings:
+          type: array
+          description: What the write allows but you should know, such as a secondary range that overlaps another subnetwork of the block.
+          items: { $ref: '#/components/schemas/FieldError' }
         conflicts:
           type: array
+          description: The networks behind `violations` and `warnings` that you may see.
           items: { $ref: '#/components/schemas/Conflict' }
 
     # ── Errors (RFC 9457) ──
@@ -4327,6 +4343,7 @@ components:
           properties:
             node: { $ref: '#/components/schemas/Uuid' }
             other_node: { $ref: '#/components/schemas/Uuid' }
+            cidr: { allOf: [{ $ref: '#/components/schemas/Cidr' }], description: IpamSecondaryRangeOverlap only. }
         nodes:
           type: array
           maxItems: 100
@@ -4335,7 +4352,7 @@ components:
             type: object
             required: [kind, id, org, name, cidr]
             properties:
-              kind: { type: string, enum: [block] }
+              kind: { type: string, enum: [block, subnetwork, secondary_range] }
               id: { $ref: '#/components/schemas/Uuid' }
               org: { type: string }
               name: { type: string, description: 'Below the org, e.g. `core-eu-1`.' }
@@ -4355,6 +4372,7 @@ components:
         other_node: { $ref: '#/components/schemas/Uuid' }
         other_org: { type: string, description: '`"another org"` when you may not see the other block; `other_node` and `other_node_name` are then omitted.' }
         other_node_name: { type: string }
+        cidr: { allOf: [{ $ref: '#/components/schemas/Cidr' }], description: IpamSecondaryRangeOverlap only. The silenced range of the block. }
         reason: { type: string, maxLength: 500 }
         enabled: { type: boolean }
         expires_at: { type: [string, 'null'], format: date-time, description: '`null`: until turned off.' }
@@ -4367,7 +4385,7 @@ components:
         revision: { type: integer, format: int64 }
     AlertName:
       type: string
-      enum: [IpamCapacityWarning, IpamCapacityCritical, IpamCapacityExhaustionSoon, IpamCrossOrgOverlap]
+      enum: [IpamCapacityWarning, IpamCapacityCritical, IpamCapacityExhaustionSoon, IpamCrossOrgOverlap, IpamSecondaryRangeOverlap]
     AlertSilenceCreate:
       type: object
       required: [alertname, node, reason]
@@ -4378,6 +4396,9 @@ components:
         other_node:
           allOf: [{ $ref: '#/components/schemas/Uuid' }]
           description: IpamCrossOrgOverlap only. The other block; leave it out to silence every cross-org overlap of `node`.
+        cidr:
+          allOf: [{ $ref: '#/components/schemas/Cidr' }]
+          description: IpamSecondaryRangeOverlap only, and required there. The range in block `node`, from the alert's `target.cidr`.
         reason: { type: string, minLength: 1, maxLength: 500 }
         expires_at: { type: string, format: date-time, description: In the future. Leave it out for "until turned off". }
         enabled: { type: boolean, default: true }

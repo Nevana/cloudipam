@@ -11,7 +11,7 @@ rules.
 | `alert.resolved` | an alert ends; not sent for a silenced alert |
 | `alert.silenced` | a silence starts hiding a firing alert |
 | `alert.unsilenced` | that silence is turned off, deleted or expires while the alert still fires |
-| `overlap.detected` | a range starts to be used in more than one org (`IpamCrossOrgOverlap`); an org that joins or leaves later changes the alert and sends no event |
+| `overlap.detected` | a range starts to be used in more than one org (`IpamCrossOrgOverlap`); an org that joins or leaves later changes the alert and sends no event. Also when a secondary range starts to overlap another network of its block (`IpamSecondaryRangeOverlap`) |
 | `node.created` | an org, block, stage, subnetwork or secondary range is created |
 | `node.deleted` | one of them is deleted (also by a cascade) |
 

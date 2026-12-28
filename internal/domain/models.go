@@ -91,6 +91,8 @@ type Settings struct {
 	InviteValidHours int `json:"invite_valid_hours"`
 	// AcceptedOverlapRanges are CIDRs whose overlaps raise no alert.
 	AcceptedOverlapRanges []string `json:"accepted_overlap_ranges"`
+	// SecondaryRangeOverlap is OverlapWarn or OverlapReject.
+	SecondaryRangeOverlap string `json:"secondary_range_overlap"`
 	// WebhookAllowPrivateTargets lets webhooks reach private, loopback and link-local addresses.
 	WebhookAllowPrivateTargets bool      `json:"webhook_allow_private_targets"`
 	Webhooks                   []Webhook `json:"webhooks"`
@@ -373,6 +375,8 @@ type ValidateCIDRResult struct {
 	TotalAddresses *string       `json:"total_addresses"`
 	Violations     []FieldError  `json:"violations"`
 	Conflicts      []Conflict    `json:"conflicts"`
+	// Warnings do not stop the write.
+	Warnings []FieldError `json:"warnings"`
 }
 
 // Page is a cursor-paginated list.

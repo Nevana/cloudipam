@@ -21,6 +21,12 @@ type OverlapNode struct {
 	SilencedBy []string
 }
 
+// What secondary_range_overlap can be.
+const (
+	OverlapWarn   = "warn"
+	OverlapReject = "reject"
+)
+
 // GroupOverlaps sorts nodes into groups that share a range. CIDRs are nested
 // or apart, so a group is everything inside its widest range, which comes
 // first. Nodes that overlap nothing are left out.
@@ -77,6 +83,35 @@ func CrossOrgOverlapAlert(group []OverlapNode, hidden bool) Alert {
 		"Overlap between orgs in %s: "+joinNames(names, overlapNamesInSummary, other),
 		"Blocks in different orgs may overlap, but traffic between these orgs cannot be routed without NAT. Blocks: "+
 			joinNames(names, overlapNamesInText, other)+".")
+}
+
+// SecondaryOverlapAlert is IpamSecondaryRangeOverlap for one group of
+// secondary ranges and subnetworks of a block.
+func SecondaryOverlapAlert(group []OverlapNode, hidden bool) Alert {
+	names := make([]string, len(group))
+	for i, n := range group {
+		names[i] = fmt.Sprintf("%s %s (%s)", strings.ReplaceAll(string(n.Level), "_", " "), n.Name, n.CIDR)
+	}
+	other := ""
+	if hidden {
+		other = "a network you may not see"
+	}
+	block, _, _ := strings.Cut(group[0].Name, "/")
+	return overlapAlert(AlertSecondaryOverlap, map[string]string{"org": group[0].Org, "block": block}, group, hidden,
+		fmt.Sprintf("Overlap with a secondary range in %s/%s, %%s: %s", group[0].Org, block, joinNames(names, overlapNamesInSummary, other)),
+		"Most clouds refuse overlapping ranges in one network. That is fine when these subnetworks are in separate networks. Networks: "+
+			joinNames(names, overlapNamesInText, other)+".")
+}
+
+// Regroup is the alert a reader gets who may see only group of its nodes.
+func (a Alert) Regroup(group []OverlapNode) Alert {
+	build := CrossOrgOverlapAlert
+	if a.Labels["alertname"] == AlertSecondaryOverlap {
+		build = SecondaryOverlapAlert
+	}
+	out := build(group, true)
+	out.StartsAt, out.GeneratorURL = a.StartsAt, a.GeneratorURL
+	return out
 }
 
 func overlapAlert(name string, labels map[string]string, group []OverlapNode, hidden bool, summary, description string) Alert {
@@ -188,7 +223,7 @@ func silenceOverlaps(a *Alert, rules []SilenceRule) {
 
 // Silence marks the alert when active silences hide it.
 func (a *Alert) Silence(rules []SilenceRule) {
-	if a.Scope.Nodes != nil {
+	if a.Labels["alertname"] == AlertCrossOrgOverlap {
 		silenceOverlaps(a, rules)
 		return
 	}
@@ -200,5 +235,9 @@ func (a *Alert) Silence(rules []SilenceRule) {
 	}
 	if ids != nil {
 		a.Status = &AlertStatus{SilencedBy: ids}
+		a.Scope.Nodes = slices.Clone(a.Scope.Nodes)
+		for i := range a.Scope.Nodes { // the silence covers the whole range
+			a.Scope.Nodes[i].SilencedBy = ids
+		}
 	}
 }

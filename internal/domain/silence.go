@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"net/netip"
 	"slices"
 	"time"
 )
@@ -9,9 +10,12 @@ import (
 const PermAlertsSilence Permission = "ipam.alerts.silence"
 
 // AlertNames are the alerts the evaluator raises, which a silence can name.
-var AlertNames = []string{"IpamCapacityWarning", "IpamCapacityCritical", "IpamCapacityExhaustionSoon", AlertCrossOrgOverlap}
+var AlertNames = []string{"IpamCapacityWarning", "IpamCapacityCritical", "IpamCapacityExhaustionSoon", AlertCrossOrgOverlap, AlertSecondaryOverlap}
 
-const AlertCrossOrgOverlap = "IpamCrossOrgOverlap"
+const (
+	AlertCrossOrgOverlap  = "IpamCrossOrgOverlap"
+	AlertSecondaryOverlap = "IpamSecondaryRangeOverlap"
+)
 
 // Silence states, for GET /v1/alert-silences?state=.
 const (
@@ -31,14 +35,16 @@ type AlertStatus struct {
 type SilenceTarget struct {
 	Node      string `json:"node"`
 	OtherNode string `json:"other_node,omitempty"`
+	CIDR      string `json:"cidr,omitempty"` // IpamSecondaryRangeOverlap: the range
 }
 
 // SilenceRule is an active silence as the evaluator matches it.
 type SilenceRule struct {
 	ID        string
 	Alertname string
-	Node      string // block or stage id
-	OtherNode string // overlaps: the other block, "" for any
+	Node      string       // block or stage id
+	OtherNode string       // cross-org overlaps: the other block, "" for any
+	CIDR      netip.Prefix // overlaps of secondary ranges: the range in block Node
 }
 
 // Matches reports whether the rule is about the alert. It hides a capacity
@@ -54,6 +60,9 @@ func (s SilenceRule) Matches(a Alert) bool {
 			node = sc.Path.Stage
 		}
 		return node == s.Node
+	}
+	if s.Alertname == AlertSecondaryOverlap {
+		return sc.Path.Block == s.Node && s.CIDR.Overlaps(sc.Nodes[0].CIDR)
 	}
 	has := func(id string) bool {
 		return slices.ContainsFunc(sc.Nodes, func(n OverlapNode) bool { return n.ID == id })
@@ -74,6 +83,7 @@ type AlertSilence struct {
 	OtherNode     string     `json:"other_node,omitempty"`
 	OtherOrg      string     `json:"other_org,omitempty"`
 	OtherNodeName string     `json:"other_node_name,omitempty"`
+	CIDR          *string    `json:"cidr,omitempty"` // IpamSecondaryRangeOverlap only
 	Reason        string     `json:"reason"`
 	Enabled       bool       `json:"enabled"`
 	ExpiresAt     *time.Time `json:"expires_at"`
@@ -92,6 +102,7 @@ type AlertSilenceCreate struct {
 	Alertname string     `json:"alertname"`
 	Node      string     `json:"node"`
 	OtherNode *string    `json:"other_node"`
+	CIDR      *string    `json:"cidr"`
 	Reason    string     `json:"reason"`
 	ExpiresAt *time.Time `json:"expires_at"`
 	Enabled   *bool      `json:"enabled"`

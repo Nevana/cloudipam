@@ -603,6 +603,8 @@ form .m-foot { margin: 8px -20px 0; }
 .verdict { border: 1px solid var(--line-strong); padding: 4px 10px; font-size: 12px; border-radius: var(--radius); background: var(--bg-2); }
 .verdict.ok { border-color: var(--ok); color: var(--ok); }
 .verdict.bad { border-color: var(--crit); }
+.verdict.warn { border-color: var(--warn); }
+.verdict.warn .v-line { color: var(--warn); }
 .verdict .v-line { color: var(--crit); }
 .verdict .v-conf { color: var(--fg-dim); }
 .verdict .v-code { color: var(--fg-faint); font-size: 11px; }

@@ -153,6 +153,31 @@ check("  existing pods contains it", b["conflicts"][0]["name"] == "pods" and b["
 b, _ = expect("secondary overlaps own primary", "POST", f"/v1/subnetworks/{net['id']}/secondary-ranges", {"name": "bad", "kind": "pods", "cidr": "10.0.4.0/24"}, 409, "CIDR_OVERLAP")
 check("  conflict is the subnetwork", b["conflicts"][0]["kind"] == "subnetwork", b)
 expect("secondary other subnet's primary OK", "POST", f"/v1/subnetworks/{net['id']}/secondary-ranges", {"name": "x", "kind": "pods", "cidr": "10.0.16.0/25"}, 201)
+# Secondary ranges against the other networks of the block: warn, then reject
+def dry(kind, parent, cidr, ignore=None):
+    return call("POST", "/v1/validate/cidr", {"parent": {"kind": kind, "id": parent}, "cidr": cidr, **({"ignore_id": ignore} if ignore else {})})[1]
+b = dry("subnetwork", net["id"], "10.0.16.128/25")
+check("  the dry run warns and names the subnetwork", b["valid"] and [w["code"] for w in b["warnings"]] == ["CIDR_OVERLAP"] and "core/prod/lb" in [c["name"] for c in b["conflicts"]], b)
+expect("secondary_range_overlap: unknown value", "PATCH", "/v1/settings", {"secondary_range_overlap": "maybe"}, 422, "VALIDATION_FAILED")
+expect("secondary_range_overlap: reject with an overlap present", "PATCH", "/v1/settings", {"secondary_range_overlap": "reject"})
+sec = f"/v1/subnetworks/{net2['id']}/secondary-ranges"
+for label, cidr in (("primary of another subnetwork", "10.0.0.0/21"), ("secondary range of another subnetwork", "100.65.0.0/24"), ("wider than it", "100.0.0.0/8")):
+    b = dry("subnetwork", net2["id"], cidr)
+    check(f"  the dry run refuses: {label}", not b["valid"] and b["warnings"] == [] and b["violations"][0]["code"] == "CIDR_OVERLAP", b)
+    expect(f"  the write too: {label}", "POST", sec, {"name": "r", "kind": "pods", "cidr": cidr}, 409, "CIDR_OVERLAP")
+ahead, _ = expect("  a range that overlaps nothing yet", "POST", sec, {"name": "ahead", "kind": "pods", "cidr": "10.0.32.0/20"}, 201)
+subs = f"/v1/stages/{prod['id']}/subnetworks"
+b, _ = expect("  then a subnetwork on it is refused", "POST", subs, {"name": "late", "subnet_type": "internal", "cidr": "10.0.33.0/24"}, 409, "CIDR_OVERLAP")
+check("  naming the range", b["conflicts"][0]["name"] == "core/prod/lb/ahead", b)
+b, _ = expect("  next-available skips it", "GET", f"/v1/stages/{prod['id']}/next-available?prefix_length=20&count=4")
+check("  only the last /20 is left", b["candidates"] == ["10.0.48.0/20"], b)
+auto, _ = expect("  auto-allocation skips it", "POST", subs, {"name": "auto", "subnet_type": "internal", "prefix_length": 20}, 201)
+check("  10.0.48.0/20", auto["cidr"] == "10.0.48.0/20", auto)
+expect("  moving a subnetwork onto it is refused", "PATCH", f"/v1/subnetworks/{auto['id']}", {"cidr": "10.0.40.0/24"}, 409, "CIDR_OVERLAP")
+expect("  other changes to an overlapping subnetwork work", "PATCH", f"/v1/subnetworks/{net2['id']}", {"description": "still here", "cidr": net2["cidr"]})
+expect("  delete the subnetwork", "DELETE", f"/v1/subnetworks/{auto['id']}", status=204)
+expect("  delete the range", "DELETE", f"/v1/secondary-ranges/{ahead['id']}", status=204)
+expect("secondary_range_overlap: warn again", "PATCH", "/v1/settings", {"secondary_range_overlap": "warn"})
 expect("secondary prefix_length rejected", "POST", f"/v1/subnetworks/{net['id']}/secondary-ranges", {"name": "y", "kind": "pods", "prefix_length": 24}, 400, "MALFORMED_REQUEST")
 
 # ── Updates, revisions, orphans
@@ -232,6 +257,8 @@ for _ in range(80):
 s, al, _ = call("GET", "/v1/alerts")
 names = sorted({a["labels"]["alertname"] for a in al})
 check("alerts: cross-org overlap fired", "IpamCrossOrgOverlap" in names, names)
+inb = [a for a in al if a["labels"]["alertname"] == "IpamSecondaryRangeOverlap"]
+check("alerts: overlap in a block fired", len(inb) == 1 and inb[0]["labels"]["cidr"] == "10.0.16.0/24" and [n["kind"] for n in inb[0]["nodes"]] == ["subnetwork", "secondary_range"], inb)
 ov = [a for a in al if a["labels"]["alertname"] == "IpamCrossOrgOverlap"]
 check("  one alert per range, naming its blocks", len({a["labels"]["cidr"] for a in ov}) == len(ov) and all(a["nodes_total"] == len(a["nodes"]) >= 2 for a in ov), ov)
 s, page, h = call("GET", "/v1/alerts?limit=1&offset=1")

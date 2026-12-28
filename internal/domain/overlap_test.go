@@ -93,3 +93,27 @@ func TestSilenceOverlapGroup(t *testing.T) {
 		t.Error("silencing changed the shared group")
 	}
 }
+
+func TestSecondaryOverlapAlert(t *testing.T) {
+	node := func(level Level, id, name, cidr string) OverlapNode {
+		return OverlapNode{Level: level, ID: id, Path: NodePath{Org: "o", Block: "b"}, Org: "acme", Name: name, CIDR: netip.MustParsePrefix(cidr)}
+	}
+	group := []OverlapNode{
+		node(LevelSecondaryRange, "p", "core/dev/a/pods", "10.4.0.0/16"),
+		node(LevelSubnetwork, "n", "core/prod/web", "10.4.1.0/24"),
+	}
+	a := SecondaryOverlapAlert(group, false)
+	if s := a.Annotations["summary"]; s != "Overlap with a secondary range in acme/core, 10.4.0.0/16: secondary range core/dev/a/pods (10.4.0.0/16) and subnetwork core/prod/web (10.4.1.0/24)" {
+		t.Errorf("summary = %q", s)
+	}
+	if r := a.Regroup(group[1:]); strings.Contains(r.Annotations["summary"]+r.Annotations["description"], "pods") || r.Labels["cidr"] != "10.4.1.0/24" {
+		t.Errorf("redacted alert = %+v", r)
+	}
+	for cidr, want := range map[string]bool{"10.4.0.0/16": true, "10.0.0.0/8": true, "10.5.0.0/16": false} {
+		b := a
+		b.Silence([]SilenceRule{{ID: "s", Alertname: AlertSecondaryOverlap, Node: "b", CIDR: netip.MustParsePrefix(cidr)}})
+		if got := b.Status != nil; got != want {
+			t.Errorf("silence of %s hides the alert: %v, want %v", cidr, got, want)
+		}
+	}
+}

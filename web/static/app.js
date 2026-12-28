@@ -1287,6 +1287,12 @@ function cidrControl(f) {
   const verdict = h('div', { class: 'verdict', role: 'status', 'aria-live': 'polite' }, h('span', { class: 'faint' }, 'Type a CIDR to check it against existing allocations'));
 
   const showVerdict = (v) => {
+    if (v.valid && v.warnings.length) {
+      verdict.className = 'verdict warn';
+      verdict.replaceChildren(`✓ ${v.canonical_cidr} · ${fmtCount(v.total_addresses)} addresses`,
+        ...v.warnings.map((x) => h('div', { class: 'v-line' }, `! ${x.message}. Fine in separate networks; it raises an alert.`)));
+      return;
+    }
     if (v.valid) {
       verdict.className = 'verdict ok';
       verdict.replaceChildren(`✓ ${v.canonical_cidr} · ${fmtCount(v.total_addresses)} addresses · no conflicts`);
@@ -2031,7 +2037,7 @@ function evaluationView(ev) {
   h('p', { class: 'faint' }, 'Every interval one replica recomputes utilization and overlaps; the alerts and the dashboard come from that result.'));
 }
 
-const ALERT_NAMES = { IpamCapacityCritical: 'Capacity critical', IpamCapacityWarning: 'Capacity warning', IpamCapacityExhaustionSoon: 'Full soon', IpamCrossOrgOverlap: 'Overlap between orgs' };
+const ALERT_NAMES = { IpamCapacityCritical: 'Capacity critical', IpamCapacityWarning: 'Capacity warning', IpamCapacityExhaustionSoon: 'Full soon', IpamCrossOrgOverlap: 'Overlap between orgs', IpamSecondaryRangeOverlap: 'Overlap in a block' };
 
 async function openAlerts() {
   const none = { items: [], total: 0 };
@@ -2124,7 +2130,7 @@ function openSilence(a) {
     title: `Silence ${ALERT_NAMES[a.labels.alertname] || a.labels.alertname}`, submitLabel: 'Silence',
     fields: [
       // With more than two networks a silence covers the overlaps of one of them.
-      ...(a.nodes?.length > 1 && !a.target.other_node ? [{ key: 'node', label: 'Block', type: 'select', value: a.target.node,
+      ...(a.nodes?.length > 1 && !a.target.other_node && !a.target.cidr ? [{ key: 'node', label: 'Block', type: 'select', value: a.target.node,
         options: a.nodes.map((n) => ({ value: n.id, label: `${n.org} / ${n.name}` })),
         help: 'Hides every overlap of this block. The alert goes away once no overlap is left. To accept a range that many orgs use, add it to "Accepted overlaps" in the global settings.' }] : []),
       ...silenceFields()],
@@ -2169,7 +2175,7 @@ function silenceSwitch(x, done) {
 }
 
 const silenceNode = (x) => [`${x.org} / ${x.node_name}`, x.alertname === 'IpamCrossOrgOverlap'
-  ? h('div', { class: 'faint' }, x.other_org ? `with ${x.other_org}${x.other_node_name ? ` / ${x.other_node_name}` : ''}` : 'with every other org') : null];
+  ? h('div', { class: 'faint' }, x.other_org ? `with ${x.other_org}${x.other_node_name ? ` / ${x.other_node_name}` : ''}` : 'with every other org') : x.cidr ? h('div', { class: 'faint mono' }, x.cidr) : null];
 
 const silenceUntil = (x) => (x.expires_at ? `${x.state === 'expired' ? 'ended' : 'until'} ${fmtDay(x.expires_at)}` : 'no end date');
 
@@ -2409,10 +2415,11 @@ function settingsView() {
     mfa: h('input', { type: 'checkbox', checked: s.require_mfa_local_admins }),
     capacity: h('input', { type: 'number', min: 0, max: 3650, value: s.capacity_exhaustion_alert_days }),
     invite: h('input', { type: 'number', min: 1, max: 720, value: s.invite_valid_hours }),
+    secondary: h('select', null, [['warn', 'Allow and alert'], ['reject', 'Refuse']].map(([v, t]) => h('option', { value: v, selected: v === s.secondary_range_overlap }, t))),
     accepted: h('textarea', { rows: 3, spellcheck: 'false', placeholder: '172.31.0.0/16' }, (s.accepted_overlap_ranges || []).join('\n')),
   };
-  const fieldOf = { warn: 'utilization_warning_threshold', crit: 'utilization_critical_threshold', interval: 'alert_eval_interval_seconds', retention: 'audit_retention_days', trash: 'trash_retention_days', protect: 'protect_new_blocks', mfa: 'require_mfa_local_admins', capacity: 'capacity_exhaustion_alert_days', invite: 'invite_valid_hours', accepted: 'accepted_overlap_ranges' };
-  for (const [key, el] of Object.entries(f)) { el.name = key; el.readOnly = isManaged(fieldOf[key]); if (el.type === 'checkbox') el.disabled = el.readOnly; }
+  const fieldOf = { warn: 'utilization_warning_threshold', crit: 'utilization_critical_threshold', interval: 'alert_eval_interval_seconds', retention: 'audit_retention_days', trash: 'trash_retention_days', protect: 'protect_new_blocks', mfa: 'require_mfa_local_admins', capacity: 'capacity_exhaustion_alert_days', invite: 'invite_valid_hours', accepted: 'accepted_overlap_ranges', secondary: 'secondary_range_overlap' };
+  for (const [key, el] of Object.entries(f)) { el.name = key; el.readOnly = isManaged(fieldOf[key]); if (el.type === 'checkbox' || el.tagName === 'SELECT') el.disabled = el.readOnly; }
   const err = h('div');
   const row = (label, el, help) => h('div', { class: 'field' }, labelFor(el, label), h('div', { class: 'ctl' }, el, h('div', { class: 'help' }, managedHelp(el.readOnly, help))));
   return h('form', {
@@ -2432,6 +2439,7 @@ function settingsView() {
           capacity_exhaustion_alert_days: Number(f.capacity.value),
           invite_valid_hours: Number(f.invite.value),
           accepted_overlap_ranges: f.accepted.value.split(/[\s,;]+/).filter(Boolean),
+          secondary_range_overlap: f.secondary.value,
         }, { rev: s.revision });
         await loadCatalogs();
         toast('Global settings saved');
@@ -2447,6 +2455,7 @@ function settingsView() {
   row('Check interval', f.interval, 'seconds between alert evaluations'),
   row('Forecast alert', f.capacity, 'days: raise IpamCapacityExhaustionSoon when a block or stage is forecast to be full within this time; 0 = off'),
   row('Accepted overlaps', f.accepted, 'one CIDR per line: ranges that several orgs may use, such as the default network of a cloud. Overlaps inside them raise no alert'),
+  row('Secondary ranges', f.secondary, 'what happens when a secondary range overlaps another subnetwork of its block, or a secondary range of one'),
   h('div', { class: 'field' }, labelFor(f.protect, 'Protect new blocks'), h('div', { class: 'ctl' }, h('label', { class: 'check' }, f.protect, 'on'), h('div', { class: 'help' }, managedHelp(f.protect.disabled, 'new blocks refuse deletion until protection is turned off; a create can override it')))),
   h('div', { class: 'field' }, labelFor(f.mfa, 'Require MFA'), h('div', { class: 'ctl' }, h('label', { class: 'check' }, f.mfa, 'on'), h('div', { class: 'help' }, managedHelp(f.mfa.disabled, 'local super admins must set up an authenticator before they can use anything else')))),
   row('Invitations valid', f.invite, 'hours a new user has to set a password with the mailed link, 1 to 720'),

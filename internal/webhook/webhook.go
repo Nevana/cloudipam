@@ -100,7 +100,7 @@ func EventOf(e *domain.AuditEvent) (Event, bool) {
 		}
 		ev.Alert = &d
 		ev.Type = alertEvents[e.Action]
-		if ev.Type == domain.EventAlertFiring && d.Labels["alertname"] == domain.AlertCrossOrgOverlap {
+		if n := d.Labels["alertname"]; ev.Type == domain.EventAlertFiring && (n == domain.AlertCrossOrgOverlap || n == domain.AlertSecondaryOverlap) {
 			ev.Type = domain.EventOverlapDetected
 		}
 		return ev, true

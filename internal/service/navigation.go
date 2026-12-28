@@ -457,6 +457,10 @@ func (s *Service) ValidateCIDR(ctx context.Context, req domain.ValidateCIDRReque
 		CanonicalCIDR: v.canonical,
 		Violations:    v.violations,
 		Conflicts:     v.conflicts,
+		Warnings:      v.warnings,
+	}
+	if res.Warnings == nil {
+		res.Warnings = []domain.FieldError{}
 	}
 	if res.Violations == nil {
 		res.Violations = []domain.FieldError{}

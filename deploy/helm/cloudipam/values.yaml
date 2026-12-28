@@ -170,6 +170,7 @@ settings: {}
 #  capacityExhaustionAlertDays: 30     # 0 is off
 #  inviteValidHours: 24                # 1-720
 #  acceptedOverlapRanges: [172.31.0.0/16]  # overlaps between orgs inside these raise no alert
+#  secondaryRangeOverlap: warn         # or reject: overlaps with other subnetworks of the block
 #  protectNewBlocks: true
 #  requireMfaLocalAdmins: true
 #  webhookAllowPrivateTargets: false

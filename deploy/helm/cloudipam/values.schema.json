@@ -1098,6 +1098,12 @@
         "require_mfa_local_admins": {
           "type": "boolean"
         },
+        "secondary_range_overlap": {
+          "enum": [
+            "warn",
+            "reject"
+          ]
+        },
         "splunk_hec_url": {
           "type": [
             "string",
@@ -1379,6 +1385,12 @@
         },
         "requireMfaLocalAdmins": {
           "type": "boolean"
+        },
+        "secondaryRangeOverlap": {
+          "enum": [
+            "warn",
+            "reject"
+          ]
         },
         "trashRetentionDays": {
           "type": "integer",

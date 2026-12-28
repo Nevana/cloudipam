@@ -284,6 +284,15 @@ func (e *Evaluator) alertsFor(snap *domain.EvaluationInput, s *domain.Settings) 
 	for _, g := range domain.GroupOverlaps(domain.WithoutAccepted(snap.SharedBlocks, accepted)) {
 		out = append(out, domain.CrossOrgOverlapAlert(g, false))
 	}
+	byBlock := map[string][]domain.OverlapNode{}
+	for _, n := range domain.WithoutAccepted(snap.SecondaryNodes, accepted) {
+		byBlock[n.Path.Block] = append(byBlock[n.Path.Block], n)
+	}
+	for _, nodes := range byBlock {
+		for _, g := range domain.GroupOverlaps(nodes) {
+			out = append(out, domain.SecondaryOverlapAlert(g, false))
+		}
+	}
 	return out
 }
 

@@ -39,7 +39,9 @@ ones stand out.
 A silence covers one alert on one block or stage: a silenced
 `IpamCapacityWarning` still lets `IpamCapacityCritical` through. An overlap alert
 is about one range and names every block that shares it; a silence covers one of
-these blocks, and the alert goes away once none of its overlaps is left. You need
+these blocks, and the alert goes away once none of its overlaps is left. An
+overlap in a block (`IpamSecondaryRangeOverlap`) is silenced as a whole, for its
+range. You need
 `ipam.alerts.silence` on the node, which editors and owners have; for an
 overlap, on your own block. Admin → **Alert silences** lists every silence you
 can see. Turn one off and on with its switch, edit its reason or end date, or
