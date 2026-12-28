@@ -19,7 +19,7 @@ The release workflow publishes the section of a version as its release notes.
 
 ### Added
 
-- **SBOM as a download.** The GitHub release has the software bill of materials of the image as an SPDX file for each platform, so you no longer need `docker buildx` to read it. See [Verify a release](https://github.com/Nevana/cloudipam/blob/main/docs/how-to/verify-a-release.md).
+- **SBOM as a download.** The GitHub release has the software bill of materials of the image as an SPDX file for each platform, so you no longer need `docker buildx` to read it. See [Verify a release](https://github.com/Nevana/cloudipam/blob/main/docs/how-to/verify-a-release.md). ([#67](https://github.com/Nevana/cloudipam/pull/67))
 
 ## [0.1.0-alpha.6] - 2026-12-28
 
