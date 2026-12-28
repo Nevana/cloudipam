@@ -60,3 +60,30 @@ func TestRequestLogShowsTheClientIP(t *testing.T) {
 		t.Errorf("log does not name the client: %s", buf.String())
 	}
 }
+
+func TestMetricsToken(t *testing.T) {
+	web := fstest.MapFS{"index.html": {Data: []byte("shell")}}
+	for _, c := range []struct {
+		token, header string
+		want          int
+	}{
+		{"secret", "Bearer secret", http.StatusOK},
+		{"secret", "Bearer wrong", http.StatusUnauthorized},
+		{"secret", "", http.StatusUnauthorized},
+		{"", "", http.StatusOK},
+		{"", "Bearer any", http.StatusOK}, // open: a scraper's token does not matter
+	} {
+		cfg := Config{Web: web, Metrics: metrics.New(nil), Log: slog.New(slog.DiscardHandler), MetricsToken: c.token}
+		for name, h := range map[string]http.Handler{"api": New(cfg), "worker": Probes(cfg)} {
+			r := httptest.NewRequest(http.MethodGet, "/metrics", nil)
+			if c.header != "" {
+				r.Header.Set("Authorization", c.header)
+			}
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, r)
+			if rec.Code != c.want {
+				t.Errorf("%s, token %q, header %q: %d, want %d", name, c.token, c.header, rec.Code, c.want)
+			}
+		}
+	}
+}

@@ -21,6 +21,10 @@ The release workflow publishes the section of a version as its release notes.
 
 - **SBOM as a download.** The GitHub release has the software bill of materials of the image as an SPDX file for each platform, so you no longer need `docker buildx` to read it. See [Verify a release](https://github.com/Nevana/cloudipam/blob/main/docs/how-to/verify-a-release.md). ([#67](https://github.com/Nevana/cloudipam/pull/67))
 
+### Fixed
+
+- `/metrics` accepts the token set in `IPAM_METRICS_TOKEN` (Helm: `metrics.tokenSecret`) on every server. Before, only workers did; all others answered `401`, so Prometheus could not scrape them. ([#68](https://github.com/Nevana/cloudipam/pull/68))
+
 ## [0.1.0-alpha.6] - 2026-12-28
 
 cloudipam finds more overlaps, brings deleted subnetworks back and copes with large estates. If you use the alert `IpamCrossOrgOverlap` in Alertmanager or webhooks, read the breaking change before the upgrade.
@@ -38,7 +42,7 @@ cloudipam finds more overlaps, brings deleted subnetworks back and copes with la
 
 ### Changed
 
-- **Breaking:** `IpamCrossOrgOverlap` is one alert per range with all blocks that share it, instead of one per pair of blocks: 50 orgs with the same range gave 1,225 alerts and now give one. Its labels name only the range (`cidr`); `org`, `block`, `other_org`, `other_block` and `other_cidr` are gone, so change Alertmanager routes and webhook receivers that use them. In the API, `nodes` lists the blocks. Silences keep working. See [Metrics and alerts](https://github.com/Nevana/cloudipam/blob/main/docs/reference/metrics-and-alerts.md). ([#63](https://github.com/Nevana/cloudipam/pull/63))
+- **Breaking:** `IpamCrossOrgOverlap` is one alert per range with all blocks that share it, instead of one per pair of blocks: 50 orgs with the same range gave 1,225 alerts and now give one. Its labels name only the range (`cidr`); `org`, `block`, `other_org`, `other_block` and `other_cidr` are gone, so change Alertmanager routes and webhook receivers that use them. In the API, `nodes` lists the blocks. Silences keep working. Read [Upgrade to 0.1.0-alpha.6](https://github.com/Nevana/cloudipam/blob/main/docs/how-to/upgrade.md#upgrade-to-010-alpha6) before a rolling update. See [Metrics and alerts](https://github.com/Nevana/cloudipam/blob/main/docs/reference/metrics-and-alerts.md). ([#63](https://github.com/Nevana/cloudipam/pull/63))
 - **Stricter passwords for local users.** A new password needs three of these: lower case, upper case, digits, other characters; from 20 characters on, any mix will do. Existing passwords keep working. See [Passwords](https://github.com/Nevana/cloudipam/blob/main/docs/explanation/access-model.md#passwords). ([#48](https://github.com/Nevana/cloudipam/pull/48))
 
 ### Fixed
