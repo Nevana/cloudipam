@@ -108,6 +108,27 @@ func (r *Repo) Lock(ctx context.Context, level domain.Level, id string) error {
 	return mapErr(err)
 }
 
+// NodeByID returns the name and CIDR of a node (orgs have no CIDR). It costs the
+// same however many children the node has, unlike GetBlock and GetStage, which
+// also compute the capacity.
+func (r *Repo) NodeByID(ctx context.Context, level domain.Level, id string) (Node, error) {
+	m := levels[level]
+	col := "cidr::text"
+	if level == domain.LevelOrg {
+		col = "NULL::text"
+	}
+	n := Node{ID: id}
+	var c *string
+	err := r.q.QueryRow(ctx, fmt.Sprintf(`SELECT %s, %s FROM %s WHERE id = $1::uuid`, m.nameExpr, col, m.table), id).Scan(&n.Name, &c)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return n, domain.NotFound(level, id)
+	}
+	if err == nil && c != nil {
+		n.CIDR = netip.MustParsePrefix(*c)
+	}
+	return n, mapErr(err)
+}
+
 // Overlapping returns the nodes of level under parentID whose CIDR overlaps p.
 func (r *Repo) Overlapping(ctx context.Context, level domain.Level, parentID string, p netip.Prefix, excludeID string) ([]Node, error) {
 	m := levels[level]

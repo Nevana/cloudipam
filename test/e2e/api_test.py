@@ -153,6 +153,31 @@ check("  existing pods contains it", b["conflicts"][0]["name"] == "pods" and b["
 b, _ = expect("secondary overlaps own primary", "POST", f"/v1/subnetworks/{net['id']}/secondary-ranges", {"name": "bad", "kind": "pods", "cidr": "10.0.4.0/24"}, 409, "CIDR_OVERLAP")
 check("  conflict is the subnetwork", b["conflicts"][0]["kind"] == "subnetwork", b)
 expect("secondary other subnet's primary OK", "POST", f"/v1/subnetworks/{net['id']}/secondary-ranges", {"name": "x", "kind": "pods", "cidr": "10.0.16.0/25"}, 201)
+# Secondary ranges against the other networks of the block: warn, then reject
+def dry(kind, parent, cidr, ignore=None):
+    return call("POST", "/v1/validate/cidr", {"parent": {"kind": kind, "id": parent}, "cidr": cidr, **({"ignore_id": ignore} if ignore else {})})[1]
+b = dry("subnetwork", net["id"], "10.0.16.128/25")
+check("  the dry run warns and names the subnetwork", b["valid"] and [w["code"] for w in b["warnings"]] == ["CIDR_OVERLAP"] and "core/prod/lb" in [c["name"] for c in b["conflicts"]], b)
+expect("secondary_range_overlap: unknown value", "PATCH", "/v1/settings", {"secondary_range_overlap": "maybe"}, 422, "VALIDATION_FAILED")
+expect("secondary_range_overlap: reject with an overlap present", "PATCH", "/v1/settings", {"secondary_range_overlap": "reject"})
+sec = f"/v1/subnetworks/{net2['id']}/secondary-ranges"
+for label, cidr in (("primary of another subnetwork", "10.0.0.0/21"), ("secondary range of another subnetwork", "100.65.0.0/24"), ("wider than it", "100.0.0.0/8")):
+    b = dry("subnetwork", net2["id"], cidr)
+    check(f"  the dry run refuses: {label}", not b["valid"] and b["warnings"] == [] and b["violations"][0]["code"] == "CIDR_OVERLAP", b)
+    expect(f"  the write too: {label}", "POST", sec, {"name": "r", "kind": "pods", "cidr": cidr}, 409, "CIDR_OVERLAP")
+ahead, _ = expect("  a range that overlaps nothing yet", "POST", sec, {"name": "ahead", "kind": "pods", "cidr": "10.0.32.0/20"}, 201)
+subs = f"/v1/stages/{prod['id']}/subnetworks"
+b, _ = expect("  then a subnetwork on it is refused", "POST", subs, {"name": "late", "subnet_type": "internal", "cidr": "10.0.33.0/24"}, 409, "CIDR_OVERLAP")
+check("  naming the range", b["conflicts"][0]["name"] == "core/prod/lb/ahead", b)
+b, _ = expect("  next-available skips it", "GET", f"/v1/stages/{prod['id']}/next-available?prefix_length=20&count=4")
+check("  only the last /20 is left", b["candidates"] == ["10.0.48.0/20"], b)
+auto, _ = expect("  auto-allocation skips it", "POST", subs, {"name": "auto", "subnet_type": "internal", "prefix_length": 20}, 201)
+check("  10.0.48.0/20", auto["cidr"] == "10.0.48.0/20", auto)
+expect("  moving a subnetwork onto it is refused", "PATCH", f"/v1/subnetworks/{auto['id']}", {"cidr": "10.0.40.0/24"}, 409, "CIDR_OVERLAP")
+expect("  other changes to an overlapping subnetwork work", "PATCH", f"/v1/subnetworks/{net2['id']}", {"description": "still here", "cidr": net2["cidr"]})
+expect("  delete the subnetwork", "DELETE", f"/v1/subnetworks/{auto['id']}", status=204)
+expect("  delete the range", "DELETE", f"/v1/secondary-ranges/{ahead['id']}", status=204)
+expect("secondary_range_overlap: warn again", "PATCH", "/v1/settings", {"secondary_range_overlap": "warn"})
 expect("secondary prefix_length rejected", "POST", f"/v1/subnetworks/{net['id']}/secondary-ranges", {"name": "y", "kind": "pods", "prefix_length": 24}, 400, "MALFORMED_REQUEST")
 
 # ── Updates, revisions, orphans
@@ -185,6 +210,11 @@ paths = [[p["kind"] for p in m["path"]] for m in b["matches"]]
 check("  acme deepest = subnetwork, corp = block", ["org", "block", "stage", "subnetwork"] in paths and ["org", "block"] in paths, paths)
 b, _ = expect("lookup pod ip", "GET", "/v1/lookup?q=100.65.3.3")
 check("  secondary path", b["matches"] and b["matches"][0]["path"][-1]["name"] == "pods", b)
+b, _ = expect("search by name", "GET", "/v1/search?q=ODS")
+check("  finds the secondary range with its path", ["org", "block", "stage", "subnetwork", "secondary_range"] in [[p["kind"] for p in m["path"]] for m in b["matches"]], b)
+b, _ = expect("search takes % and _ literally", "GET", "/v1/search?q=%25")
+check("  no match", b["matches"] == [], b)
+expect("search without a text", "GET", "/v1/search", status=400, code="MALFORMED_REQUEST")
 expect("lookup garbage", "GET", "/v1/lookup?q=hello", status=400, code="CIDR_INVALID")
 b, _ = expect("list blocks q=cidr filter", "GET", f"/v1/orgs/{org['id']}/blocks?q=10.0.5.0/24")
 check("  1 match", len(b["items"]) == 1, b)
@@ -227,6 +257,24 @@ for _ in range(80):
 s, al, _ = call("GET", "/v1/alerts")
 names = sorted({a["labels"]["alertname"] for a in al})
 check("alerts: cross-org overlap fired", "IpamCrossOrgOverlap" in names, names)
+inb = [a for a in al if a["labels"]["alertname"] == "IpamSecondaryRangeOverlap"]
+check("alerts: overlap in a block fired", len(inb) == 1 and inb[0]["labels"]["cidr"] == "10.0.16.0/24" and [n["kind"] for n in inb[0]["nodes"]] == ["subnetwork", "secondary_range"], inb)
+ov = [a for a in al if a["labels"]["alertname"] == "IpamCrossOrgOverlap"]
+check("  one alert per range, naming its blocks", len({a["labels"]["cidr"] for a in ov}) == len(ov) and all(a["nodes_total"] == len(a["nodes"]) >= 2 for a in ov), ov)
+s, page, h = call("GET", "/v1/alerts?limit=1&offset=1")
+check("  paged, with the counts in headers", page == al[1:2] and h.get("x-total-count") == str(len(al)), (h, page))
+expect("  limit out of range", "GET", "/v1/alerts?limit=501", status=400, code="MALFORMED_REQUEST")
+for bad in (["10.0.0.1/8"], ["x"], ["10.0.0.0/8", "10.0.0.0/8"]):
+    expect(f"  accepted ranges {bad} rejected", "PATCH", "/v1/settings", {"accepted_overlap_ranges": bad}, 422, "VALIDATION_FAILED")
+expect("  accept every overlapping range", "PATCH", "/v1/settings", {"accepted_overlap_ranges": [a["labels"]["cidr"] for a in ov], "alert_eval_interval_seconds": 10}, 200)
+overlaps = lambda: [a for a in call("GET", "/v1/alerts")[1] if a["labels"]["alertname"] == "IpamCrossOrgOverlap"]
+for want in ([], [a["labels"]["cidr"] for a in ov]):
+    for _ in range(80):
+        if [a["labels"]["cidr"] for a in overlaps()] == want:
+            break
+        time.sleep(1)
+    check("  no overlap alert while accepted" if not want else "  the alert is back when the range leaves the list", [a["labels"]["cidr"] for a in overlaps()] == want, overlaps())
+    expect("  settings back", "PATCH", "/v1/settings", {"accepted_overlap_ranges": []}, 200)
 check("alerts: alertmanager-shaped", all("startsAt" in a and "labels" in a for a in al), al[:1])
 for m in ["ipam_http_requests_total", "ipam_http_request_duration_seconds", "ipam_allocation_ops_total",
           "ipam_validation_rejections_total", "ipam_db_pool_connections", "ipam_allocations", "ipam_utilization_ratio"]:
@@ -365,6 +413,52 @@ check("  nothing trashed", not any(e["node_id"] == tb2["id"] for e in tr["items"
 expect("  retention out of range", "PATCH", "/v1/settings", {"trash_retention_days": 4000}, 422, "VALIDATION_FAILED")
 expect("  retention back to 30", "PATCH", "/v1/settings", {"trash_retention_days": 30}, 200)
 expect("  clean up the org", "DELETE", f"/v1/orgs/{to['id']}?recursive=true", status=204)
+
+# ── Deleted subnetworks: restore, and wait before the range is reused
+ro, _ = expect("reuse: org", "POST", "/v1/orgs", {"name": "reuse.test", "hyperscaler": "aws"}, 201)
+rb, _ = expect("  block", "POST", f"/v1/orgs/{ro['id']}/blocks", {"name": "rb", "cidr": "10.51.0.0/16", "deletion_protection": False}, 201)
+rs, _ = expect("  stage", "POST", f"/v1/blocks/{rb['id']}/stages", {"stage_type": "dev", "cidr": "10.51.0.0/24"}, 201)
+rsubs = f"/v1/stages/{rs['id']}/subnetworks"
+new = lambda name, **range_: {"name": name, "subnet_type": "internal", **range_}
+ra, _ = expect("  subnetwork", "POST", rsubs, new("ra", prefix_length=26, labels={"team": "x"}), 201)
+rr, _ = expect("  with a secondary range", "POST", f"/v1/subnetworks/{ra['id']}/secondary-ranges", {"name": "pods", "kind": "pods", "cidr": "100.90.0.0/16"}, 201)
+expect("  delete it", "DELETE", f"/v1/subnetworks/{ra['id']}?recursive=true", status=204)
+in_trash = lambda node: next((e for e in call("GET", "/v1/trash")[1]["items"] if e["node_id"] == node), None)
+e = in_trash(ra["id"])
+check("  the trash lists it with its parent", e and e["kind"] == "subnetwork" and e["parent"] == "reuse.test / rb / dev" and e["parent_id"] == rs["id"], e)
+expect("  restore", "POST", f"/v1/trash/{e['id']}/restore")
+s, back, _ = call("GET", f"/v1/subnetworks/{ra['id']}")
+check("  same id, labels and revision", s == 200 and back["labels"] == {"team": "x"} and back["revision"] == ra["revision"], back)
+check("  and its secondary range", [x["id"] for x in call("GET", f"/v1/subnetworks/{ra['id']}/secondary-ranges")[1]["items"]] == [rr["id"]])
+expect("  delete it again", "DELETE", f"/v1/subnetworks/{ra['id']}?recursive=true", status=204)
+check("  without a delay the range is free at once", call("GET", f"/v1/stages/{rs['id']}/next-available?prefix_length=26")[1]["candidates"] == ["10.51.0.0/26"])
+expect("  delay out of range", "PATCH", "/v1/settings", {"reuse_delay_days": 366}, 422, "VALIDATION_FAILED")
+expect("  delay 30 days", "PATCH", "/v1/settings", {"reuse_delay_days": 30, "trash_retention_days": 0})
+expect("  purge it from the trash", "DELETE", f"/v1/trash/{in_trash(ra['id'])['id']}", status=204)
+check("  next-available skips it", call("GET", f"/v1/stages/{rs['id']}/next-available?prefix_length=26&count=4")[1]["candidates"] == ["10.51.0.64/26", "10.51.0.128/26", "10.51.0.192/26"])
+rc, _ = expect("  auto-allocation too", "POST", rsubs, new("rc", prefix_length=26), 201)
+check("  10.51.0.64/26", rc["cidr"] == "10.51.0.64/26", rc)
+expect("  delete with the trash off", "DELETE", f"/v1/subnetworks/{rc['id']}", status=204)
+cap = call("GET", f"/v1/stages/{rs['id']}")[1]["capacity"]
+check("  capacity counts both as free and lists them", cap["available"] == "256" and cap["largest_free_prefix"] == 24 and cap["waiting"]["addresses"] == "128"
+      and [w["cidr"] for w in cap["waiting"]["ranges"]] == ["10.51.0.0/26", "10.51.0.64/26"], cap)
+b, _ = expect("  a /25 still fits", "GET", f"/v1/stages/{rs['id']}/next-available?prefix_length=25&count=2")
+check("  one, not two", b["candidates"] == ["10.51.0.128/25"], b)
+b, _ = expect("  a /24 does not", "POST", rsubs, new("rd", prefix_length=24), 409, "CAPACITY_EXHAUSTED")
+until = cap["waiting"]["ranges"][1]["until"][:10]
+check("  the error says how much waits and until when", "128 addresses" in b["detail"] and until in b["detail"], b)
+expect("  what never fits says nothing of it", "POST", f"/v1/blocks/{rb['id']}/stages", {"stage_type": "int", "prefix_length": 16}, 409, "CAPACITY_EXHAUSTED")
+b = dry("stage", rs["id"], "10.51.0.0/27")
+check("  the dry run accepts the range with a hint", b["valid"] and [w["code"] for w in b["warnings"]] == ["CIDR_RECENTLY_USED"], b)
+re_, _ = expect("  an explicit CIDR may use it", "POST", rsubs, new("re", cidr="10.51.0.0/27"), 201)
+cap = call("GET", f"/v1/stages/{rs['id']}")[1]["capacity"]
+check("  the rest still waits", cap["waiting"]["addresses"] == "96" and cap["waiting"]["ranges"][0]["cidr"] == "10.51.0.32/27", cap)
+expect("  settings back", "PATCH", "/v1/settings", {"reuse_delay_days": 0, "trash_retention_days": 30})
+check("  nothing waits", "waiting" not in call("GET", f"/v1/stages/{rs['id']}")[1]["capacity"])
+expect("  delete the subnetwork", "DELETE", f"/v1/subnetworks/{re_['id']}", status=204)
+expect("  its range is taken again", "POST", rsubs, new("rf", cidr="10.51.0.0/28"), 201)
+expect("  so a restore is refused", "POST", f"/v1/trash/{in_trash(re_['id'])['id']}/restore", status=409, code="CIDR_OVERLAP")
+expect("  clean up", "DELETE", f"/v1/orgs/{ro['id']}?recursive=true", status=204)
 
 s, spec, _ = call("GET", "/openapi.yaml")
 check("openapi served", s == 200)

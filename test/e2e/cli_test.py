@@ -86,8 +86,21 @@ stage = api("GET", f"/v1/blocks/{block['id']}/stages", cookies=jar)["items"][0]
 rc, out, err = ctl("allocate", "subnetwork", "--stage", stage["id"], "--prefix", "24", "--name", "app", "--type", "internal", "--label", "team=payments", "-o", "json")
 net = json.loads(out) if rc == 0 else {}
 check("allocate subnetwork with a label", rc == 0 and net.get("cidr") == "10.0.0.0/24" and net.get("labels") == {"team": "payments"}, (out, err))
+rc, out, err = ctl("search", "APP")
+check("search finds the subnetwork by name", rc == 0 and "cli.acme / core" in out and "/ app  10.0.0.0/24" in out, (out, err))
+rc, out, err = ctl("search", "10.", "--limit", "1")
+check("search says when there is more", rc == 0 and len(out.splitlines()) == 1 and "first 1" in err, (out, err))
+rc, out, err = ctl("search")
+check("search needs a text", rc == 2, (rc, err))
 rc, out, err = ctl("list", "subnetwork", "--stage", stage["id"])
 check("list subnetwork", rc == 0 and "app" in out, out)
+
+# ── a big import runs in the background, and the command waits for it
+rows = "kind,parent,name,cidr\n" + "".join(f"block,cli.acme,big{i},172.{i // 250}.{i % 250}.0/24\n" for i in range(1100))
+rc, out, err = ctl("import", "-f", "-", "--dry-run", stdin=rows)
+check("big import waits and prints the report", rc == 0 and "map[create:1100]" in out and "in the background" in err and "1100 of 1100" in err, (out[-200:], err))
+rc, out, err = ctl("import", "-f", "-", stdin=rows + "block,cli.acme,clash,172.0.0.0/25\n")
+check("a failed big import prints the errors and exits 1", rc == 1 and "clash" in out and "nothing was written" in err, (rc, out[-200:], err))
 
 # ── export round trip
 rc, out, err = ctl("export", "--org", org["id"], "-o", "json")

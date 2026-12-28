@@ -11,12 +11,14 @@ rules.
 | `alert.resolved` | an alert ends; not sent for a silenced alert |
 | `alert.silenced` | a silence starts hiding a firing alert |
 | `alert.unsilenced` | that silence is turned off, deleted or expires while the alert still fires |
-| `overlap.detected` | two blocks in different orgs start to overlap (`IpamCrossOrgOverlap`) |
+| `overlap.detected` | a range starts to be used in more than one org (`IpamCrossOrgOverlap`); an org that joins or leaves later changes the alert and sends no event. Also when a secondary range starts to overlap another network of its block (`IpamSecondaryRangeOverlap`) |
 | `node.created` | an org, block, stage, subnetwork or secondary range is created |
 | `node.deleted` | one of them is deleted (also by a cascade) |
 
 Alerts are sent when they change state, not at every evaluation. A target with
-no events selected receives all of them.
+no events selected receives all of them. An email target with `digest` on gets
+one mail for all events since the last one, with up to 100 of them described.
+The events of one evaluation always arrive together.
 
 ## Generic JSON
 

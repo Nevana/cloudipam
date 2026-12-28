@@ -9,6 +9,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"sync"
 	"testing"
@@ -40,6 +41,10 @@ var (
 	pY  = domain.NodePath{Org: "Z", Block: "Y"}
 )
 
+func shared(p domain.NodePath, org, name, cidr string) domain.OverlapNode {
+	return domain.OverlapNode{Level: domain.LevelBlock, ID: p.Block, Path: p, Org: org, Name: name, CIDR: netip.MustParsePrefix(cidr)}
+}
+
 // input has block B at 90% (warning) with stage S1 at 50%, and one overlap.
 func input() *domain.EvaluationInput {
 	return &domain.EvaluationInput{
@@ -49,8 +54,7 @@ func input() *domain.EvaluationInput {
 			{Level: domain.LevelStage, Path: pS1, Org: "acme", Block: "core", Stage: "prod", CIDR: "10.0.0.0/17", Family: "ipv4",
 				Total: big.NewInt(100), Allocated: big.NewInt(50)},
 		},
-		CrossOrg: []domain.CrossOrgOverlap{{PathA: pB, PathB: pY, OrgA: "acme", BlockA: "core", CIDRA: "10.0.0.0/16",
-			OrgB: "globex", BlockB: "edge", CIDRB: "10.0.128.0/20"}},
+		SharedBlocks:    []domain.OverlapNode{shared(pB, "acme", "core", "10.0.0.0/16"), shared(pY, "globex", "edge", "10.0.128.0/20")},
 		Counts:          map[domain.Level]int{},
 		SubnetAllocated: map[[2]string]*big.Int{},
 	}
@@ -80,8 +84,8 @@ func TestEvaluateSetsScopeOnAlerts(t *testing.T) {
 	e := newEvaluator(newSource())
 	e.evaluate(context.Background())
 	cur := e.Current()
-	if cur.Version != 1 || len(cur.Rows) != 2 || len(cur.Overlaps) != 1 {
-		t.Fatalf("after one run: version %d, %d rows, %d overlaps; want 1, 2, 1", cur.Version, len(cur.Rows), len(cur.Overlaps))
+	if cur.Version != 1 || len(cur.Rows) != 2 {
+		t.Fatalf("after one run: version %d, %d rows; want 1, 2", cur.Version, len(cur.Rows))
 	}
 	if len(cur.Alerts) != 2 {
 		t.Fatalf("got %d alerts, want the block warning and the overlap: %v", len(cur.Alerts), cur.Alerts)
@@ -89,12 +93,11 @@ func TestEvaluateSetsScopeOnAlerts(t *testing.T) {
 	for _, a := range cur.Alerts {
 		switch a.Labels["alertname"] {
 		case "IpamCapacityWarning":
-			if a.Scope.Level != domain.LevelBlock || a.Scope.Path != pB || a.Scope.Other != nil {
+			if a.Scope.Level != domain.LevelBlock || a.Scope.Path != pB || a.Scope.Nodes != nil {
 				t.Errorf("capacity alert scope = %+v, want block %v", a.Scope, pB)
 			}
 		case "IpamCrossOrgOverlap":
-			if a.Scope.Path != pB || a.Scope.Other == nil || *a.Scope.Other != pY ||
-				a.Scope.OtherOrg != "globex" || a.Scope.OtherBlock != "edge" || a.Scope.OtherCIDR != "10.0.128.0/20" {
+			if n := a.Scope.Nodes; len(n) != 2 || n[0].Path != pB || n[1].Path != pY || a.Labels["cidr"] != "10.0.0.0/16" {
 				t.Errorf("overlap alert scope = %+v", a.Scope)
 			}
 		default:
@@ -194,7 +197,7 @@ func TestResolvedAlertsArePushedWithEndsAt(t *testing.T) {
 	src.settings.AlertmanagerURL = &am.URL
 	e := newEvaluator(src)
 	e.evaluate(context.Background())
-	src.in.CrossOrg = nil // the overlap goes away
+	src.in.SharedBlocks = nil // the overlap goes away
 	e.evaluate(context.Background())
 
 	if len(pushes) != 2 {
@@ -310,8 +313,10 @@ func TestExhaustionAlert(t *testing.T) {
 
 type fakeEvents struct{ ops []string }
 
-func (f *fakeEvents) RecordAlertEvent(_ context.Context, op string, a domain.Alert) error {
-	f.ops = append(f.ops, op+" "+a.Labels["alertname"])
+func (f *fakeEvents) RecordAlertEvents(_ context.Context, events []domain.AlertEvent) error {
+	for _, e := range events {
+		f.ops = append(f.ops, e.Op+" "+e.Alert.Labels["alertname"])
+	}
 	return nil
 }
 
@@ -396,7 +401,7 @@ func TestSilenceLifecycle(t *testing.T) {
 
 func TestSilenceRuleMatches(t *testing.T) {
 	stage := domain.Alert{Labels: map[string]string{"alertname": "IpamCapacityWarning"}, Scope: domain.AlertScope{Level: domain.LevelStage, Path: pS1}}
-	overlap := domain.Alert{Labels: map[string]string{"alertname": "IpamCrossOrgOverlap"}, Scope: domain.AlertScope{Level: domain.LevelBlock, Path: pB, Other: &pY}}
+	overlap := domain.Alert{Labels: map[string]string{"alertname": "IpamCrossOrgOverlap"}, Scope: domain.AlertScope{Nodes: []domain.OverlapNode{{ID: "B"}, {ID: "Y"}}}}
 	for _, c := range []struct {
 		r    domain.SilenceRule
 		a    domain.Alert
@@ -414,5 +419,32 @@ func TestSilenceRuleMatches(t *testing.T) {
 		if got := c.r.Matches(c.a); got != c.want {
 			t.Errorf("%+v matches %v = %v, want %v", c.r, c.a.Labels, got, c.want)
 		}
+	}
+}
+
+// Membership changes edit the alert; accepted ranges end it and bring it back.
+func TestOverlapGroupKeepsItsAlert(t *testing.T) {
+	src := newSource()
+	src.in.Rows = nil
+	ev := &fakeEvents{}
+	e := newEvaluator(src)
+	e.SetEvents(ev)
+	e.evaluate(context.Background())
+	first := e.Current().Alerts[0]
+	src.in.SharedBlocks = append(src.in.SharedBlocks, shared(domain.NodePath{Org: "N", Block: "N"}, "new", "n", "10.0.0.0/16"))
+	e.evaluate(context.Background())
+	got := e.Current().Alerts
+	if len(got) != 1 || !got[0].StartsAt.Equal(first.StartsAt) || !strings.Contains(got[0].Annotations["summary"], "new/n") || len(ev.ops) != 1 {
+		t.Errorf("a third org joined: %v, events %v; want the same alert, edited", got, ev.ops)
+	}
+	src.settings.AcceptedOverlapRanges = []string{"10.0.0.0/15"}
+	e.evaluate(context.Background())
+	if got := e.Current().Alerts; len(got) != 0 {
+		t.Errorf("accepted range still alerts: %v", got)
+	}
+	src.settings.AcceptedOverlapRanges = nil
+	e.evaluate(context.Background())
+	if got := e.Current().Alerts; len(got) != 1 {
+		t.Errorf("after the range left the list: %v, want the alert back", got)
 	}
 }

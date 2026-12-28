@@ -152,7 +152,7 @@ func (r *Repo) GetSettings(ctx context.Context, forUpdate bool) (*domain.Setting
 	             alert_eval_interval_seconds, alertmanager_url, audit_retention_days,
 	             elastic_url, elastic_index, elastic_api_key_env,
 	             splunk_hec_url, splunk_index, splunk_sourcetype, splunk_token_env,
-	             log_export_batch_size, log_export_interval_seconds, protect_new_blocks, trash_retention_days, require_mfa_local_admins, capacity_exhaustion_alert_days, webhook_allow_private_targets, invite_valid_hours, dashboard_default_layout, revision, updated_at
+	             log_export_batch_size, log_export_interval_seconds, protect_new_blocks, trash_retention_days, require_mfa_local_admins, capacity_exhaustion_alert_days, webhook_allow_private_targets, invite_valid_hours, accepted_overlap_ranges, secondary_range_overlap, reuse_delay_days, dashboard_default_layout, revision, updated_at
 	      FROM ipam.settings WHERE id`
 	if forUpdate {
 		q += ` FOR UPDATE`
@@ -163,7 +163,7 @@ func (r *Repo) GetSettings(ctx context.Context, forUpdate bool) (*domain.Setting
 		&s.AlertEvalIntervalSeconds, &s.AlertmanagerURL, &s.AuditRetentionDays,
 		&s.ElasticURL, &s.ElasticIndex, &s.ElasticAPIKeyEnv,
 		&s.SplunkHECURL, &s.SplunkIndex, &s.SplunkSourcetype, &s.SplunkTokenEnv,
-		&s.LogExportBatchSize, &s.LogExportIntervalSeconds, &s.ProtectNewBlocks, &s.TrashRetentionDays, &s.RequireMFALocalAdmins, &s.CapacityExhaustionAlertDays, &s.WebhookAllowPrivateTargets, &s.InviteValidHours, &dash, &s.Revision, &s.UpdatedAt)
+		&s.LogExportBatchSize, &s.LogExportIntervalSeconds, &s.ProtectNewBlocks, &s.TrashRetentionDays, &s.RequireMFALocalAdmins, &s.CapacityExhaustionAlertDays, &s.WebhookAllowPrivateTargets, &s.InviteValidHours, &s.AcceptedOverlapRanges, &s.SecondaryRangeOverlap, &s.ReuseDelayDays, &dash, &s.Revision, &s.UpdatedAt)
 	if err == nil && dash != nil {
 		err = json.Unmarshal(dash, &s.DashboardDefaultLayout)
 	}
@@ -185,13 +185,13 @@ func (r *Repo) UpdateSettings(ctx context.Context, s *domain.Settings) error {
 		    elastic_url = $6, elastic_index = $7, elastic_api_key_env = $8,
 		    splunk_hec_url = $9, splunk_index = $10, splunk_sourcetype = $11, splunk_token_env = $12,
 		    log_export_batch_size = $13, log_export_interval_seconds = $14, protect_new_blocks = $15, trash_retention_days = $16, require_mfa_local_admins = $17, capacity_exhaustion_alert_days = $18, webhook_allow_private_targets = $19,
-		    dashboard_default_layout = $20, invite_valid_hours = $21
+		    dashboard_default_layout = $20, invite_valid_hours = $21, accepted_overlap_ranges = $22, secondary_range_overlap = $23, reuse_delay_days = $24
 		WHERE id`,
 		s.UtilizationWarningThreshold, s.UtilizationCriticalThreshold, s.AlertEvalIntervalSeconds, s.AlertmanagerURL, s.AuditRetentionDays,
 		s.ElasticURL, s.ElasticIndex, s.ElasticAPIKeyEnv,
 		s.SplunkHECURL, s.SplunkIndex, s.SplunkSourcetype, s.SplunkTokenEnv,
 		s.LogExportBatchSize, s.LogExportIntervalSeconds, s.ProtectNewBlocks, s.TrashRetentionDays, s.RequireMFALocalAdmins, s.CapacityExhaustionAlertDays, s.WebhookAllowPrivateTargets,
-		dash, s.InviteValidHours)
+		dash, s.InviteValidHours, s.AcceptedOverlapRanges, s.SecondaryRangeOverlap, s.ReuseDelayDays)
 	return mapErr(err)
 }
 

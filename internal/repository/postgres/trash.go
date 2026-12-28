@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"net/netip"
 
 	"github.com/Nevana/cloudipam/internal/domain"
 
@@ -19,19 +20,51 @@ func (r *Repo) TrashSubtree(ctx context.Context, level domain.Level, id string) 
 	return mapErr(err)
 }
 
+// ReleasedRanges returns the ranges of deleted subnetworks that still wait out
+// reuse_delay_days, per stage.
+func (r *Repo) ReleasedRanges(ctx context.Context, stageIDs []string) (map[string][]domain.WaitingRange, error) {
+	rows, err := r.q.Query(ctx, `
+		SELECT DISTINCT ON (d.stage_id, d.cidr) d.stage_id::text, d.cidr::text, d.released_at + make_interval(days => s.reuse_delay_days)
+		FROM ipam.released_ranges d, ipam.settings s
+		WHERE d.stage_id = ANY ($1::uuid[]) AND d.released_at > now() - make_interval(days => s.reuse_delay_days)
+		ORDER BY d.stage_id, d.cidr, d.released_at DESC`, stageIDs)
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	defer rows.Close()
+	out := map[string][]domain.WaitingRange{}
+	for rows.Next() {
+		var stage, c string
+		var w domain.WaitingRange
+		if err := rows.Scan(&stage, &c, &w.Until); err != nil {
+			return nil, mapErr(err)
+		}
+		w.CIDR = netip.MustParsePrefix(c)
+		out[stage] = append(out[stage], w)
+	}
+	return out, mapErr(rows.Err())
+}
+
 const trashSelect = `
-	SELECT t.id::text, t.kind, t.node_id::text, t.parent_id::text, t.name, t.cidr::text, t.deleted_at, t.deleted_by,
+	SELECT t.id::text, t.kind, t.node_id::text, t.parent_id::text,
+	       CASE t.kind
+	         WHEN 'block' THEN (SELECT o.name::text FROM ipam.orgs o WHERE o.id = t.parent_id)
+	         WHEN 'stage' THEN (SELECT concat_ws(' / ', o.name, b.name) FROM ipam.ip_blocks b JOIN ipam.orgs o ON o.id = b.org_id WHERE b.id = t.parent_id)
+	         WHEN 'subnetwork' THEN (SELECT concat_ws(' / ', o.name, b.name, st.name) FROM ipam.stages st
+	           JOIN ipam.ip_blocks b ON b.id = st.block_id JOIN ipam.orgs o ON o.id = b.org_id WHERE st.id = t.parent_id)
+	       END, t.name, t.cidr::text, t.deleted_at, t.deleted_by,
 	       t.deleted_at + make_interval(days => s.trash_retention_days)
 	FROM ipam.trash t, ipam.settings s`
 
 func scanTrash(row pgx.Row) (*domain.TrashEntry, error) {
 	var e domain.TrashEntry
-	err := row.Scan(&e.ID, &e.Kind, &e.NodeID, &e.ParentID, &e.Name, &e.CIDR, &e.DeletedAt, &e.DeletedBy, &e.ExpiresAt)
+	err := row.Scan(&e.ID, &e.Kind, &e.NodeID, &e.ParentID, &e.Parent, &e.Name, &e.CIDR, &e.DeletedAt, &e.DeletedBy, &e.ExpiresAt)
 	return &e, err
 }
 
-func (r *Repo) ListTrash(ctx context.Context) ([]*domain.TrashEntry, error) {
-	rows, err := r.q.Query(ctx, trashSelect+` ORDER BY t.deleted_at DESC LIMIT 500`)
+// ListTrash returns a page of the trash, newest first.
+func (r *Repo) ListTrash(ctx context.Context, limit, offset int) ([]*domain.TrashEntry, error) {
+	rows, err := r.q.Query(ctx, trashSelect+` ORDER BY t.deleted_at DESC, t.id LIMIT $1 OFFSET $2`, limit, offset)
 	return collect(rows, err, scanTrash)
 }
 
@@ -47,7 +80,7 @@ func (r *Repo) GetTrash(ctx context.Context, id string) (*domain.TrashEntry, err
 // and duplicate names come back as the usual errors.
 func (r *Repo) RestoreTrash(ctx context.Context, e *domain.TrashEntry) error {
 	if e.ParentID != nil {
-		table := map[string]string{"block": "ipam.orgs", "stage": "ipam.ip_blocks"}[e.Kind]
+		table := map[string]string{"block": "ipam.orgs", "stage": "ipam.ip_blocks", "subnetwork": "ipam.stages"}[e.Kind]
 		var ok bool
 		if err := r.q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM `+table+` WHERE id = $1::uuid)`, *e.ParentID).Scan(&ok); err != nil {
 			return mapErr(err)
@@ -75,8 +108,12 @@ func (r *Repo) PurgeTrash(ctx context.Context, id string) error {
 	return nil
 }
 
-// PurgeExpiredTrash removes entries older than trash_retention_days.
+// PurgeExpiredTrash removes entries older than trash_retention_days, and
+// released ranges that are older than any reuse_delay_days.
 func (r *Repo) PurgeExpiredTrash(ctx context.Context) (int64, error) {
+	if _, err := r.q.Exec(ctx, `DELETE FROM ipam.released_ranges WHERE released_at < now() - interval '365 days'`); err != nil {
+		return 0, mapErr(err)
+	}
 	tag, err := r.q.Exec(ctx, `
 		DELETE FROM ipam.trash t USING ipam.settings s
 		WHERE t.deleted_at < now() - make_interval(days => s.trash_retention_days)`)

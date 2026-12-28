@@ -1025,6 +1025,15 @@
       "description": "fields of PATCH /v1/settings; ipamd checks the cross-field rules at startup",
       "type": "object",
       "properties": {
+        "accepted_overlap_ranges": {
+          "type": "array",
+          "maxItems": 100,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9A-Fa-f.:]+/[0-9]{1,3}$"
+          }
+        },
         "alert_eval_interval_seconds": {
           "type": "integer",
           "maximum": 3600,
@@ -1088,6 +1097,17 @@
         },
         "require_mfa_local_admins": {
           "type": "boolean"
+        },
+        "reuse_delay_days": {
+          "type": "integer",
+          "maximum": 365,
+          "minimum": 0
+        },
+        "secondary_range_overlap": {
+          "enum": [
+            "warn",
+            "reject"
+          ]
         },
         "splunk_hec_url": {
           "type": [
@@ -1243,6 +1263,7 @@
                   "url_env"
                 ],
                 "properties": {
+                  "digest": false,
                   "recipients": false
                 }
               }
@@ -1253,6 +1274,9 @@
             "kind"
           ],
           "properties": {
+            "digest": {
+              "type": "boolean"
+            },
             "enabled": {
               "type": "boolean"
             },
@@ -1329,6 +1353,15 @@
       "description": "common settings, typed; each one set is managed by the deployment",
       "type": "object",
       "properties": {
+        "acceptedOverlapRanges": {
+          "type": "array",
+          "maxItems": 100,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9A-Fa-f.:]+/[0-9]{1,3}$"
+          }
+        },
         "alertEvalIntervalSeconds": {
           "type": "integer",
           "maximum": 3600,
@@ -1357,6 +1390,17 @@
         },
         "requireMfaLocalAdmins": {
           "type": "boolean"
+        },
+        "reuseDelayDays": {
+          "type": "integer",
+          "maximum": 365,
+          "minimum": 0
+        },
+        "secondaryRangeOverlap": {
+          "enum": [
+            "warn",
+            "reject"
+          ]
         },
         "trashRetentionDays": {
           "type": "integer",

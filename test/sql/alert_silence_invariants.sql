@@ -52,12 +52,20 @@ SELECT pg_temp.expect('the same overlap from the other side',
   $q$INSERT INTO alert_silences (alertname, block_id, other_block_id, reason) VALUES ('IpamCrossOrgOverlap', '00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-0000000000b1', 'mine')$q$, '23505');
 SELECT pg_temp.expect('every overlap of the other block',
   $q$INSERT INTO alert_silences (alertname, block_id, reason) VALUES ('IpamCrossOrgOverlap', '00000000-0000-0000-0000-0000000000b2', 'all of them')$q$, NULL);
+SELECT pg_temp.expect('an overlap in a block needs its range',
+  $q$INSERT INTO alert_silences (alertname, block_id, reason) VALUES ('IpamSecondaryRangeOverlap', '00000000-0000-0000-0000-0000000000b2', 'x')$q$, '23514');
+SELECT pg_temp.expect('no other alert has a range',
+  $q$INSERT INTO alert_silences (alertname, block_id, cidr, reason) VALUES ('IpamCapacityWarning', '00000000-0000-0000-0000-0000000000b2', '100.64.0.0/16', 'x')$q$, '23514');
+SELECT pg_temp.expect('silence two ranges of a block',
+  $q$INSERT INTO alert_silences (alertname, block_id, cidr, reason) VALUES ('IpamSecondaryRangeOverlap', '00000000-0000-0000-0000-0000000000b2', '100.64.0.0/16', 'x'), ('IpamSecondaryRangeOverlap', '00000000-0000-0000-0000-0000000000b2', '100.65.0.0/16', 'x')$q$, NULL);
+SELECT pg_temp.expect('the same range twice',
+  $q$INSERT INTO alert_silences (alertname, block_id, cidr, reason) VALUES ('IpamSecondaryRangeOverlap', '00000000-0000-0000-0000-0000000000b2', '100.64.0.0/16', 'y')$q$, '23505');
 
 UPDATE alert_silences SET enabled = false WHERE alertname = 'IpamCapacityWarning';
 SELECT pg_temp.ok('an edit bumps the revision',
   (SELECT revision FROM alert_silences WHERE alertname = 'IpamCapacityWarning') = 2);
 SELECT pg_temp.ok('every change is in the audit log',
-  (SELECT count(*) FROM audit_log WHERE resource_kind = 'alert_silence') = 5);
+  (SELECT count(*) FROM audit_log WHERE resource_kind = 'alert_silence') = 7);
 
 DELETE FROM stages WHERE id = '00000000-0000-0000-0000-0000000000c1';
 SELECT pg_temp.ok('a stage takes its silences with it',

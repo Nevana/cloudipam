@@ -131,8 +131,8 @@ func TestWebhookTargetsRoundTrip(t *testing.T) {
 
 	// Alert transitions land in the audit log, super-admin only.
 	store := postgres.New(pool)
-	err = store.RecordAlertEvent(ctx, "ALERT_FIRING", domain.Alert{
-		Labels: map[string]string{"alertname": "IpamCapacityWarning"}, Annotations: map[string]string{"summary": "block full"}})
+	err = store.RecordAlertEvents(ctx, []domain.AlertEvent{{Op: "ALERT_FIRING", Alert: domain.Alert{
+		Labels: map[string]string{"alertname": "IpamCapacityWarning"}, Annotations: map[string]string{"summary": "block full"}}}})
 	if err != nil {
 		t.Fatal(err)
 	}

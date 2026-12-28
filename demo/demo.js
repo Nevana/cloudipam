@@ -217,7 +217,7 @@
       return { path, level: kind, capacity: c };
     })).filter(mine);
     const split = (pick) => ({ ipv4: pick(entries.filter((e) => e.capacity.family === 'ipv4')), ipv6: pick(entries.filter((e) => e.capacity.family === 'ipv6')) });
-    const act = alerts().filter((a) => !orgId || a.labels.org === find('org', orgId)?.name);
+    const act = alerts().filter((a) => { const org = orgId && find('org', orgId)?.name; return !orgId || a.labels.org === org || a.nodes?.some((n) => n.org === org); });
     const count = (sev) => act.filter((a) => a.labels.severity === sev).length;
     return {
       evaluation: { ...base.evaluation, as_of: now, evaluated_at: now },
@@ -239,9 +239,9 @@
 
   const LABEL = { subnetwork: ['stage', 'a subnetwork with this name already exists in the stage'], secondary_range: ['subnetwork', 'a secondary range with this name already exists in the subnetwork'] };
   function check(parentKind, parent, raw, ignore) { // like service.evaluate
-    const r = parse(raw), violations = [], conflicts = [];
+    const r = parse(raw), violations = [], warnings = [], conflicts = [];
     const add = (code, message) => violations.push({ field: 'cidr', code, message });
-    if (r.error) { add('CIDR_INVALID', `"${raw}" is not a valid CIDR: ${r.error}`); return { violations, conflicts, c: null }; }
+    if (r.error) { add('CIDR_INVALID', `"${raw}" is not a valid CIDR: ${r.error}`); return { violations, warnings, conflicts, c: null }; }
     const p = str(r.c), kind = CHILD[parentKind];
     if (!r.canonical) add('CIDR_NOT_CANONICAL', `${raw} has host bits set; did you mean ${p}?`);
     // A secondary range may lie outside its subnetwork; every other child must fit its parent.
@@ -253,7 +253,19 @@
       conflicts.push({ ...ref('subnetwork', parent), relation: relation(net(parent.cidr), r.c) });
       add('CIDR_OVERLAP', `${p} overlaps the primary CIDR ${parent.cidr} of subnetwork "${parent.name}"`);
     }
-    return { violations, conflicts, c: r.c };
+    // The other networks of the block. The demo keeps the default setting, which only warns.
+    const stage = parentKind === 'stage' ? parent : parentKind === 'subnetwork' && find('stage', parent.stage_id), own = parentKind === 'subnetwork' ? parent.id : ignore;
+    if (stage) {
+      const near = [], block = find('block', stage.block_id), look = (kind, x, path) => {
+        if (overlaps(net(x.cidr), r.c)) near.push([kind, x, [...path, x].map((n) => n.name).join('/')]);
+      };
+      const nets = kids('block', block.id).flatMap((s) => kids('stage', s.id).filter((n) => n.id !== own).map((n) => [s, n]));
+      if (parentKind === 'subnetwork') nets.forEach(([s, n]) => look('subnetwork', n, [block, s]));
+      nets.forEach(([s, n]) => kids('subnetwork', n.id).forEach((x) => look('secondary_range', x, [block, s, n])));
+      near.forEach(([kind, x, name]) => conflicts.push({ kind, id: x.id, name, cidr: x.cidr, relation: relation(net(x.cidr), r.c) }));
+      if (near.length) warnings.push({ field: 'cidr', code: 'CIDR_OVERLAP', message: `${p} overlaps ${near[0][0].replace('_', ' ')} "${near[0][2]}" (${near[0][1].cidr}) of the same block${near.length > 1 ? ` and ${near.length - 1} more` : ''}` });
+    }
+    return { violations, warnings, conflicts, c: r.c };
   }
   const TITLES = { CIDR_INVALID: [400, 'CIDR could not be parsed'], CIDR_NOT_CANONICAL: [422, 'CIDR has host bits set'], CIDR_NOT_CONTAINED: [422, 'CIDR is not contained in its parent'], CIDR_OVERLAP: [409, 'CIDR overlaps an existing allocation'] };
   function resolve(parentKind, parent, raw, ignore) {
@@ -328,9 +340,27 @@
     if (kind === 'subnetwork') touchHistory(x[key]);
     return view(kind, x);
   }
+  const trash = []; // newest first; the visitor may only delete subnetworks and secondary ranges
+  function toTrash(x) {
+    const at = new Date(), below = kids('subnetwork', x.id);
+    trash.unshift({ rows: [['subnetwork', x], ...below.map((r) => ['secondary_range', r])], entry: {
+      id: crypto.randomUUID(), kind: 'subnetwork', node_id: x.id, parent_id: x.stage_id, parent: chain('stage', find('stage', x.stage_id)).map(([, n]) => n.name).join(' / '),
+      name: x.name, cidr: x.cidr, deleted_at: at.toISOString(), deleted_by: D.get['/v1/auth/session'].user.email,
+      expires_at: new Date(+at + D.get['/v1/settings'].trash_retention_days * 864e5).toISOString() } });
+  }
+  function restore(t) {
+    const [, x] = t.rows[0], hit = kids('stage', x.stage_id).find((n) => n.name === x.name || overlaps(net(n.cidr), net(x.cidr)));
+    if (hit?.name === x.name) throw new Problem(409, 'DUPLICATE', 'Resource already exists', `subnetwork ${x.name} cannot be restored: Key (stage_id, name)=(${x.stage_id}, ${x.name}) already exists.`);
+    if (hit) throw new Problem(409, 'CIDR_OVERLAP', TITLES.CIDR_OVERLAP[1], 'the range was allocated again');
+    trash.splice(trash.indexOf(t), 1);
+    t.rows.forEach(([kind, y]) => { list(kind).push(y); record('create', kind, y); });
+    touchHistory(x.stage_id);
+    return t.entry;
+  }
   function remove(kind, x, recursive) {
     const below = kids(kind, x.id);
     if (below.length && !recursive) throw new Problem(409, 'HAS_CHILDREN', 'Resource still has children', `${kind} has ${below.length} ${CHILD[kind]} child(ren); pass recursive=true to delete the whole subtree`);
+    if (kind === 'subnetwork') toTrash(x);
     record('delete', kind, x);
     below.forEach((c) => remove(CHILD[kind], c, true));
     D[KIND_LIST[kind]] = list(kind).filter((y) => y !== x);
@@ -351,7 +381,7 @@
   }
 
   // ── Routing ──
-  function answer(method, u, body) { // → [status, body]
+  function answer(method, u, body) { // → [status, body, headers]
     const p = u.pathname, q = u.searchParams, full = p + u.search;
     if (method === 'POST') {
       if (p === '/v1/auth/login') return [200, D.get['/v1/auth/session']];
@@ -361,7 +391,7 @@
         const parent = find(body.parent.kind, body.parent.id);
         if (!parent) throw notFound(body.parent.kind);
         const v = check(body.parent.kind, parent, body.cidr, body.ignore_id);
-        return [200, { valid: !v.violations.length, canonical_cidr: v.c && str(v.c), total_addresses: v.c && String(size(v.c)), violations: v.violations, conflicts: v.conflicts }];
+        return [200, { valid: !v.violations.length, canonical_cidr: v.c && str(v.c), total_addresses: v.c && String(size(v.c)), violations: v.violations, warnings: v.warnings, conflicts: v.conflicts }];
       }
     }
     if (method === 'PUT' && p === '/v1/auth/dashboard') { D.get[p].layout = body.layout?.length ? body.layout : null; return [204]; }
@@ -384,6 +414,13 @@
       }
       throw notInDemo();
     }
+    const [, trashId, back] = /^\/v1\/trash\/([^/]+)(\/restore)?$/.exec(p) || [];
+    if (trashId) {
+      const t = trash.find((e) => e.entry.id === trashId);
+      if (!t) throw new Problem(404, 'NOT_FOUND', 'Resource not found', `trash entry ${trashId} not found`);
+      if (method === 'POST' && back) return [200, restore(t)];
+      if (method === 'DELETE' && !back) { trash.splice(trash.indexOf(t), 1); return [204]; }
+    }
     if (method !== 'GET') throw notInDemo();
     if (p === '/v1/tree') {
       const parent = q.get('parent');
@@ -404,15 +441,30 @@
       D.secondary_ranges.filter((x) => contains(net(x.cidr), r.c)).forEach((x) => matches.push({ path: chain('secondary_range', x).map(([k, n]) => ref(k, n)) }));
       return [200, { query: str(r.c), matches }];
     }
+    if (p === '/v1/search') {
+      const raw = (q.get('q') || '').trim(), want = raw.toLowerCase(), limit = +q.get('limit') || 100;
+      if (!raw) throw new Problem(400, 'MALFORMED_REQUEST', 'Malformed request', 'q must be a part of a name or CIDR (at most 100 characters)');
+      const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+      const found = ['org', 'block', 'stage', 'subnetwork', 'secondary_range'].flatMap((kind, depth) => list(kind)
+        .filter((x) => x.name.toLowerCase().includes(want) || (x.cidr || '').startsWith(want))
+        .map((x) => ({ name: x.name.toLowerCase(), depth, cidr: x.cidr && net(x.cidr), path: chain(kind, x).map(([k, n]) => ref(k, n)) })));
+      found.sort((a, b) => (a.name !== want) - (b.name !== want) || !a.name.startsWith(want) - !b.name.startsWith(want) || a.depth - b.depth
+        || cmp(a.name, b.name) || cmp(a.path[0].name, b.path[0].name) || (a.cidr ? a.cidr.bits - b.cidr.bits || cmp(a.cidr.n, b.cidr.n) : 0));
+      return [200, { query: raw, matches: found.slice(0, limit).map((m) => ({ path: m.path })), truncated: found.length > limit }];
+    }
     if (p === '/v1/audit') return [200, audit(q)];
     if (p.startsWith('/v1/audit/')) {
       const e = D.audit.find((x) => String(x.id) === p.slice(10));
       if (!e) throw notInDemo();
       return [200, e];
     }
-    if (p === '/v1/alerts') return [200, q.get('silenced') === 'only' ? [] : alerts()];
+    if (p === '/v1/alerts') {
+      const all = q.get('silenced') === 'only' ? [] : alerts(), from = +q.get('offset') || 0;
+      return [200, all.slice(from, from + (+q.get('limit') || all.length)),
+        { 'X-Total-Count': String(all.length), 'X-Critical-Count': String(all.filter((a) => a.labels.severity === 'critical').length) }];
+    }
     if (p === '/v1/status') return [200, status(q.get('org_id'))];
-    if (p === '/v1/trash') return [200, { items: [] }];
+    if (p === '/v1/trash') return [200, { items: trash.map((t) => t.entry) }];
     if (p === '/v1/iam/policy' && q.get('resource_kind') !== 'root') {
       const x = find(q.get('resource_kind'), q.get('resource_id'));
       if (!x) throw notFound('resource');
@@ -429,14 +481,14 @@
     if (!/^\/(v1\/|readyz)/.test(to)) return realFetch(input, init);
     await ready;
     const method = init.method || 'GET';
-    let status, body;
+    let status, body, extra;
     try {
-      [status, body] = answer(method, new URL(to, location.origin), init.body ? JSON.parse(init.body) : undefined);
+      [status, body, extra] = answer(method, new URL(to, location.origin), init.body ? JSON.parse(init.body) : undefined);
     } catch (e) {
       if (!(e instanceof Problem)) { console.error('demo backend', method, to, e); e = new Problem(500, 'INTERNAL', 'Internal error', 'the demo could not answer this'); }
       [status, body] = [e.body.status, e.body];
     }
     // A copy, so the page never holds the demo's own objects.
-    return new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+    return new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...extra } });
   };
 })();

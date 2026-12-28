@@ -167,8 +167,11 @@ settings: {}
 #  alertEvalIntervalSeconds: 60        # 10-3600
 #  auditRetentionDays: 365             # 0 keeps forever
 #  trashRetentionDays: 30              # 0 deletes at once
+#  reuseDelayDays: 0                   # 0-365; days before the range of a deleted subnetwork is auto-allocated again
 #  capacityExhaustionAlertDays: 30     # 0 is off
 #  inviteValidHours: 24                # 1-720
+#  acceptedOverlapRanges: [172.31.0.0/16]  # overlaps between orgs inside these raise no alert
+#  secondaryRangeOverlap: warn         # or reject: overlaps with other subnetworks of the block
 #  protectNewBlocks: true
 #  requireMfaLocalAdmins: true
 #  webhookAllowPrivateTargets: false

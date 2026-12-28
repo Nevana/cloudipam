@@ -718,6 +718,13 @@ async function openStatus(p) {
     (await page.locator('dialog .imp-table tr.imp-error').textContent()).includes('CIDR_NOT_CONTAINED')
     && await page.locator('dialog .m-foot .btn.primary').isDisabled());
   await page.click('dialog button:has-text("Choose another")');
+  await page.setInputFiles('dialog input[type=file]', { name: 'big.csv', mimeType: 'text/csv', buffer: Buffer.from(
+    'kind,parent,name,cidr\n' + Array.from({ length: 1100 }, (_, i) => `block,corp.internal,big${i},172.${i >> 8}.${i & 255}.0/24\n`).join('')) });
+  await page.waitForSelector('dialog .imp-job progress');
+  check('a big file shows its progress', (await page.locator('dialog .imp-job').textContent()).includes('of 1,100 resources'));
+  await page.waitForSelector('dialog .imp-table tr.imp-create');
+  check('and then the usual preview', (await page.locator('dialog .m-foot .btn.primary').textContent()) === 'Import 1100 changes');
+  await page.click('dialog button:has-text("Choose another")');
   await page.setInputFiles('dialog input[type=file]', { name: 'lab.yaml', mimeType: 'application/yaml', buffer: Buffer.from(
     'version: 1\norgs:\n  - name: corp.internal\n    display_name: Corporate IT (renamed)\n'
     + '  - name: import.lab.test\n    hyperscaler: aws\n    blocks:\n      - name: lab-net\n        cidr: 10.200.0.0/16\n'
@@ -788,6 +795,16 @@ async function openStatus(p) {
   await page.locator('#tree .row:has(.k-block) .caret.open').first().click();
   check('folding turns only that caret', (await page.locator('#tree .caret.turn').count()) === 1
     && (await page.locator('#tree .caret.turn.shut').count()) === 1);
+  await page.click('#collapse-all');
+  await page.keyboard.press('/');
+  await page.fill('dialog .pal input', 'k8s-nodes-a');
+  await page.waitForSelector('.pal-item');
+  check('the search finds a subnetwork that is not loaded', (await page.locator('.pal-item').first().textContent()).includes('k8s-nodes-a')
+    && !(await page.locator('#tree').textContent()).includes('k8s-nodes-a'));
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#modal', { state: 'hidden' });
+  await page.waitForFunction(() => document.querySelector('#detail h1')?.textContent === 'k8s-nodes-a');
+  check('opening it loads only the way there', (await page.locator('#tree .row:has-text("k8s-nodes-a")').count()) === 1 && !treeCalls.includes(''), treeCalls.join(' '));
   await page.fill('#filter', 'prod');
   await page.waitForFunction(() => document.querySelector('#sb-left').textContent.indexOf('loaded so far') < 0);
   check('searching loads the whole tree', treeCalls.includes(''), treeCalls.join(' '));
@@ -1479,6 +1496,87 @@ async function openStatus(p) {
     await p2.waitForSelector('#detail .silence-hint');
     check('the node page shows the silence next to its figures', /silenced until/.test(await p2.locator('#detail .silence-hint').first().textContent()));
   }
+
+  // ── one alert per overlapping range, with its blocks; accepted ranges in the global settings
+  const shared = await p2.evaluate(async () => {
+    const post = (path, body) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
+    for (const n of ['one', 'two', 'three']) {
+      const org = await post('/v1/orgs', { name: `shared-${n}.${n === 'one' ? 'a-long-name-for-an-org.' : ''}acme`, hyperscaler: 'aws' });
+      await post(`/v1/orgs/${org.id}/blocks`, { name: 'default', cidr: '172.31.0.0/16' });
+    }
+    for (let i = 0; i < 90; i++) { // the evaluation before may still sleep for the old interval
+      const hit = (await (await fetch('/v1/alerts')).json()).filter((a) => a.labels.cidr === '172.31.0.0/16' && a.nodes);
+      if (hit.length) return hit;
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    return [];
+  });
+  check('three orgs with one range give one alert', shared.length === 1 && shared[0].nodes_total === 3, JSON.stringify(shared));
+  await p2.goto(BASE + '/explorer');
+  await p2.waitForSelector('#tree .row');
+  await p2.click('#alerts-pill');
+  const sharedRow = p2.locator('#modal tr:has-text("172.31.0.0/16")');
+  await sharedRow.locator('.alert-nodes summary').click();
+  check('the alert lists the three blocks', (await sharedRow.locator('.alert-nodes li').count()) === 3);
+  await sharedRow.locator('button:text-is("Silence")').click();
+  await p2.waitForSelector('#modal select[name=node]');
+  check('a silence asks which of the blocks', (await p2.locator('#modal select[name=node] option').count()) === 3);
+  await p2.goto(BASE + '/admin/settings');
+  await p2.fill('.settings-form textarea[name=accepted]', '172.31.0.0/16\n100.64.0.0/10');
+  await p2.click('.settings-form button[type=submit]');
+  await p2.waitForSelector('.toast:has-text("Global settings saved")');
+  check('accepted overlaps are saved', JSON.stringify(await p2.evaluate(() => fetch('/v1/settings').then((r) => r.json()).then((s) => s.accepted_overlap_ranges))) === '["172.31.0.0/16","100.64.0.0/10"]');
+
+  // ── a secondary range over another subnetwork of the block: the form warns, or refuses
+  const gkeId = await p2.evaluate(async () => {
+    const post = (path, body) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
+    const org = await post('/v1/orgs', { name: 'pods.acme', hyperscaler: 'gcp' });
+    const block = await post(`/v1/orgs/${org.id}/blocks`, { name: 'core', cidr: '10.200.0.0/16' });
+    const stage = await post(`/v1/blocks/${block.id}/stages`, { stage_type: 'dev', cidr: '10.200.0.0/20' });
+    const subnet = (name, cidr) => post(`/v1/stages/${stage.id}/subnetworks`, { name, subnet_type: 'internal', cidr });
+    await subnet('web', '10.200.0.0/24');
+    return (await subnet('gke', '10.200.1.0/24')).id;
+  });
+  const typeRange = async () => {
+    await p2.goto(`${BASE}/explorer/subnetwork/${gkeId}`);
+    await p2.waitForSelector('#detail h1:has-text("gke")');
+    await p2.keyboard.press('n');
+    await p2.fill('dialog[open] input[name=cidr]', '10.200.0.0/26');
+    await p2.waitForSelector('.verdict.warn, .verdict.bad');
+    return p2.locator('.verdict').evaluate((el) => [el.className, el.textContent]);
+  };
+  const warned = await typeRange();
+  check('the form warns about an overlap in the block', warned[0] === 'verdict warn' && warned[1].includes('core/dev/web'), warned.join(' | '));
+  await p2.goto(BASE + '/admin/settings');
+  await p2.selectOption('.settings-form select[name=secondary]', 'reject');
+  await p2.click('.settings-form button[type=submit]');
+  await p2.waitForSelector('.toast:has-text("Global settings saved")');
+  const refused = await typeRange();
+  check('  and refuses it once the setting says so', refused[0] === 'verdict bad' && refused[1].includes('core/dev/web'), refused.join(' | '));
+
+  // ── a deleted subnetwork: its range waits and is marked, and the trash brings it back
+  const gkeStage = await p2.evaluate(async (id) => {
+    const net = await (await fetch(`/v1/subnetworks/${id}`)).json();
+    await fetch('/v1/settings', { method: 'PATCH', headers: { 'Content-Type': 'application/merge-patch+json' }, body: JSON.stringify({ reuse_delay_days: 30 }) });
+    await fetch(`/v1/subnetworks/${id}?recursive=true`, { method: 'DELETE' });
+    return net.stage_id;
+  }, gkeId);
+  await p2.goto(`${BASE}/explorer/stage/${gkeStage}`);
+  await p2.waitForSelector('.map .seg.gap.waiting');
+  await p2.hover('.map .seg.gap.waiting');
+  const waitText = await p2.locator('.map-info').textContent();
+  check('the allocation bar marks the waiting range', (await p2.locator('.map .seg.gap.waiting').count()) === 1 && waitText.includes('10.200.1.0/24') && waitText.includes('auto-allocation skips it until'), waitText);
+  await p2.screenshot({ path: `${OUT}/21-waiting.png` });
+  await p2.goto(BASE + '/activity');
+  await p2.click('#activity-filters button:has-text("Trash")');
+  const gone = p2.locator('dialog[open] tr:has-text("pods.acme / core / dev")');
+  await gone.waitFor();
+  check('the trash names the subnetwork and its stage', (await gone.textContent()).includes('gke'));
+  await gone.locator('button:has-text("Restore")').click();
+  await gone.waitFor({ state: 'detached' });
+  await p2.goto(`${BASE}/explorer/stage/${gkeStage}`);
+  await p2.waitForSelector('.map .seg.item >> nth=1');
+  check('restored, nothing waits any more', (await p2.locator('.map .seg.gap.waiting').count()) === 0);
 
   // ── every view on a phone, a small phone and a landscape phone, with touch
   await phoneChecks({ browser, BASE, OUT, check, email: ADMIN_EMAIL, password: ADMIN_PASSWORD });

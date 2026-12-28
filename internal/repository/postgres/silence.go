@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"net/netip"
 
 	"github.com/jackc/pgx/v5"
 
@@ -14,7 +15,7 @@ const silenceSelect = `
 	       CASE WHEN s.stage_id IS NULL THEN 'block' ELSE 'stage' END,
 	       o.id::text, b.id::text, coalesce(s.stage_id::text, ''),
 	       o.name::text, b.name::text || coalesce('/' || st.name::text, ''),
-	       ob.id::text, ob.org_id::text, oo.name::text, ob.name::text,
+	       ob.id::text, ob.org_id::text, oo.name::text, ob.name::text, s.cidr::text,
 	       s.reason, s.enabled, s.expires_at,
 	       CASE WHEN NOT s.enabled THEN 'disabled' WHEN s.expires_at <= now() THEN 'expired' ELSE 'active' END,
 	       s.created_by, s.updated_by, s.revision, s.created_at, s.updated_at
@@ -30,7 +31,7 @@ func scanSilence(row pgx.Row) (*domain.AlertSilence, error) {
 	var kind string
 	var otherID, otherOrgID, otherOrg, otherName *string
 	if err := row.Scan(&s.ID, &s.Alertname, &s.Node, &kind, &s.Path.Org, &s.Path.Block, &s.Path.Stage,
-		&s.Org, &s.NodeName, &otherID, &otherOrgID, &otherOrg, &otherName,
+		&s.Org, &s.NodeName, &otherID, &otherOrgID, &otherOrg, &otherName, &s.CIDR,
 		&s.Reason, &s.Enabled, &s.ExpiresAt, &s.State, &s.CreatedBy, &s.UpdatedBy,
 		&s.Revision, &s.CreatedAt, &s.UpdatedAt); err != nil {
 		return nil, err
@@ -85,9 +86,9 @@ func (r *Repo) CreateAlertSilence(ctx context.Context, level domain.Level, in do
 	enabled := in.Enabled == nil || *in.Enabled
 	var id string
 	err := r.q.QueryRow(ctx, `
-		INSERT INTO ipam.alert_silences (alertname, block_id, stage_id, other_block_id, reason, expires_at, enabled)
-		VALUES ($1, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7) RETURNING id::text`,
-		in.Alertname, block, stage, in.OtherNode, in.Reason, in.ExpiresAt, enabled).Scan(&id)
+		INSERT INTO ipam.alert_silences (alertname, block_id, stage_id, other_block_id, reason, expires_at, enabled, cidr)
+		VALUES ($1, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7, $8::text::cidr) RETURNING id::text`,
+		in.Alertname, block, stage, in.OtherNode, in.Reason, in.ExpiresAt, enabled, in.CIDR).Scan(&id)
 	return id, mapErr(err)
 }
 
@@ -120,7 +121,7 @@ func (r *Repo) NodeKind(ctx context.Context, id string) (domain.Level, bool, err
 // activeSilences are the silences in force now, for the evaluator.
 func (r *Repo) activeSilences(ctx context.Context) ([]domain.SilenceRule, error) {
 	rows, err := r.q.Query(ctx, `
-		SELECT id::text, alertname, coalesce(stage_id, block_id)::text, coalesce(other_block_id::text, '')
+		SELECT id::text, alertname, coalesce(stage_id, block_id)::text, coalesce(other_block_id::text, ''), cidr::text
 		FROM ipam.alert_silences WHERE enabled AND (expires_at IS NULL OR expires_at > now())`)
 	if err != nil {
 		return nil, mapErr(err)
@@ -129,8 +130,14 @@ func (r *Repo) activeSilences(ctx context.Context) ([]domain.SilenceRule, error)
 	var out []domain.SilenceRule
 	for rows.Next() {
 		var s domain.SilenceRule
-		if err := rows.Scan(&s.ID, &s.Alertname, &s.Node, &s.OtherNode); err != nil {
+		var cidr *string
+		if err := rows.Scan(&s.ID, &s.Alertname, &s.Node, &s.OtherNode, &cidr); err != nil {
 			return nil, mapErr(err)
+		}
+		if cidr != nil {
+			if s.CIDR, err = netip.ParsePrefix(*cidr); err != nil {
+				return nil, err
+			}
 		}
 		out = append(out, s)
 	}

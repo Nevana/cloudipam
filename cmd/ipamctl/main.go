@@ -28,6 +28,7 @@ const usage = `ipamctl talks to a cloudipam server.
 Usage:
   ipamctl login --url URL [--token TOKEN]     store the URL and an API token (token from stdin if omitted)
   ipamctl lookup ADDRESS|CIDR                 where does it live
+  ipamctl search TEXT [--limit N]             find resources by a part of their name or CIDR
   ipamctl next-available --block ID|--stage ID --prefix N [--count N]
   ipamctl allocate subnetwork --stage ID --prefix N --name NAME --type TYPE [--label k=v ...] [--region R]
   ipamctl allocate stage --block ID --prefix N --type TYPE [--name NAME]
@@ -120,6 +121,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	switch cmd {
 	case "lookup":
 		return c.lookup(rest)
+	case "search":
+		return c.search(rest)
 	case "next-available":
 		return c.nextAvailable(rest)
 	case "allocate":

@@ -97,6 +97,9 @@ type SettingsUpdate struct {
 	RequireMFALocalAdmins        Optional[bool]             `json:"require_mfa_local_admins"`
 	CapacityExhaustionAlertDays  Optional[int]              `json:"capacity_exhaustion_alert_days"`
 	InviteValidHours             Optional[int]              `json:"invite_valid_hours"`
+	AcceptedOverlapRanges        Optional[[]string]         `json:"accepted_overlap_ranges"`
+	SecondaryRangeOverlap        Optional[string]           `json:"secondary_range_overlap"`
+	ReuseDelayDays               Optional[int]              `json:"reuse_delay_days"`
 	WebhookAllowPrivateTargets   Optional[bool]             `json:"webhook_allow_private_targets"`
 	Webhooks                     Optional[[]Webhook]        `json:"webhooks"`
 	DashboardDefaultLayout       Optional[[]DashboardPanel] `json:"dashboard_default_layout"`

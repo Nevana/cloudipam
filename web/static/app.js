@@ -181,7 +181,7 @@ class ApiError extends Error {
 }
 
 // api calls the REST API with a JSON body, or with raw (a media type) a text body as is.
-async function api(method, path, body, { rev, raw } = {}) {
+async function api(method, path, body, { rev, raw, onHeaders } = {}) {
   const headers = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = raw || (method === 'PATCH' ? 'application/merge-patch+json' : 'application/json');
   if (rev) headers['If-Match'] = `"${rev}"`;
@@ -200,6 +200,7 @@ async function api(method, path, body, { rev, raw } = {}) {
     showLogin('Your session ended. Please sign in again.');
   }
   if (!res.ok) throw new ApiError(data || {}, res.status);
+  onHeaders?.(res.headers);
   return data;
 }
 
@@ -358,8 +359,8 @@ async function applyTreeFilter(change) {
 }
 
 // A big estate loads orgs and blocks first and the levels below when a node
-// opens (GET /v1/tree?parent=). Searching, expanding everything or jumping to a
-// node that is not loaded falls back to the whole tree for the rest of the session.
+// opens (GET /v1/tree?parent=). Filtering the tree by name, expanding everything
+// or following a link to a node that is not loaded falls back to the whole tree for the rest of the session.
 const lazyBlocks = () => Number(store.get('ipam.lazyBlocks') ?? 500);
 const countBlocks = (nodes) => nodes.reduce((n, o) => n + o.child_count, 0);
 
@@ -387,6 +388,18 @@ async function reopenLoaded() {
     const need = [...S.byId.values()].filter((n) => S.expanded.has(n.id) && n.child_count && !n.children.length);
     if (!need.length) return;
     await Promise.all(need.map(loadChildren));
+  }
+}
+
+// loadPathTo loads what the tree lacks to show the last node of a path (org first).
+async function loadPathTo(path) {
+  const id = path[path.length - 1].id;
+  if (S.byId.has(id)) return;
+  if (treeFilterOn()) await applyTreeFilter({ label: '', region: '', stage_type: '', family: '' });
+  if (!S.byId.has(path[0].id)) await loadTree(); // created since the last load
+  for (let i = 0; i + 1 < path.length && !S.byId.has(id); i++) {
+    const n = S.byId.get(path[i].id);
+    if (n && !S.byId.has(path[i + 1].id)) await loadChildren(n);
   }
 }
 
@@ -887,7 +900,12 @@ function allocMap(node, d) {
   const range = (c) => `${fmtAddr(c.n, c.bits)} – ${fmtAddr(c.n + sizeOf(c) - 1n, c.bits)}`;
   const share = (c) => { const v = pos(sizeOf(c)); return v >= 1 ? `${v.toFixed(0)}%` : v >= 0.1 ? `${v.toFixed(1)}%` : '<0.1%'; };
   const items = node.children.filter((c) => c.cidr).map((c) => ({ node: c, ...parseCidr(c.cidr) })).sort((a, b) => (a.n < b.n ? -1 : 1));
-  const segs = [...items, ...freeRanges(p, items).map((g) => ({ gap: true, ...g }))].sort((a, b) => (a.n < b.n ? -1 : 1));
+  // Ranges of deleted subnetworks that auto-allocation leaves alone for now are free, but marked.
+  const waiting = (d.capacity?.waiting?.ranges || []).map((w) => ({ gap: true, until: w.until, ...parseCidr(w.cidr) }));
+  const byStart = (a, b) => (a.n < b.n ? -1 : 1);
+  const segs = [...items, ...waiting, ...freeRanges(p, [...items, ...waiting].sort(byStart)).map((g) => ({ gap: true, ...g }))].sort(byStart);
+  const gapOf = (x) => (x.until ? 'waiting' : gapKind);
+  const waitDay = (x) => new Date(x.until).toLocaleDateString();
   const canCreate = can(perm(childKind, 'create'));
 
   const info = h('div', { class: 'map-info', 'aria-live': 'polite' });
@@ -896,14 +914,16 @@ function allocMap(node, d) {
   const overview = () => paint(
     h('span', { class: 'mono' }, cidrText(d.cidr)), h('span', { class: 'faint mono' }, range(p)),
     h('span', null, `${fmtCount(total.toString())} addresses`),
-    h('span', { class: 'faint' }, `${plural(items.length, childLabel)}${gapKind === 'free' ? ` · ${fmtCount(free.toString())} free in ${plural(segs.length - items.length, 'range')}` : ''}`));
+    h('span', { class: 'faint' }, `${plural(items.length, childLabel)}${gapKind === 'free' ? ` · ${fmtCount(free.toString())} free in ${plural(segs.length - items.length, 'range')}` : ''}`),
+    d.capacity?.waiting ? h('span', { class: 'faint' }, `${fmtCount(d.capacity.waiting.addresses)} of them wait after a delete`) : null);
   const describe = (x) => {
     const cidr = `${fmtAddr(x.n, x.bits)}/${x.len}`;
     if (x.gap) {
       paint(
-        h('span', { class: `seg-chip ${gapKind}` }, gapKind === 'free' ? 'Free' : 'Not visible'),
+        h('span', { class: `seg-chip ${gapOf(x)}` }, x.until ? 'Waiting' : gapKind === 'free' ? 'Free' : 'Not visible'),
         h('span', { class: 'mono' }, cidr), h('span', { class: 'faint mono' }, range(x)),
         h('span', null, `${fmtCount(sizeOf(x).toString())} addresses · ${share(x)} of ${d.cidr}`),
+        x.until ? h('span', { class: 'faint' }, `a deleted subnetwork used it; auto-allocation skips it until ${waitDay(x)}`) : null,
         gapKind === 'free' && canCreate ? h('span', { class: 'faint' }, `click to add a ${childLabel} here`)
           : gapKind === 'unknown' ? h('span', { class: 'faint' }, 'your access starts below this level') : null);
       return;
@@ -977,11 +997,11 @@ function allocMap(node, d) {
       const open = openOf(x);
       const u = x.node?.capacity?.utilization;
       return h('div', {
-        class: x.gap ? `seg gap ${gapKind}` : `seg item ${sevOf(u, x.node.kind)}`,
+        class: x.gap ? `seg gap ${gapKind}${x.until ? ' waiting' : ''}` : `seg item ${sevOf(u, x.node.kind)}`,
         style: { left: `${left}%`, width: `${width}%` },
         tabIndex: open || !x.gap ? 0 : -1,
         role: open ? 'button' : null,
-        'aria-label': x.gap ? `${gapKind} ${fmtAddr(x.n, x.bits)}/${x.len}${open ? ': create here' : ''}` : `${x.node.name} ${x.node.cidr}`,
+        'aria-label': x.gap ? `${gapOf(x)} ${fmtAddr(x.n, x.bits)}/${x.len}${open ? ': create here' : ''}` : `${x.node.name} ${x.node.cidr}`,
         onmouseenter: () => describe(x), onfocus: () => describe(x),
         onclick: open, onkeydown: (e) => { if ((e.key === 'Enter' || e.key === ' ') && open) { e.preventDefault(); e.stopPropagation(); open(); } },
       }, x.gap ? (width > 14 ? h('span', { class: 'sl' }, `/${x.len}`) : null)
@@ -989,8 +1009,8 @@ function allocMap(node, d) {
     }));
   overview();
   // On a phone the thin segments are hard to hit; "List" shows the same ranges as rows.
-  const list = h('div', { class: 'map-rows' }, segs.map((x) => h('button', { class: `map-row ${x.gap ? `gap ${gapKind}` : 'item'}`, type: 'button', disabled: !openOf(x) && x.gap, onclick: openOf(x) },
-    h('b', null, x.gap ? gapKind : x.node.name), h('span', { class: 'mono' }, x.gap ? `${fmtAddr(x.n, x.bits)}/${x.len}` : x.node.cidr),
+  const list = h('div', { class: 'map-rows' }, segs.map((x) => h('button', { class: `map-row ${x.gap ? `gap ${gapKind}${x.until ? ' waiting' : ''}` : 'item'}`, type: 'button', disabled: !openOf(x) && x.gap, onclick: openOf(x) },
+    h('b', null, x.until ? `waiting until ${waitDay(x)}` : x.gap ? gapKind : x.node.name), h('span', { class: 'mono' }, x.gap ? `${fmtAddr(x.n, x.bits)}/${x.len}` : x.node.cidr),
     h('span', { class: 'faint' }, x.gap ? share(x) : `${share(x)}${x.node.capacity ? ` · ${pct(x.node.capacity.utilization)}` : ''}`))));
   const alloc = h('div', { class: 'alloc' }, bar, list, info, place);
   const toggle = h('button', { class: 'btn small map-toggle', type: 'button', 'aria-pressed': 'false',
@@ -1274,6 +1294,12 @@ function cidrControl(f) {
   const verdict = h('div', { class: 'verdict', role: 'status', 'aria-live': 'polite' }, h('span', { class: 'faint' }, 'Type a CIDR to check it against existing allocations'));
 
   const showVerdict = (v) => {
+    if (v.valid && v.warnings.length) {
+      verdict.className = 'verdict warn';
+      verdict.replaceChildren(`✓ ${v.canonical_cidr} · ${fmtCount(v.total_addresses)} addresses`,
+        ...v.warnings.map((x) => h('div', { class: 'v-line' }, `! ${x.message}.${x.code === 'CIDR_OVERLAP' ? ' Fine in separate networks; it raises an alert.' : ''}`)));
+      return;
+    }
     if (v.valid) {
       verdict.className = 'verdict ok';
       verdict.replaceChildren(`✓ ${v.canonical_cidr} · ${fmtCount(v.total_addresses)} addresses · no conflicts`);
@@ -1617,7 +1643,7 @@ const IMPORT_ACTIONS = {
   skip: ['skipped', 'warn'], ignored: ['ignored', 'muted'], error: ['error', 'crit'],
 };
 const IMPORT_TYPES = { yaml: 'application/yaml', json: 'application/json', csv: 'text/csv' };
-const IMPORT_MAX = 5 << 20;
+const IMPORT_MAX = 20 << 20;
 
 // openImport is a side panel: choose a file, see a dry run of every item,
 // then import. Changing an option runs the dry run again.
@@ -1631,7 +1657,7 @@ function openImport() {
 
   const load = async (file) => {
     if (!file) return;
-    if (file.size > IMPORT_MAX) { err.replaceChildren(h('div', { class: 'problem' }, `${file.name} is larger than 5 MB.`)); return; }
+    if (file.size > IMPORT_MAX) { err.replaceChildren(h('div', { class: 'problem' }, `${file.name} is larger than 20 MB.`)); return; }
     st.text = await file.text();
     st.name = file.name;
     run(true);
@@ -1644,7 +1670,7 @@ function openImport() {
     ondragover: (e) => { e.preventDefault(); drop.classList.add('over'); },
     ondragleave: () => drop.classList.remove('over'),
     ondrop: (e) => { e.preventDefault(); drop.classList.remove('over'); load(e.dataTransfer.files[0]); },
-  }, h('b', null, 'Drop a file here or click to choose'), h('span', { class: 'faint' }, 'YAML, JSON or CSV · up to 5 MB'));
+  }, h('b', null, 'Drop a file here or click to choose'), h('span', { class: 'faint' }, 'YAML, JSON or CSV · up to 20 MB'));
   const paste = h('textarea', { name: 'paste', 'aria-label': 'Paste file contents', class: 'mono', placeholder: 'version: 1\norgs:\n  - name: …', spellcheck: 'false', rows: 6 });
   const pasteBox = h('details', { class: 'paste' }, h('summary', null, 'or paste the content'), paste,
     h('button', { class: 'btn small', type: 'button', onclick: () => { st.text = paste.value; st.name = ''; run(true); } }, 'Check'));
@@ -1682,10 +1708,33 @@ function openImport() {
       if (!e.problem?.items) { st.result = null; preview.replaceChildren(); err.replaceChildren(problemBox(e)); paintFile(); return; }
       res = e.problem; // 422: the import found errors (things changed since the dry run)
     }
+    if (res.total) { // a big file runs in the background; follow it
+      try { res = await followImport(res, dryRun, () => seq === st.seq); } catch (e) {
+        if (seq === st.seq) { preview.replaceChildren(); err.replaceChildren(problemBox(e)); paintFile(); }
+        return;
+      }
+      if (!res) return;
+    }
     if (seq !== st.seq) return;
     st.result = res;
     if (res.applied) { done(res); return; }
     paint();
+  };
+
+  // followImport shows the progress of a background import and returns its report.
+  const followImport = async (job, dryRun, wanted) => {
+    const bar = h('progress', { max: job.total, value: job.done, 'aria-label': 'Import progress' });
+    const text = h('div', { class: 'faint' });
+    if (wanted()) preview.replaceChildren(h('div', { class: 'imp-job', role: 'status' }, bar, text));
+    for (let failures = 0; job.status === 'running';) {
+      bar.value = job.done;
+      text.textContent = `${dryRun ? 'Checking' : 'Importing'} ${job.done.toLocaleString()} of ${job.total.toLocaleString()} resources. ${dryRun ? 'Nothing is written.' : 'It continues when you close this panel.'}`;
+      await new Promise((r) => setTimeout(r, 2000));
+      if (!wanted() || !preview.isConnected) return null; // the panel is closed or checks another file
+      try { job = await api('GET', `/v1/import/${job.id}`); failures = 0; } catch (e) { if (++failures === 5) throw e; }
+    }
+    if (!job.result) throw new Error(job.error);
+    return job.result;
   };
 
   const done = async (res) => {
@@ -1863,32 +1912,31 @@ function openPalette() {
     if (!items.length && input.value.trim()) list.append(h('div', { class: 'pal-empty' }, empty));
   };
   const paintActive = () => list.querySelectorAll('.pal-item').forEach((el, i) => el.classList.toggle('active', i === active));
-  const choose = (i) => { const it = items[i]; if (!it) return; modal.close(); select(it.id, { focusTree: true }); document.body.classList.add('show-detail'); };
+  const choose = (i) => { const it = items[i]; if (!it) return; modal.close(); loadPathTo(it.chain).then(() => { select(it.id, { focusTree: true }); document.body.classList.add('show-detail'); }).catch((e) => toast(e.message, true)); };
 
   const search = debounce(async () => {
     const q = input.value.trim();
-    const ql = q.toLowerCase();
-    const local = !q ? [] : [...S.byId.values()]
-      .filter((n) => n.name.toLowerCase().includes(ql) || (n.cidr || '').startsWith(ql))
-      .slice(0, 30)
-      .map((n) => ({ section: 'Names', id: n.id, kind: n.kind, label: `${n.name} ${n.cidr || ''}`, path: pathTo(n.id).slice(0, -1).map((x) => x.name).join(' / ') }));
-    let remote = [];
+    let found = [];
     let why = 'No org, block, stage or subnetwork you can see has this name or CIDR.';
-    if (looksLikeIP(q)) {
-      why = `${q} is not inside any block you can see: it is free, or in a block you have no access to.`;
+    if (looksLikeIP(q)) why = `${q} is not inside any block you can see: it is free, or in a block you have no access to.`;
+    if (q) {
+      const results = (section, matches) => matches.map(({ path }) => {
+        const last = path[path.length - 1];
+        return { section, id: last.id, kind: last.kind, chain: path, label: `${last.name} ${last.cidr || ''}`, path: path.slice(0, -1).map((x) => x.name).join(' / ') };
+      });
       try {
-        const r = await api('GET', `/v1/lookup?q=${encodeURIComponent(q)}`);
-        remote = r.matches.map((m) => {
-          const last = m.path[m.path.length - 1];
-          return { section: `Contains ${r.query}`, id: last.id, kind: last.kind, label: `${last.name} ${last.cidr || ''}`, path: m.path.slice(0, -1).map((x) => x.name).join(' / ') };
-        });
+        const [at, named] = await Promise.all([
+          looksLikeIP(q) ? api('GET', `/v1/lookup?q=${encodeURIComponent(q)}`) : null,
+          api('GET', `/v1/search?limit=30&q=${encodeURIComponent(q)}`)]);
+        found = [...(at ? results(`Contains ${at.query}`, at.matches) : []),
+          ...results(named.truncated ? 'Names (first 30, type more to narrow down)' : 'Names', named.matches)];
       } catch (e) {
-        why = `The lookup failed: ${e.message}`;
+        why = `The search failed: ${e.message}`;
       }
     }
     if (input.value.trim() !== q) return;
     empty = why;
-    items = [...remote, ...local];
+    items = found;
     active = 0;
     paint();
   }, 120);
@@ -1906,7 +1954,17 @@ function openPalette() {
 
 // ─── Alerts, health, help ───────────────────────────────────────────────────
 
-let alerts = [];
+const ALERT_PAGE = 50;
+let alerts = { items: [], total: 0, critical: 0 }; // the first page, and the counts of all
+
+// alertPage loads one page of the alerts, critical ones first.
+async function alertPage(offset = 0, silenced = 'exclude') {
+  const out = {};
+  out.items = await api('GET', `/v1/alerts?silenced=${silenced}&limit=${ALERT_PAGE}&offset=${offset}`, undefined, {
+    onHeaders: (hd) => { out.total = Number(hd.get('X-Total-Count')); out.critical = Number(hd.get('X-Critical-Count')); },
+  });
+  return out;
+}
 
 // The pill is painted from the last known counts at once, so a reload does not show an empty circle until the poll answers.
 function paintAlerts(crit, n) {
@@ -1916,17 +1974,16 @@ function paintAlerts(crit, n) {
   $('.bell-n', pill).hidden = !n;
   pill.setAttribute('aria-label', n ? `${n} alert${n > 1 ? 's' : ''}` : 'No alerts');
   pill.dataset.tip = n
-    ? `${crit} critical, ${n - crit} warning: blocks or stages over their threshold, or blocks overlapping another org. Click for the list.`
-    : 'No active alerts: nothing you can see is over its threshold or overlaps another org.';
+    ? `${crit} critical, ${n - crit} warning: blocks or stages over their threshold, or networks that overlap. Click for the list.`
+    : 'No active alerts: nothing you can see is over its threshold or overlaps.';
   if (n) pill.dataset.tip += ' Silenced alerts are not counted.';
 }
 
 async function pollAlerts() {
   try {
-    alerts = await api('GET', '/v1/alerts');
-    const crit = alerts.filter((a) => a.labels.severity === 'critical').length;
-    paintAlerts(crit, alerts.length);
-    store.set('ipam.alerts', `${crit},${alerts.length}`);
+    alerts = await alertPage();
+    paintAlerts(alerts.critical, alerts.total);
+    store.set('ipam.alerts', `${alerts.critical},${alerts.total}`);
   } catch { /* health dot shows the outage */ }
 }
 
@@ -1972,8 +2029,8 @@ async function openSystemStatus() {
     h('h2', null, 'Capacity evaluation'),
     st instanceof Error ? h('div', { class: 'faint' }, st.message) : st.evaluation ? evaluationView(st.evaluation) : h('div', { class: 'faint' }, 'Not reported by this server.'),
     h('h2', null, 'Alerts'),
-    h('p', null, alerts.length ? `${plural(alerts.length, 'active alert')} you can see. ` : 'No active alerts you can see. ',
-      alerts.length ? h('button', { class: 'btn small', onclick: openAlerts }, 'Show them') : null));
+    h('p', null, alerts.total ? `${plural(alerts.total, 'active alert')} you can see. ` : 'No active alerts you can see. ',
+      alerts.total ? h('button', { class: 'btn small', onclick: openAlerts }, 'Show them') : null));
   openModal({ title: 'System status', wide: true, body });
 }
 
@@ -1987,33 +2044,61 @@ function evaluationView(ev) {
   h('p', { class: 'faint' }, 'Every interval one replica recomputes utilization and overlaps; the alerts and the dashboard come from that result.'));
 }
 
-const ALERT_NAMES = { IpamCapacityCritical: 'Capacity critical', IpamCapacityWarning: 'Capacity warning', IpamCapacityExhaustionSoon: 'Full soon', IpamCrossOrgOverlap: 'Overlap between orgs' };
+const ALERT_NAMES = { IpamCapacityCritical: 'Capacity critical', IpamCapacityWarning: 'Capacity warning', IpamCapacityExhaustionSoon: 'Full soon', IpamCrossOrgOverlap: 'Overlap between orgs', IpamSecondaryRangeOverlap: 'Overlap in a block' };
 
 async function openAlerts() {
-  // The node an alert is about, found by kind and CIDR among what the tree shows.
-  const nodeOf = (a) => [...S.byId.values()].find((n) => n.kind === (a.labels.level || 'block') && n.cidr === a.labels.cidr);
-  const quiet = await api('GET', '/v1/alerts?silenced=only').catch(() => []);
+  const none = { items: [], total: 0 };
+  const quiet = await alertPage(0, 'only').catch(() => none);
   const silence = !!S.me?.can_silence_alerts;
-  const summary = (a) => {
-    const n = nodeOf(a);
-    return n ? h('a', { href: '#', onclick: (e) => { e.preventDefault(); modal.close(); select(n.id); document.body.classList.add('show-detail'); } }, a.annotations.summary) : a.annotations.summary;
+  const link = (id, text) => (S.byId.has(id)
+    ? h('a', { href: '#', onclick: (e) => { e.preventDefault(); modal.close(); select(id); document.body.classList.add('show-detail'); } }, text) : text);
+  // An overlap names many networks; the first ones are in the summary, all are one click away.
+  const summary = (a) => (a.nodes ? [a.annotations.summary,
+    h('details', { class: 'alert-nodes' }, h('summary', null, a.nodes_total === 1 ? '1 network you can see' : `${a.nodes_total} networks`),
+      h('ul', null, a.nodes.map((n) => h('li', null, link(n.id, `${n.org} / ${n.name}`), ' ', h('span', { class: 'faint mono' }, n.cidr))),
+        a.nodes_total > a.nodes.length ? h('li', { class: 'faint' }, `and ${a.nodes_total - a.nodes.length} more`) : null))]
+    : link(a.target?.node, a.annotations.summary));
+  const name = (a) => ALERT_NAMES[a.labels.alertname] || a.labels.alertname;
+  const row = (a) => h('tr', null,
+    h('td', { class: a.labels.severity === 'critical' ? 'crit' : 'warn' }, a.labels.severity),
+    h('td', { title: a.labels.alertname }, name(a)),
+    h('td', { class: 'dim wrap' }, summary(a),
+      a.labels.level === 'block' ? h('div', { class: 'faint' }, 'Carved into stages: little or no room for another stage. What subnetworks use is on the block page.') : null),
+    h('td', { class: 'faint' }, ago(a.startsAt)),
+    silence && a.target ? h('td', { class: 'r' }, h('button', { class: 'btn small', 'data-tip': 'Hide this alert on purpose, with a reason and an end date. It comes back when the silence ends or is turned off.', onclick: () => openSilence(a) }, 'Silence')) : null);
+  const quietRow = (a) => h('li', null, h('span', { class: 'faint' }, name(a)), ' ', h('span', { class: 'dim' }, summary(a)));
+  // paged fills list with the first page and returns a button that adds the next one.
+  const paged = (list, first, render, silenced) => {
+    let shown = first.items.length;
+    list.append(...first.items.map(render));
+    const more = h('button', { class: 'btn small more', type: 'button', hidden: shown >= first.total, onclick: async () => {
+      more.disabled = true;
+      try {
+        const next = await alertPage(shown, silenced);
+        list.append(...next.items.map(render));
+        shown += next.items.length;
+        more.hidden = !next.items.length || shown >= next.total;
+        label(next.total);
+      } catch (e) { toast(e.message, true); }
+      more.disabled = false;
+    } });
+    const label = (total) => { more.textContent = `Show more (${shown} of ${total})`; };
+    label(first.total);
+    return more;
   };
+  const rows = h('tbody');
+  const more = paged(rows, alerts, row, 'exclude');
+  const quietList = h('ul', { class: 'silenced-list' });
+  const moreQuiet = paged(quietList, quiet, quietRow, 'only');
   openModal({
-    title: `Alerts (${alerts.length})`,
+    title: `Alerts (${alerts.total})`,
     wide: true,
-    body: h('div', null, alerts.length ? cards(h('table', null,
+    body: h('div', null, alerts.total ? [cards(h('table', null,
       h('thead', null, h('tr', null, h('th', null, 'Severity'), h('th', null, 'Alert'), h('th', null, 'Summary'), h('th', null, 'Since'), silence ? h('th') : null)),
-      h('tbody', null, alerts.map((a) => h('tr', null,
-        h('td', { class: a.labels.severity === 'critical' ? 'crit' : 'warn' }, a.labels.severity),
-        h('td', { title: a.labels.alertname }, ALERT_NAMES[a.labels.alertname] || a.labels.alertname),
-        h('td', { class: 'dim wrap' }, summary(a),
-          a.labels.level === 'block' ? h('div', { class: 'faint' }, 'Carved into stages: little or no room for another stage. What subnetworks use is on the block page.') : null),
-        h('td', { class: 'faint' }, ago(a.startsAt)),
-        silence && a.target ? h('td', { class: 'r' }, h('button', { class: 'btn small', 'data-tip': 'Hide this alert on purpose, with a reason and an end date. It comes back when the silence ends or is turned off.', onclick: () => openSilence(a) }, 'Silence')) : null)))), 'alerts')
+      rows), 'alerts'), more]
       : h('div', { class: 'empty' }, 'No active alerts.'),
-    quiet.length ? h('details', { class: 'silenced' },
-      h('summary', null, `Silenced (${quiet.length})`),
-      h('ul', { class: 'silenced-list' }, quiet.map((a) => h('li', null, h('span', { class: 'faint' }, ALERT_NAMES[a.labels.alertname] || a.labels.alertname), ' ', h('span', { class: 'dim' }, summary(a))))),
+    quiet.total ? h('details', { class: 'silenced' },
+      h('summary', null, `Silenced (${quiet.total})`), quietList, moreQuiet,
       silence ? h('button', { class: 'btn small', onclick: () => { modal.close(); navigate('/admin/alert-silences'); } }, 'Manage silences') : null) : null),
   });
 }
@@ -2050,9 +2135,14 @@ function silenceEnd(v) {
 function openSilence(a) {
   openForm({
     title: `Silence ${ALERT_NAMES[a.labels.alertname] || a.labels.alertname}`, submitLabel: 'Silence',
-    fields: silenceFields(),
+    fields: [
+      // With more than two networks a silence covers the overlaps of one of them.
+      ...(a.nodes?.length > 1 && !a.target.other_node && !a.target.cidr ? [{ key: 'node', label: 'Block', type: 'select', value: a.target.node,
+        options: a.nodes.map((n) => ({ value: n.id, label: `${n.org} / ${n.name}` })),
+        help: 'Hides every overlap of this block. The alert goes away once no overlap is left. To accept a range that many orgs use, add it to "Accepted overlaps" in the global settings.' }] : []),
+      ...silenceFields()],
     submit: async (v) => {
-      const body = { alertname: a.labels.alertname, ...a.target, reason: v.reason.trim() };
+      const body = { alertname: a.labels.alertname, ...a.target, ...(v.node ? { node: v.node } : {}), reason: v.reason.trim() };
       const end = silenceEnd(v);
       if (end) body.expires_at = end;
       await api('POST', '/v1/alert-silences', body);
@@ -2092,7 +2182,7 @@ function silenceSwitch(x, done) {
 }
 
 const silenceNode = (x) => [`${x.org} / ${x.node_name}`, x.alertname === 'IpamCrossOrgOverlap'
-  ? h('div', { class: 'faint' }, x.other_org ? `with ${x.other_org}${x.other_node_name ? ` / ${x.other_node_name}` : ''}` : 'with every other org') : null];
+  ? h('div', { class: 'faint' }, x.other_org ? `with ${x.other_org}${x.other_node_name ? ` / ${x.other_node_name}` : ''}` : 'with every other org') : x.cidr ? h('div', { class: 'faint mono' }, x.cidr) : null];
 
 const silenceUntil = (x) => (x.expires_at ? `${x.state === 'expired' ? 'ended' : 'until'} ${fmtDay(x.expires_at)}` : 'no end date');
 
@@ -2328,13 +2418,16 @@ function settingsView() {
     interval: h('input', { type: 'number', min: 10, max: 3600, value: s.alert_eval_interval_seconds }),
     retention: h('input', { type: 'number', min: 0, max: 3650, value: s.audit_retention_days }),
     trash: h('input', { type: 'number', min: 0, max: 3650, value: s.trash_retention_days }),
+    reuse: h('input', { type: 'number', min: 0, max: 365, value: s.reuse_delay_days }),
     protect: h('input', { type: 'checkbox', checked: s.protect_new_blocks }),
     mfa: h('input', { type: 'checkbox', checked: s.require_mfa_local_admins }),
     capacity: h('input', { type: 'number', min: 0, max: 3650, value: s.capacity_exhaustion_alert_days }),
     invite: h('input', { type: 'number', min: 1, max: 720, value: s.invite_valid_hours }),
+    secondary: h('select', null, [['warn', 'Allow and alert'], ['reject', 'Refuse']].map(([v, t]) => h('option', { value: v, selected: v === s.secondary_range_overlap }, t))),
+    accepted: h('textarea', { rows: 3, spellcheck: 'false', placeholder: '172.31.0.0/16' }, (s.accepted_overlap_ranges || []).join('\n')),
   };
-  const fieldOf = { warn: 'utilization_warning_threshold', crit: 'utilization_critical_threshold', interval: 'alert_eval_interval_seconds', retention: 'audit_retention_days', trash: 'trash_retention_days', protect: 'protect_new_blocks', mfa: 'require_mfa_local_admins', capacity: 'capacity_exhaustion_alert_days', invite: 'invite_valid_hours' };
-  for (const [key, el] of Object.entries(f)) { el.name = key; el.readOnly = isManaged(fieldOf[key]); if (el.type === 'checkbox') el.disabled = el.readOnly; }
+  const fieldOf = { warn: 'utilization_warning_threshold', crit: 'utilization_critical_threshold', interval: 'alert_eval_interval_seconds', retention: 'audit_retention_days', trash: 'trash_retention_days', protect: 'protect_new_blocks', mfa: 'require_mfa_local_admins', capacity: 'capacity_exhaustion_alert_days', invite: 'invite_valid_hours', accepted: 'accepted_overlap_ranges', secondary: 'secondary_range_overlap', reuse: 'reuse_delay_days' };
+  for (const [key, el] of Object.entries(f)) { el.name = key; el.readOnly = isManaged(fieldOf[key]); if (el.type === 'checkbox' || el.tagName === 'SELECT') el.disabled = el.readOnly; }
   const err = h('div');
   const row = (label, el, help) => h('div', { class: 'field' }, labelFor(el, label), h('div', { class: 'ctl' }, el, h('div', { class: 'help' }, managedHelp(el.readOnly, help))));
   return h('form', {
@@ -2353,6 +2446,9 @@ function settingsView() {
           trash_retention_days: Number(f.trash.value),
           capacity_exhaustion_alert_days: Number(f.capacity.value),
           invite_valid_hours: Number(f.invite.value),
+          accepted_overlap_ranges: f.accepted.value.split(/[\s,;]+/).filter(Boolean),
+          secondary_range_overlap: f.secondary.value,
+          reuse_delay_days: Number(f.reuse.value),
         }, { rev: s.revision });
         await loadCatalogs();
         toast('Global settings saved');
@@ -2367,10 +2463,13 @@ function settingsView() {
   row('Critical at', f.crit, 'utilization ratio that raises IpamCapacityCritical; must exceed warning'),
   row('Check interval', f.interval, 'seconds between alert evaluations'),
   row('Forecast alert', f.capacity, 'days: raise IpamCapacityExhaustionSoon when a block or stage is forecast to be full within this time; 0 = off'),
+  row('Accepted overlaps', f.accepted, 'one CIDR per line: ranges that several orgs may use, such as the default network of a cloud. Overlaps inside them raise no alert'),
+  row('Secondary ranges', f.secondary, 'what happens when a secondary range overlaps another subnetwork of its block, or a secondary range of one'),
   h('div', { class: 'field' }, labelFor(f.protect, 'Protect new blocks'), h('div', { class: 'ctl' }, h('label', { class: 'check' }, f.protect, 'on'), h('div', { class: 'help' }, managedHelp(f.protect.disabled, 'new blocks refuse deletion until protection is turned off; a create can override it')))),
   h('div', { class: 'field' }, labelFor(f.mfa, 'Require MFA'), h('div', { class: 'ctl' }, h('label', { class: 'check' }, f.mfa, 'on'), h('div', { class: 'help' }, managedHelp(f.mfa.disabled, 'local super admins must set up an authenticator before they can use anything else')))),
   row('Invitations valid', f.invite, 'hours a new user has to set a password with the mailed link, 1 to 720'),
-  row('Keep deleted', f.trash, 'days a deleted org, block or stage can be restored from the Trash in Activity; 0 deletes at once'),
+  row('Keep deleted', f.trash, 'days a deleted org, block, stage or subnetwork can be restored from the Trash in Activity; 0 deletes at once'),
+  row('Reuse after', f.reuse, 'days before auto-allocation hands out the range of a deleted subnetwork again, so old firewall rules and DNS records do not hit a new network; 0 = at once'),
   row('Keep history', f.retention, 'days to keep audit events; 0 keeps them forever. Waits for every enabled log export (Integrations)'),
   defaultDashboardRow(err),
   h('div', { class: 'd-actions' }, h('button', { class: 'btn primary', type: 'submit', disabled: Object.values(f).every((el) => el.readOnly || el.disabled) }, 'Save')));
@@ -2558,6 +2657,7 @@ function webhooksView(close) {
       url: h('input', { name: 'url_env', required: true, value: w.url_env, spellcheck: 'false', placeholder: 'IPAM_WEBHOOK_SLACK_URL', autocapitalize: 'off' }),
       secret: h('input', { name: 'secret_env', value: w.secret_env || '', spellcheck: 'false', placeholder: 'IPAM_WEBHOOK_SIGNING_SECRET', autocapitalize: 'off' }),
       to: h('textarea', { name: 'recipients', rows: 3, spellcheck: 'false', placeholder: 'netops@example.com', autocapitalize: 'off' }, (w.recipients || []).join('\n')),
+      digest: h('input', { type: 'checkbox', name: 'digest', checked: !!w.digest }),
       enabled: h('input', { type: 'checkbox', name: 'enabled', checked: w.enabled }),
     };
     const secretStar = star();
@@ -2566,11 +2666,12 @@ function webhooksView(close) {
       url: h('div', { class: 'field' }, labelFor(f.url, 'URL variable', star()), h('div', { class: 'ctl' }, f.url, h('div', { class: 'help' }, 'name of the server variable holding the URL (IPAM_WEBHOOK_…); the URL itself is never stored'))),
       secret: h('div', { class: 'field' }, labelFor(f.secret, 'Secret variable', secretStar), h('div', { class: 'ctl' }, f.secret, h('div', { class: 'help' }, 'name of the variable holding the signing secret; required for Generic JSON, whose requests carry X-IPAM-Signature'))),
       to: h('div', { class: 'field' }, labelFor(f.to, 'Recipients', star()), h('div', { class: 'ctl' }, f.to, h('div', { class: 'help' }, 'one email address per line; they see each other. Needs a mail server on the server (IPAM_SMTP_HOST)'))),
+      digest: h('div', { class: 'field' }, labelFor(f.digest, 'Digest'), h('div', { class: 'ctl' }, h('label', { class: 'check' }, f.digest, 'on'), h('div', { class: 'help' }, 'one mail for everything new instead of one mail per event'))),
     };
     const byKind = () => {
       const email = f.kind.value === 'email';
       rows.url.hidden = rows.secret.hidden = email;
-      rows.to.hidden = !email;
+      rows.to.hidden = rows.digest.hidden = !email;
       f.url.required = !email;
       f.to.required = email;
       f.secret.required = f.kind.value === 'json';
@@ -2586,7 +2687,7 @@ function webhooksView(close) {
       class: 'hook-form',
       onsubmit: (e) => {
         e.preventDefault();
-        const target = f.kind.value === 'email' ? { recipients: f.to.value.split(/[\s,;]+/).filter(Boolean) }
+        const target = f.kind.value === 'email' ? { recipients: f.to.value.split(/[\s,;]+/).filter(Boolean), digest: f.digest.checked }
           : { url_env: f.url.value.trim(), secret_env: f.secret.value.trim() || null };
         const next = { name: f.name.value.trim(), kind: f.kind.value, ...target,
           events: events.filter(([, i]) => i.checked).map(([k]) => k), enabled: f.enabled.checked };
@@ -2597,7 +2698,7 @@ function webhooksView(close) {
     h('h3', null, hookEdit === 'new' ? 'New webhook' : `Edit ${w.name}`),
     h('div', { class: 'field' }, labelFor(f.name, 'Name', star()), h('div', { class: 'ctl' }, f.name, h('div', { class: 'help' }, 'lower case; cannot be changed later'))),
     h('div', { class: 'field' }, labelFor(f.kind, 'Kind'), h('div', { class: 'ctl' }, f.kind)),
-    rows.url, rows.secret, rows.to,
+    rows.url, rows.secret, rows.to, rows.digest,
     h('div', { class: 'field' }, h('label', null, 'Events'), h('div', { class: 'ctl' },
       events.map(([, i, label]) => h('label', { class: 'check' }, i, label)), h('div', { class: 'help' }, 'none selected sends every event'))),
     h('div', { class: 'field' }, labelFor(f.enabled, 'Enabled'), h('div', { class: 'ctl' }, h('label', { class: 'check' }, f.enabled, 'on'))),
@@ -2606,7 +2707,7 @@ function webhooksView(close) {
   };
   const targets = (s.webhooks || []).map((w) => h('div', { class: 'hook' },
     h('div', { class: 'hook-head' }, h('strong', null, w.name), h('span', { class: 'tag' }, WEBHOOK_KINDS[w.kind])),
-    w.kind === 'email' ? h('div', { class: 'help' }, `to ${(w.recipients || []).join(', ')}`) : null,
+    w.kind === 'email' ? h('div', { class: 'help' }, `to ${(w.recipients || []).join(', ')}${w.digest ? ', as a digest' : ''}`) : null,
     h('div', { class: 'help' }, w.events.length ? w.events.map((e) => WEBHOOK_EVENTS[e]).join(', ') : 'every event'),
     h('div', { class: 'help' }, statusLine(w)),
     h('div', { class: 'd-actions' },
@@ -3594,7 +3695,7 @@ function renderActivityFilters() {
   ].filter(Boolean));
 }
 
-// openTrash lists deleted orgs, blocks and stages that can still be restored.
+// openTrash lists deleted orgs, blocks, stages and subnetworks that can still be restored.
 async function openTrash() {
   const list = h('div');
   const paint = async () => {
@@ -3609,7 +3710,7 @@ async function openTrash() {
       h('thead', null, h('tr', null, ['Deleted', 'Name', 'Range', 'By', 'Kept until', ''].map((t) => h('th', null, t)))),
       h('tbody', null, items.map((t) => h('tr', null,
         h('td', { class: 'dim' }, h('span', { class: 'badge muted' }, t.kind)),
-        h('td', null, h('b', null, t.name)),
+        h('td', null, h('b', null, t.name), t.parent ? h('div', { class: 'faint' }, t.parent) : null),
         h('td', { class: 'mono' }, t.cidr || '—'),
         h('td', { class: 'dim' }, `${t.deleted_by} · ${ago(t.deleted_at)}`),
         h('td', { class: 'dim' }, new Date(t.expires_at).toLocaleDateString()),
@@ -3620,7 +3721,7 @@ async function openTrash() {
   };
   await paint(); // the list is read before the dialog opens
   openModal({ side: true, wide: true, title: 'Trash',
-    body: [h('p', { class: 'dim', style: { marginTop: 0 } }, 'Deleted orgs, blocks and stages come back with everything below them. A restore fails if the range was allocated again meanwhile.'), list] });
+    body: [h('p', { class: 'dim', style: { marginTop: 0 } }, 'Deleted orgs, blocks, stages and subnetworks come back with everything below them. A restore fails if the range was allocated again meanwhile.'), list] });
 }
 
 let activitySeq = 0;
@@ -4472,7 +4573,8 @@ function statusAlerts(sec) {
       h('span', { class: a.labels.severity === 'critical' ? 'crit' : 'warn' }, a.labels.severity),
       h('span', { class: 'name dim', title: a.annotations.summary }, a.annotations.summary),
       h('span', { class: 'faint' }, ago(a.startsAt))))
-      : h('div', { class: 'faint' }, 'No active alerts.'));
+      : h('div', { class: 'faint' }, 'No active alerts.'),
+    sec.counts.critical + sec.counts.warning > items.length ? h('button', { class: 'btn small', type: 'button', onclick: openAlerts }, 'Show all alerts') : null);
 }
 
 function statusClosest(cap) {

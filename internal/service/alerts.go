@@ -1,9 +1,8 @@
 package service
 
 import (
+	"cmp"
 	"context"
-	"fmt"
-	"maps"
 	"slices"
 	"strings"
 
@@ -12,13 +11,10 @@ import (
 
 const anotherOrg = "another org"
 
-// Alerts returns the active alerts the caller may see, optionally filtered
-// by severity. A capacity alert is kept if its node is countable. A
-// cross-org overlap is shown from each side the caller can count: with full
-// labels when both sides are countable, otherwise with the other side
-// reduced to "another org". Redacted copies with identical labels are
-// merged, so the caller cannot count the hidden blocks. silenced is
-// "exclude" (also for ""), "include" or "only".
+// Alerts returns the active alerts the caller may see, critical ones first,
+// optionally filtered by severity. A capacity alert is kept if its node is
+// countable. An overlap alert is reduced to the blocks the caller can count,
+// see scopeOverlap. silenced is "exclude" (also for ""), "include" or "only".
 func (s *Service) Alerts(ctx context.Context, severity, silenced string) ([]domain.Alert, error) {
 	if s.evals == nil {
 		return []domain.Alert{}, nil
@@ -39,88 +35,84 @@ func (s *Service) Alerts(ctx context.Context, severity, silenced string) ([]doma
 }
 
 // scopeAlerts applies the visibility rule of Alerts to one result's alerts
-// and names their nodes in Target. Silenced alerts stay in, with status.
+// and names their nodes for the API. Silenced alerts stay in, with status.
 func scopeAlerts(vis Visibility, all []domain.Alert, severity string) []domain.Alert {
-	if severity != "" {
-		all = slices.DeleteFunc(slices.Clone(all), func(a domain.Alert) bool { return a.Labels["severity"] != severity })
-	}
-	if vis.SuperAdmin() {
-		out := make([]domain.Alert, len(all)) // [] not null in JSON
-		for i, a := range all {
-			out[i] = targeted(a)
-		}
-		return out
-	}
-	merged := map[string]domain.Alert{}
-	keep := func(a domain.Alert) {
-		a = targeted(a)
-		fp := a.Fingerprint()
-		prev, ok := merged[fp]
-		if ok && prev.StartsAt.Before(a.StartsAt) {
-			a, prev = prev, a
-		}
-		if ok && prev.Status == nil { // merged copies count as silenced only if all of them are
-			a.Status = nil
-		}
-		merged[fp] = a
-	}
+	out := []domain.Alert{} // [] not null in JSON
 	for _, a := range all {
-		sc := a.Scope
-		if sc.Other == nil { // capacity alerts carry the node's utilization
-			if showsCapacity(vis, sc.Level, sc.Path) {
-				keep(a)
-			}
-			continue
-		}
-		own := countable(vis, domain.LevelBlock, sc.Path)
-		other := countable(vis, domain.LevelBlock, *sc.Other)
 		switch {
-		case own && other:
-			keep(a)
-		case own:
-			keep(redactOverlap(a, false))
-		case other:
-			keep(redactOverlap(a, true))
+		case severity != "" && a.Labels["severity"] != severity:
+		case a.Scope.Nodes != nil:
+			out = append(out, scopeOverlap(vis, a)...)
+		case vis.SuperAdmin() || showsCapacity(vis, a.Scope.Level, a.Scope.Path): // capacity alerts carry the node's utilization
+			a.Target = &domain.SilenceTarget{Node: a.Scope.Path.At(a.Scope.Level)}
+			out = append(out, a)
 		}
 	}
-	out := append([]domain.Alert{}, slices.Collect(maps.Values(merged))...) // [] not null in JSON
-	slices.SortFunc(out, func(a, b domain.Alert) int { return strings.Compare(a.Fingerprint(), b.Fingerprint()) })
+	slices.SortFunc(out, func(a, b domain.Alert) int {
+		return cmp.Or(strings.Compare(a.Labels["severity"], b.Labels["severity"]), strings.Compare(a.Fingerprint(), b.Fingerprint()))
+	})
 	return out
 }
 
-// targeted returns a with Target set from its scope, unless redactOverlap set it.
-func targeted(a domain.Alert) domain.Alert {
-	if a.Target != nil {
-		return a
+// scopeOverlap returns an overlap alert as the caller may see it. The nodes
+// the caller cannot count are reduced to "another org" or "a network you may not see", without a number or a
+// range. When the widest range is one of them, each range the caller can see
+// inside it is an alert of its own, since the shared one must stay hidden.
+func scopeOverlap(vis Visibility, a domain.Alert) []domain.Alert {
+	var seen []domain.OverlapNode
+	for _, n := range a.Scope.Nodes {
+		if countable(vis, n.Level, n.Path) {
+			seen = append(seen, n)
+		}
 	}
-	t := &domain.SilenceTarget{Node: a.Scope.Path.Block}
-	if a.Scope.Level == domain.LevelStage {
-		t.Node = a.Scope.Path.Stage
+	if len(seen) == 0 {
+		return nil
 	}
-	if a.Scope.Other != nil {
-		t.OtherNode = a.Scope.Other.Block
+	if len(seen) == len(a.Scope.Nodes) {
+		return []domain.Alert{withNodes(a)}
 	}
-	a.Target = t
-	return a
+	var out []domain.Alert
+	for i := 0; i < len(seen); {
+		j := i + 1
+		for j < len(seen) && seen[i].CIDR.Overlaps(seen[j].CIDR) {
+			j++
+		}
+		v := a.Regroup(seen[i:j:j])
+		v.Status = statusOf(v.Scope.Nodes)
+		out = append(out, withNodes(v))
+		i = j
+	}
+	return out
 }
 
-// redactOverlap returns a copy of an overlap alert that names only one
-// side; swap makes side B the named one. The evaluator's alert is shared
-// between requests, so its maps are copied, not changed.
-func redactOverlap(a domain.Alert, swap bool) domain.Alert {
-	labels := maps.Clone(a.Labels)
-	ann := maps.Clone(a.Annotations)
-	if swap {
-		labels["org"], labels["block"], labels["cidr"] = a.Scope.OtherOrg, a.Scope.OtherBlock, a.Scope.OtherCIDR
+// statusOf is the status of an alert reduced to nodes: silenced when every
+// overlap of all of them is.
+func statusOf(nodes []domain.OverlapNode) *domain.AlertStatus {
+	var ids []string
+	for _, n := range nodes {
+		if n.SilencedBy == nil {
+			return nil
+		}
+		ids = append(ids, n.SilencedBy...)
 	}
-	labels["other_org"] = anotherOrg
-	delete(labels, "other_block")
-	delete(labels, "other_cidr")
-	ann["summary"] = fmt.Sprintf("%s/%s (%s) overlaps a block in another org", labels["org"], labels["block"], labels["cidr"])
-	a.Labels, a.Annotations = labels, ann
-	if swap {
-		a.Scope = domain.AlertScope{Level: domain.LevelBlock, Path: *a.Scope.Other}
+	slices.Sort(ids)
+	return &domain.AlertStatus{SilencedBy: slices.Compact(ids)}
+}
+
+// withNodes fills in what the API adds to an overlap alert.
+func withNodes(a domain.Alert) domain.Alert {
+	nodes := a.Scope.Nodes
+	switch {
+	case a.Labels["alertname"] == domain.AlertSecondaryOverlap:
+		a.Target = &domain.SilenceTarget{Node: a.Scope.Path.Block, CIDR: a.Labels["cidr"]}
+	case len(nodes) == 2 && !a.Scope.Hidden:
+		a.Target = &domain.SilenceTarget{Node: nodes[0].ID, OtherNode: nodes[1].ID}
+	default:
+		a.Target = &domain.SilenceTarget{Node: nodes[0].ID}
 	}
-	a.Target = &domain.SilenceTarget{Node: a.Scope.Path.Block} // the hidden block stays hidden
+	a.NodesTotal = len(nodes)
+	for _, n := range nodes[:min(len(nodes), domain.MaxAlertNodes)] {
+		a.Nodes = append(a.Nodes, domain.AlertNode{Kind: n.Level, ID: n.ID, Org: n.Org, Name: n.Name, CIDR: n.CIDR.String()})
+	}
 	return a
 }

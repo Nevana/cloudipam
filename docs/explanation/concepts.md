@@ -40,11 +40,29 @@ move these checks into the application only.
 | Stage ⊆ block, subnetwork ⊆ stage | deferrable constraint trigger (`IP001`) | `422 CIDR_NOT_CONTAINED` |
 | Parent can't shrink away from children | constraint trigger (`IP002`) | `409 CIDR_WOULD_ORPHAN_CHILDREN` |
 | Secondary range ∩ own subnetwork primary = ∅ | constraint triggers on both tables (`IP003`) | `409 CIDR_OVERLAP` |
+| Secondary range ∩ other networks of the block = ∅, when `secondary_range_overlap` is `reject` | constraint triggers on both tables (`IP003`) | `409 CIDR_OVERLAP` |
 
 Creating a child under a parent locks the parent row. This serialises
 auto-allocation (`prefix_length` instead of `cidr`) under one parent, so two
 callers can never receive the same prefix. Every change is written to
 `ipam.audit_log` with the actor and request id (see [Audit model](audit-model.md)).
+
+### Secondary ranges and other subnetworks
+
+Most clouds refuse a subnetwork whose primary or secondary range overlaps
+another one in the same network. cloudipam does not know your networks, and one
+block can hold several that reuse the same pod range. So Global settings →
+*Secondary ranges* (`secondary_range_overlap`) decides what happens when a
+secondary range overlaps another subnetwork of its block, or a secondary range
+of one:
+
+- `warn` (default) allows it. The form and `POST /v1/validate/cidr` show a
+  warning, and the alert `IpamSecondaryRangeOverlap` fires.
+- `reject` refuses it with `409 CIDR_OVERLAP`, and auto-allocation of
+  subnetworks skips such ranges. Overlaps that exist already stay and keep their
+  alert.
+
+Different blocks are not compared with each other.
 
 ## Deletion protection
 
@@ -57,21 +75,21 @@ sets `deletion_protection`; Global settings → *Protect new blocks*
 
 ## Trash
 
-Deleting an org, block or stage keeps a copy of its subtree (rows and role
-bindings) in `ipam.trash` for *Keep deleted* days (`trash_retention_days`,
-default 30; 0 turns the trash off). `GET /v1/trash` lists what you could
-restore, `POST /v1/trash/{id}/restore` brings it back with the same ids,
-revisions and labels, and `DELETE /v1/trash/{id}` purges it now. Restoring
-needs the create permission on the parent. The leader purges old entries
-hourly.
+Deleting an org, block, stage or subnetwork keeps a copy of its subtree (rows
+and role bindings) in `ipam.trash` for *Keep deleted* days
+(`trash_retention_days`, default 30; 0 turns the trash off). `GET /v1/trash`
+lists what you could restore, `POST /v1/trash/{id}/restore` brings it back with
+the same ids, revisions and labels, and `DELETE /v1/trash/{id}` purges it now.
+Restoring needs the create permission on the parent. The leader purges old
+entries hourly.
 
 Trashed nodes are gone from every read, list and export, and no longer take
 part in overlap checks. A restore therefore fails with `409 CIDR_OVERLAP` when
 the range has been allocated again, and with `409 IN_USE` while its parent is
 still deleted. Bindings of users, groups or roles deleted meanwhile are
-dropped. Subnetworks and secondary ranges deleted on their own are not
-trashed. The restore is audited as creates; a purge is not audited separately.
-In the UI: Activity → *Trash*.
+dropped. Secondary ranges deleted on their own are not trashed. The restore is
+audited as creates; a purge is not audited separately. In the UI: Activity →
+*Trash*.
 
 ## Allocation
 
@@ -81,6 +99,25 @@ in the CIDR field does the same. `GET
 /v1/blocks/{id}/next-available?prefix_length=20&count=3` lists free prefixes
 without allocating, and `POST /v1/validate/cidr` is a dry run with exactly the
 rules of a write.
+
+### Wait before a range is reused
+
+The range of a deleted subnetwork is free at once, and auto-allocation often
+takes it next. Old firewall rules, routes and DNS records then point at the
+wrong network. Set Global settings → *Reuse after* (`reuse_delay_days`, 0 to 365,
+default 0) to let such a range wait:
+
+- Auto-allocation and `next-available` skip it until that many days after the
+  delete. The delay also covers subnetworks deleted before you set it, and it
+  does not depend on the trash.
+- You can still ask for the range with an explicit `cidr`. The form and the dry
+  run say that it was in use until recently.
+- Capacity counts it as available. `capacity.waiting` of the stage lists the
+  waiting ranges, and the allocation bar marks them.
+- When only waiting ranges are left, `409 CAPACITY_EXHAUSTED` says how many
+  addresses wait and when the size fits again.
+
+Moving or shrinking a subnetwork and deleting a stage or block start no delay.
 
 ## Optimistic concurrency
 

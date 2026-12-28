@@ -30,6 +30,13 @@ var errRollback = errors.New("import rolled back")
 // resources are matched by path and skipped unless opt.Update is set;
 // nothing is ever deleted. Bindings only add members.
 func (s *Service) Import(ctx context.Context, format string, items []transfer.Item, opt domain.ImportOptions) (*domain.ImportResult, error) {
+	return s.importItems(ctx, format, items, opt, func() {}, nil)
+}
+
+// importItems calls onItem after each item, and commit (unless it is nil) in
+// the import's transaction right before it commits.
+func (s *Service) importItems(ctx context.Context, format string, items []transfer.Item, opt domain.ImportOptions,
+	onItem func(), commit func(*postgres.Repo, *domain.ImportResult) error) (*domain.ImportResult, error) {
 	if _, err := s.authz.Visibility(ctx); err != nil {
 		return nil, err
 	}
@@ -56,6 +63,7 @@ func (s *Service) Import(ctx context.Context, format string, items []transfer.It
 				return err
 			}
 			res.Items[i] = out
+			onItem()
 		}
 		for _, it := range res.Items {
 			res.Summary[it.Action]++
@@ -63,12 +71,15 @@ func (s *Service) Import(ctx context.Context, format string, items []transfer.It
 		if opt.DryRun || res.Summary[domain.ImportError] > 0 {
 			return errRollback
 		}
+		res.Applied = true
+		if commit != nil {
+			return commit(r, res)
+		}
 		return nil
 	})
 	if err != nil && !errors.Is(err, errRollback) {
 		return nil, err
 	}
-	res.Applied = err == nil
 	if res.Applied {
 		for _, it := range res.Items {
 			if it.Kind != transfer.LevelBinding && (it.Action == domain.ImportCreate || it.Action == domain.ImportUpdate) {
@@ -222,14 +233,15 @@ func (run *importRun) create(ctx context.Context, r *postgres.Repo, it transfer.
 	switch it.Level {
 	case domain.LevelOrg:
 		o, err := s.createOrg(ctx, r, domain.OrgCreate{Name: it.Name(), DisplayName: deref(it.DisplayName),
-			Hyperscaler: deref(it.Hyperscaler), Description: deref(it.Description), Labels: it.Labels})
+			Hyperscaler: deref(it.Hyperscaler), Description: deref(it.Description), Labels: it.Labels,
+			DeletionProtection: it.DeletionProtection != nil && *it.DeletionProtection})
 		if err != nil {
 			return "", "", err
 		}
 		return o.ID, "", nil
 	case domain.LevelBlock:
 		b, err := s.createBlock(ctx, r, parentID, domain.BlockCreate{Name: it.Name(), CIDR: deref(it.CIDR),
-			Description: deref(it.Description), Labels: it.Labels})
+			Description: deref(it.Description), Labels: it.Labels, DeletionProtection: it.DeletionProtection})
 		if err != nil {
 			return "", "", err
 		}
@@ -240,7 +252,8 @@ func (run *importRun) create(ctx context.Context, r *postgres.Repo, it transfer.
 			typ = *it.Type
 		}
 		st, err := s.createStage(ctx, r, parentID, domain.StageCreate{Name: it.Name(), StageType: typ, CIDR: deref(it.CIDR),
-			PrefixLength: it.PrefixLength, Description: deref(it.Description), Labels: it.Labels})
+			PrefixLength: it.PrefixLength, Description: deref(it.Description), Labels: it.Labels,
+			DeletionProtection: it.DeletionProtection != nil && *it.DeletionProtection})
 		if err != nil {
 			return "", "", err
 		}
@@ -281,6 +294,7 @@ func (run *importRun) existing(ctx context.Context, it transfer.Item, n *importN
 		d.str("hyperscaler", it.Hyperscaler, cur.Hyperscaler, &in.Hyperscaler)
 		d.str("description", it.Description, cur.Description, &in.Description)
 		d.labels(it.Labels, cur.Labels, &in.Labels)
+		d.protection(it.DeletionProtection, cur.DeletionProtection, &in.DeletionProtection)
 		apply = func(sp *postgres.Repo) (string, error) {
 			_, err := s.updateOrg(ctx, sp, n.id, 0, in)
 			return "", err
@@ -295,6 +309,7 @@ func (run *importRun) existing(ctx context.Context, it transfer.Item, n *importN
 		d.cidr(it.CIDR, cur.CIDR, &in.CIDR)
 		d.str("description", it.Description, cur.Description, &in.Description)
 		d.labels(it.Labels, cur.Labels, &in.Labels)
+		d.protection(it.DeletionProtection, cur.DeletionProtection, &in.DeletionProtection)
 		apply = func(sp *postgres.Repo) (string, error) {
 			b, err := s.updateBlock(ctx, sp, n.id, 0, in)
 			if err != nil {
@@ -313,6 +328,7 @@ func (run *importRun) existing(ctx context.Context, it transfer.Item, n *importN
 		d.cidr(it.CIDR, cur.CIDR, &in.CIDR)
 		d.str("description", it.Description, cur.Description, &in.Description)
 		d.labels(it.Labels, cur.Labels, &in.Labels)
+		d.protection(it.DeletionProtection, cur.DeletionProtection, &in.DeletionProtection)
 		apply = func(sp *postgres.Repo) (string, error) {
 			st, err := s.updateStage(ctx, sp, n.id, 0, in)
 			if err != nil {
@@ -371,6 +387,11 @@ func (run *importRun) existing(ctx context.Context, it transfer.Item, n *importN
 	if err := s.authz.RequirePath(ctx, domain.PermsFor[it.Level].Update, it.Level, n.path); err != nil {
 		return fail(err)
 	}
+	if slices.Contains(d.fields, "deletion_protection") { // as in PATCH: for those who may delete the node
+		if err := s.authz.RequirePath(ctx, domain.PermsFor[it.Level].Delete, it.Level, n.path); err != nil {
+			return fail(err)
+		}
+	}
 	var cidr string
 	if err := r.Savepoint(ctx, func(sp *postgres.Repo) (err error) {
 		cidr, err = apply(sp)
@@ -403,6 +424,13 @@ func (d *diff) cidr(want *string, have netip.Prefix, dst *domain.Optional[string
 	if p, err := netip.ParsePrefix(*want); err != nil || p != have {
 		d.fields = append(d.fields, "cidr")
 		*dst = domain.Optional[string]{Set: true, Value: *want}
+	}
+}
+
+func (d *diff) protection(want *bool, have bool, dst *domain.Optional[bool]) {
+	if want != nil && *want != have {
+		d.fields = append(d.fields, "deletion_protection")
+		*dst = domain.Optional[bool]{Set: true, Value: *want}
 	}
 }
 
@@ -590,7 +618,7 @@ func (s *Service) Export(ctx context.Context, level domain.Level, id string, inc
 			continue
 		}
 		x := &transfer.Org{Name: o.Name, DisplayName: nonEmpty(o.DisplayName), Hyperscaler: nonEmpty(o.Hyperscaler),
-			Description: nonEmpty(o.Description), Labels: nonEmptyLabels(o.Labels), IAM: iam(domain.LevelOrg, o.ID, p)}
+			Description: nonEmpty(o.Description), DeletionProtection: &o.DeletionProtection, Labels: nonEmptyLabels(o.Labels), IAM: iam(domain.LevelOrg, o.ID, p)}
 		doc.Orgs = append(doc.Orgs, x)
 		orgs[o.ID], paths[o.ID] = x, p
 	}
@@ -600,7 +628,7 @@ func (s *Service) Export(ctx context.Context, level domain.Level, id string, inc
 		if !ok || !keep(domain.LevelBlock, p) {
 			continue
 		}
-		x := &transfer.Block{Name: b.Name, CIDR: nonEmpty(b.CIDR.String()), Description: nonEmpty(b.Description),
+		x := &transfer.Block{Name: b.Name, CIDR: nonEmpty(b.CIDR.String()), Description: nonEmpty(b.Description), DeletionProtection: &b.DeletionProtection,
 			Labels: nonEmptyLabels(b.Labels), IAM: iam(domain.LevelBlock, b.ID, p)}
 		parent.Blocks = append(parent.Blocks, x)
 		blocks[b.ID], paths[b.ID] = x, p
@@ -611,7 +639,7 @@ func (s *Service) Export(ctx context.Context, level domain.Level, id string, inc
 		if !ok || !keep(domain.LevelStage, p) {
 			continue
 		}
-		x := &transfer.Stage{Name: st.Name, StageType: st.StageType, CIDR: nonEmpty(st.CIDR.String()), Description: nonEmpty(st.Description),
+		x := &transfer.Stage{Name: st.Name, StageType: st.StageType, CIDR: nonEmpty(st.CIDR.String()), Description: nonEmpty(st.Description), DeletionProtection: &st.DeletionProtection,
 			Labels: nonEmptyLabels(st.Labels), IAM: iam(domain.LevelStage, st.ID, p)}
 		parent.Stages = append(parent.Stages, x)
 		stages[st.ID], paths[st.ID] = x, p

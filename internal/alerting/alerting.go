@@ -9,8 +9,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"maps"
 	"math/big"
 	"net/http"
+	"net/netip"
 	"slices"
 	"strings"
 	"sync"
@@ -39,10 +41,10 @@ type Evaluator struct {
 	current *domain.EvaluationResult // replaced whole, never changed in place
 }
 
-// EventRecorder stores alert transitions (op ALERT_FIRING or ALERT_RESOLVED)
-// in the audit log, which webhooks and the log export read.
+// EventRecorder stores the alert transitions of one evaluation in the audit
+// log, which webhooks and the log export read: all of them or none.
 type EventRecorder interface {
-	RecordAlertEvent(ctx context.Context, op string, a domain.Alert) error
+	RecordAlertEvents(ctx context.Context, events []domain.AlertEvent) error
 }
 
 // SetEvents makes the evaluator record every alert that starts or ends. Call
@@ -138,7 +140,9 @@ func (e *Evaluator) evaluate(ctx context.Context) time.Duration {
 		before[a.Fingerprint()] = was{a.StartsAt, a.Status != nil}
 	}
 	alerts := e.alertsFor(in, settings)
-	silence(alerts, in.Silences)
+	for i := range alerts {
+		alerts[i].Silence(in.Silences)
+	}
 	next := make(map[string]bool, len(alerts))
 	var firing, silenced, unsilenced []domain.Alert
 	for i := range alerts {
@@ -188,7 +192,7 @@ func (e *Evaluator) evaluate(ctx context.Context) time.Duration {
 	res.Version++
 	res.EvaluatedAt = start
 	res.Interval = interval
-	res.Rows, res.Overlaps, res.Alerts = in.Rows, in.CrossOrg, alerts
+	res.Rows, res.Alerts = in.Rows, alerts
 	e.mu.Lock()
 	e.current = &res
 	e.mu.Unlock()
@@ -207,20 +211,20 @@ func (e *Evaluator) evaluate(ctx context.Context) time.Duration {
 }
 
 // record writes the alert transitions to the audit log.
-// shortcut: events written before a failure are written again on retry, so a
-// receiver may see one twice (webhook ids tell them apart); fix with one transaction.
 func (e *Evaluator) record(ctx context.Context, byOp map[string][]domain.Alert) error {
 	if e.events == nil {
 		return nil
 	}
-	for op, alerts := range byOp {
-		for _, a := range alerts {
-			if err := e.events.RecordAlertEvent(ctx, op, a); err != nil {
-				return err
-			}
+	var events []domain.AlertEvent
+	for _, op := range slices.Sorted(maps.Keys(byOp)) {
+		for _, a := range byOp[op] {
+			events = append(events, domain.AlertEvent{Op: op, Alert: a})
 		}
 	}
-	return nil
+	if len(events) == 0 {
+		return nil
+	}
+	return e.events.RecordAlertEvents(ctx, events)
 }
 
 // recordFailure publishes a copy of the current result with the error set;
@@ -276,21 +280,29 @@ func (e *Evaluator) alertsFor(snap *domain.EvaluationInput, s *domain.Settings) 
 			Scope: domain.AlertScope{Level: row.Level, Path: row.Path},
 		})
 	}
-	for _, o := range snap.CrossOrg {
-		out = append(out, domain.Alert{
-			Labels: map[string]string{
-				"alertname": "IpamCrossOrgOverlap", "severity": "warning", "service": "cloudipam",
-				"org": o.OrgA, "block": o.BlockA, "cidr": o.CIDRA,
-				"other_org": o.OrgB, "other_block": o.BlockB, "other_cidr": o.CIDRB,
-			},
-			Annotations: map[string]string{
-				"summary": fmt.Sprintf("%s/%s (%s) overlaps %s/%s (%s)", o.OrgA, o.BlockA, o.CIDRA, o.OrgB, o.BlockB, o.CIDRB),
-				"description": "Blocks in different orgs may overlap, but traffic between these orgs " +
-					"cannot be routed without NAT.",
-			},
-			Scope: domain.AlertScope{Level: domain.LevelBlock, Path: o.PathA, Other: &o.PathB,
-				OtherOrg: o.OrgB, OtherBlock: o.BlockB, OtherCIDR: o.CIDRB},
-		})
+	accepted := acceptedRanges(s)
+	for _, g := range domain.GroupOverlaps(domain.WithoutAccepted(snap.SharedBlocks, accepted)) {
+		out = append(out, domain.CrossOrgOverlapAlert(g, false))
+	}
+	byBlock := map[string][]domain.OverlapNode{}
+	for _, n := range domain.WithoutAccepted(snap.SecondaryNodes, accepted) {
+		byBlock[n.Path.Block] = append(byBlock[n.Path.Block], n)
+	}
+	for _, nodes := range byBlock {
+		for _, g := range domain.GroupOverlaps(nodes) {
+			out = append(out, domain.SecondaryOverlapAlert(g, false))
+		}
+	}
+	return out
+}
+
+// acceptedRanges parses accepted_overlap_ranges, which are validated when saved.
+func acceptedRanges(s *domain.Settings) []netip.Prefix {
+	var out []netip.Prefix
+	for _, r := range s.AcceptedOverlapRanges {
+		if p, err := netip.ParsePrefix(r); err == nil {
+			out = append(out, p)
+		}
 	}
 	return out
 }
@@ -347,21 +359,6 @@ func (e *Evaluator) updateGauges(snap *domain.EvaluationInput) {
 	for k, v := range snap.SubnetAllocated {
 		f, _ := new(big.Float).SetInt(v).Float64()
 		e.metrics.AllocatedAddresses.WithLabelValues(k[0], k[1], string(domain.LevelSubnetwork), blockFamily[k]).Set(f)
-	}
-}
-
-// silence marks each alert that an active silence hides.
-func silence(alerts []domain.Alert, rules []domain.SilenceRule) {
-	for i := range alerts {
-		var ids []string
-		for _, r := range rules {
-			if r.Matches(alerts[i]) {
-				ids = append(ids, r.ID)
-			}
-		}
-		if ids != nil {
-			alerts[i].Status = &domain.AlertStatus{SilencedBy: ids}
-		}
 	}
 }
 

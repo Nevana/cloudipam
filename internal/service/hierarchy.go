@@ -261,11 +261,11 @@ func (s *Service) createBlock(ctx context.Context, r *postgres.Repo, orgID strin
 	if err := r.Lock(ctx, domain.LevelOrg, orgID); err != nil {
 		return nil, err
 	}
-	org, err := r.GetOrg(ctx, orgID)
+	t, err := targetBelow(ctx, r, domain.LevelOrg, orgID)
 	if err != nil {
 		return nil, err
 	}
-	p, err := s.resolveExplicit(ctx, r, blockTarget(org), in.CIDR, "")
+	p, err := s.resolveExplicit(ctx, r, t, in.CIDR, "")
 	if err != nil {
 		return nil, err
 	}
@@ -328,11 +328,11 @@ func (s *Service) updateBlock(ctx context.Context, r *postgres.Repo, id string, 
 		return nil, err
 	}
 	if in.CIDR.Set {
-		org, err := r.GetOrg(ctx, cur.OrgID)
+		t, err := targetBelow(ctx, r, domain.LevelOrg, cur.OrgID)
 		if err != nil {
 			return nil, err
 		}
-		if cur.CIDR, err = s.resolveExplicit(ctx, r, blockTarget(org), in.CIDR.Value, id); err != nil {
+		if cur.CIDR, err = s.resolveExplicit(ctx, r, t, in.CIDR.Value, id); err != nil {
 			return nil, err
 		}
 	}
@@ -435,11 +435,11 @@ func (s *Service) createStage(ctx context.Context, r *postgres.Repo, blockID str
 	if err := r.Lock(ctx, domain.LevelBlock, blockID); err != nil {
 		return nil, err
 	}
-	block, err := r.GetBlock(ctx, blockID)
+	t, err := targetBelow(ctx, r, domain.LevelBlock, blockID)
 	if err != nil {
 		return nil, err
 	}
-	p, err := s.resolve(ctx, r, stageTarget(block), in.CIDR, in.PrefixLength)
+	p, err := s.resolve(ctx, r, t, in.CIDR, in.PrefixLength)
 	if err != nil {
 		return nil, err
 	}
@@ -505,11 +505,11 @@ func (s *Service) updateStage(ctx context.Context, r *postgres.Repo, id string, 
 		return nil, err
 	}
 	if in.CIDR.Set {
-		block, err := r.GetBlock(ctx, cur.BlockID)
+		t, err := targetBelow(ctx, r, domain.LevelBlock, cur.BlockID)
 		if err != nil {
 			return nil, err
 		}
-		if cur.CIDR, err = s.resolveExplicit(ctx, r, stageTarget(block), in.CIDR.Value, id); err != nil {
+		if cur.CIDR, err = s.resolveExplicit(ctx, r, t, in.CIDR.Value, id); err != nil {
 			return nil, err
 		}
 	}
@@ -593,11 +593,11 @@ func (s *Service) createSubnetwork(ctx context.Context, r *postgres.Repo, stageI
 	if err := r.Lock(ctx, domain.LevelStage, stageID); err != nil {
 		return nil, err
 	}
-	stage, err := r.GetStage(ctx, stageID)
+	t, err := targetBelow(ctx, r, domain.LevelStage, stageID)
 	if err != nil {
 		return nil, err
 	}
-	p, err := s.resolve(ctx, r, subnetworkTarget(stage), in.CIDR, in.PrefixLength)
+	p, err := s.resolve(ctx, r, t, in.CIDR, in.PrefixLength)
 	if err != nil {
 		return nil, err
 	}
@@ -656,11 +656,11 @@ func (s *Service) updateSubnetwork(ctx context.Context, r *postgres.Repo, id str
 		return nil, err
 	}
 	if in.CIDR.Set {
-		stage, err := r.GetStage(ctx, cur.StageID)
+		t, err := targetBelow(ctx, r, domain.LevelStage, cur.StageID)
 		if err != nil {
 			return nil, err
 		}
-		if cur.CIDR, err = s.resolveExplicit(ctx, r, subnetworkTarget(stage), in.CIDR.Value, id); err != nil {
+		if cur.CIDR, err = s.resolveExplicit(ctx, r, t, in.CIDR.Value, id); err != nil {
 			return nil, err
 		}
 	}
@@ -747,11 +747,11 @@ func (s *Service) createSecondaryRange(ctx context.Context, r *postgres.Repo, su
 	if err := r.Lock(ctx, domain.LevelSubnetwork, subnetworkID); err != nil {
 		return nil, err
 	}
-	subnet, err := r.GetSubnetwork(ctx, subnetworkID)
+	t, err := targetBelow(ctx, r, domain.LevelSubnetwork, subnetworkID)
 	if err != nil {
 		return nil, err
 	}
-	p, err := s.resolveExplicit(ctx, r, secondaryTarget(subnet), in.CIDR, "")
+	p, err := s.resolveExplicit(ctx, r, t, in.CIDR, "")
 	if err != nil {
 		return nil, err
 	}
@@ -804,11 +804,11 @@ func (s *Service) updateSecondaryRange(ctx context.Context, r *postgres.Repo, id
 		return nil, err
 	}
 	if in.CIDR.Set {
-		subnet, err := r.GetSubnetwork(ctx, cur.SubnetworkID)
+		t, err := targetBelow(ctx, r, domain.LevelSubnetwork, cur.SubnetworkID)
 		if err != nil {
 			return nil, err
 		}
-		if cur.CIDR, err = s.resolveExplicit(ctx, r, secondaryTarget(subnet), in.CIDR.Value, id); err != nil {
+		if cur.CIDR, err = s.resolveExplicit(ctx, r, t, in.CIDR.Value, id); err != nil {
 			return nil, err
 		}
 	}

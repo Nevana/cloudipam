@@ -120,14 +120,14 @@ func parseDocument(format string, data []byte) ([]Item, error) {
 // csvColumns are the columns in the order exports write them. An import may
 // use any subset in any order, as long as kind and name are present.
 var csvColumns = []string{"kind", "parent", "name", "cidr", "prefix_length", "type", "region", "cloud_ref",
-	"display_name", "hyperscaler", "description", "labels", "members"}
+	"display_name", "hyperscaler", "description", "labels", "deletion_protection", "members"}
 
 // csvAllowed lists, per kind, the columns that may hold a value besides
 // kind, parent and name.
 var csvAllowed = map[domain.Level][]string{
-	domain.LevelOrg:            {"display_name", "hyperscaler", "description", "labels"},
-	domain.LevelBlock:          {"cidr", "description", "labels"},
-	domain.LevelStage:          {"cidr", "prefix_length", "type", "description", "labels"},
+	domain.LevelOrg:            {"display_name", "hyperscaler", "description", "labels", "deletion_protection"},
+	domain.LevelBlock:          {"cidr", "description", "labels", "deletion_protection"},
+	domain.LevelStage:          {"cidr", "prefix_length", "type", "description", "labels", "deletion_protection"},
 	domain.LevelSubnetwork:     {"cidr", "prefix_length", "type", "region", "cloud_ref", "description", "labels"},
 	domain.LevelSecondaryRange: {"cidr", "type", "description", "labels"},
 	LevelBinding:               {"members"},
@@ -287,6 +287,13 @@ func csvItem(line int, cell func(string) string) (Item, error) {
 		}
 		it.PrefixLength = &n
 	}
+	if v := cell("deletion_protection"); v != "" {
+		on, err := strconv.ParseBool(strings.ToLower(v))
+		if err != nil {
+			return Item{}, fmt.Errorf("deletion_protection %q must be true or false", v)
+		}
+		it.DeletionProtection = &on
+	}
 	if v := cell("labels"); v != "" {
 		it.Labels = domain.Labels{}
 		for _, kv := range strings.Split(v, ";") {
@@ -361,6 +368,9 @@ func encodeCSV(items []Item) ([]byte, error) {
 		}
 		if it.PrefixLength != nil {
 			v["prefix_length"] = strconv.Itoa(*it.PrefixLength)
+		}
+		if it.DeletionProtection != nil {
+			v["deletion_protection"] = strconv.FormatBool(*it.DeletionProtection)
 		}
 		v["labels"] = FormatLabels(it.Labels)
 		row := make([]string, len(cols))

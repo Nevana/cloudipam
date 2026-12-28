@@ -248,3 +248,25 @@ func TestSettingsClientView(t *testing.T) {
 		}
 	}
 }
+
+func TestFreeWaiting(t *testing.T) {
+	day := func(d int) time.Time { return time.Date(2027, 1, d, 0, 0, 0, 0, time.UTC) }
+	p := netip.MustParsePrefix
+	got := FreeWaiting(p("10.0.0.0/24"), []netip.Prefix{p("10.0.0.0/27")}, []WaitingRange{
+		{CIDR: p("10.0.0.0/26"), Until: day(5)}, {CIDR: p("10.0.0.32/28"), Until: day(9)}, // deleted twice, the inner part later
+		{CIDR: p("10.0.0.128/26"), Until: day(7)}, {CIDR: p("10.0.1.0/24"), Until: day(7)}, // the last one is outside
+	})
+	var s []string
+	for _, w := range got {
+		s = append(s, w.CIDR.String()+"@"+w.Until.Format("02"))
+	}
+	if want := "10.0.0.32/28@09 10.0.0.48/28@05 10.0.0.128/26@07"; strings.Join(s, " ") != want {
+		t.Errorf("waiting = %v, want %s", s, want)
+	}
+	if w := NewWaiting(got); w.Addresses != "96" {
+		t.Errorf("addresses = %s, want 96", w.Addresses)
+	}
+	if NewWaiting(nil) != nil {
+		t.Error("nothing waits, want nil")
+	}
+}

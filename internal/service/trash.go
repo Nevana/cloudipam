@@ -15,31 +15,53 @@ func (s *Service) restorePerm(ctx context.Context, e *domain.TrashEntry) error {
 		return s.authz.Require(ctx, domain.PermsFor[domain.LevelOrg].Create, domain.LevelRoot, "")
 	case "block":
 		return s.authz.Require(ctx, domain.PermsFor[domain.LevelBlock].Create, domain.LevelOrg, *e.ParentID)
-	default:
+	case "stage":
 		return s.authz.Require(ctx, domain.PermsFor[domain.LevelStage].Create, domain.LevelBlock, *e.ParentID)
+	default:
+		return s.authz.Require(ctx, domain.PermsFor[domain.LevelSubnetwork].Create, domain.LevelStage, *e.ParentID)
 	}
 }
 
-// ListTrash returns the deleted subtrees the caller could restore.
+const (
+	trashListed = 500    // entries ListTrash returns at most
+	trashRead   = 20_000 // entries it looks at for a caller who may see few
+)
+
+// ListTrash returns the newest deleted subtrees the caller could restore.
 func (s *Service) ListTrash(ctx context.Context) ([]*domain.TrashEntry, error) {
-	all, err := s.store.Read().ListTrash(ctx)
-	if err != nil {
-		return nil, err
-	}
 	vis, err := s.authz.Visibility(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if vis.SuperAdmin() {
-		return all, nil
-	}
 	out := []*domain.TrashEntry{}
-	for _, e := range all {
-		if s.restorePerm(ctx, e) == nil {
-			out = append(out, e)
+	allowed := map[string]bool{} // by kind and parent: many subnetworks share a stage
+	for offset := 0; offset < trashRead; offset += trashListed {
+		page, err := s.store.Read().ListTrash(ctx, trashListed, offset)
+		if err != nil {
+			return nil, err
+		}
+		if vis.SuperAdmin() {
+			return page, nil
+		}
+		for _, e := range page {
+			key := e.Kind
+			if e.ParentID != nil {
+				key += *e.ParentID
+			}
+			ok, known := allowed[key]
+			if !known {
+				ok = s.restorePerm(ctx, e) == nil
+				allowed[key] = ok
+			}
+			if ok {
+				out = append(out, e)
+			}
+		}
+		if len(page) < trashListed || len(out) >= trashListed {
+			break
 		}
 	}
-	return out, nil
+	return out[:min(len(out), trashListed)], nil
 }
 
 // RestoreTrash brings a deleted subtree back with its ids, revisions and labels.

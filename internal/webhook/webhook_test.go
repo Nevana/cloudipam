@@ -282,3 +282,28 @@ func TestMailOfAnAlert(t *testing.T) {
 		t.Errorf("mail off = %v", err)
 	}
 }
+
+func TestDigestMail(t *testing.T) {
+	alert := func(action, summary string) Event {
+		e := auditEvent(action, "alert")
+		e.After = json.RawMessage(`{"labels":{"alertname":"IpamCapacityWarning"},"annotations":{"summary":"` + summary + `"}}`)
+		ev, _ := EventOf(e)
+		return ev
+	}
+	events := []Event{alert("alert_firing", "core is 90% full"), alert("alert_resolved", "edge is 85% full"), alert("alert_firing", "dmz is 81% full")}
+	m := DigestMail(events, []string{"ops@example.com"})
+	if m.Subject != "[cloudipam] 3 events: 2 alert.firing, 1 alert.resolved" ||
+		!strings.Contains(m.Text, "core is 90% full\n") || !strings.Contains(m.Text, "Resolved: edge is 85% full\n") {
+		t.Errorf("digest = %+v", m)
+	}
+	if one := DigestMail(events[:1], m.To); one.Subject != "[cloudipam] core is 90% full" {
+		t.Errorf("a digest of one event = %q, want the plain mail", one.Subject)
+	}
+	var many []Event
+	for range 130 {
+		many = append(many, events[0])
+	}
+	if m := DigestMail(many, m.To); !strings.Contains(m.Text, "and 30 more.") || strings.Count(m.Text, "core is") != 100 {
+		t.Errorf("long digest: %q", m.Text)
+	}
+}

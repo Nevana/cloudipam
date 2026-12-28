@@ -24,10 +24,9 @@ const Version = 1
 // LevelBinding marks an Item that grants a role on the node at its path.
 const LevelBinding domain.Level = "binding"
 
-// MaxItems bounds the size of one import so that it finishes inside the 30 s
-// write timeout: measured 9 s for 1000 resources that allocate by
-// prefix_length, 25 s for 2000 and 98 s for 5000 (it grows faster than linearly).
-const MaxItems = 1000
+// MaxItems bounds one import, which is a single transaction: 100,000 resources
+// take a few minutes, and their locks are held as long.
+const MaxItems = 100_000
 
 // ─── Document (YAML and JSON) ───────────────────────────────────────────────
 
@@ -46,38 +45,41 @@ type Binding struct {
 }
 
 type Org struct {
-	Name        string        `json:"name" yaml:"name"`
-	DisplayName *string       `json:"display_name,omitempty" yaml:"display_name,omitempty"`
-	Hyperscaler *string       `json:"hyperscaler,omitempty" yaml:"hyperscaler,omitempty"`
-	Description *string       `json:"description,omitempty" yaml:"description,omitempty"`
-	Labels      domain.Labels `json:"labels,omitempty" yaml:"labels,omitempty"`
-	IAM         []*Binding    `json:"iam,omitempty" yaml:"iam,omitempty"`
-	Blocks      []*Block      `json:"blocks,omitempty" yaml:"blocks,omitempty"`
-	line        int
+	Name               string        `json:"name" yaml:"name"`
+	DisplayName        *string       `json:"display_name,omitempty" yaml:"display_name,omitempty"`
+	Hyperscaler        *string       `json:"hyperscaler,omitempty" yaml:"hyperscaler,omitempty"`
+	Description        *string       `json:"description,omitempty" yaml:"description,omitempty"`
+	DeletionProtection *bool         `json:"deletion_protection,omitempty" yaml:"deletion_protection,omitempty"`
+	Labels             domain.Labels `json:"labels,omitempty" yaml:"labels,omitempty"`
+	IAM                []*Binding    `json:"iam,omitempty" yaml:"iam,omitempty"`
+	Blocks             []*Block      `json:"blocks,omitempty" yaml:"blocks,omitempty"`
+	line               int
 }
 
 type Block struct {
-	Name        string        `json:"name" yaml:"name"`
-	CIDR        *string       `json:"cidr,omitempty" yaml:"cidr,omitempty"`
-	Description *string       `json:"description,omitempty" yaml:"description,omitempty"`
-	Labels      domain.Labels `json:"labels,omitempty" yaml:"labels,omitempty"`
-	IAM         []*Binding    `json:"iam,omitempty" yaml:"iam,omitempty"`
-	Stages      []*Stage      `json:"stages,omitempty" yaml:"stages,omitempty"`
-	line        int
+	Name               string        `json:"name" yaml:"name"`
+	CIDR               *string       `json:"cidr,omitempty" yaml:"cidr,omitempty"`
+	Description        *string       `json:"description,omitempty" yaml:"description,omitempty"`
+	DeletionProtection *bool         `json:"deletion_protection,omitempty" yaml:"deletion_protection,omitempty"`
+	Labels             domain.Labels `json:"labels,omitempty" yaml:"labels,omitempty"`
+	IAM                []*Binding    `json:"iam,omitempty" yaml:"iam,omitempty"`
+	Stages             []*Stage      `json:"stages,omitempty" yaml:"stages,omitempty"`
+	line               int
 }
 
 // Stage: name defaults to stage_type, and stage_type to name, so files from
 // before stages had names still import.
 type Stage struct {
-	Name         string        `json:"name,omitempty" yaml:"name,omitempty"`
-	StageType    string        `json:"stage_type,omitempty" yaml:"stage_type,omitempty"`
-	CIDR         *string       `json:"cidr,omitempty" yaml:"cidr,omitempty"`
-	PrefixLength *int          `json:"prefix_length,omitempty" yaml:"prefix_length,omitempty"`
-	Description  *string       `json:"description,omitempty" yaml:"description,omitempty"`
-	Labels       domain.Labels `json:"labels,omitempty" yaml:"labels,omitempty"`
-	IAM          []*Binding    `json:"iam,omitempty" yaml:"iam,omitempty"`
-	Subnetworks  []*Subnetwork `json:"subnetworks,omitempty" yaml:"subnetworks,omitempty"`
-	line         int
+	Name               string        `json:"name,omitempty" yaml:"name,omitempty"`
+	StageType          string        `json:"stage_type,omitempty" yaml:"stage_type,omitempty"`
+	CIDR               *string       `json:"cidr,omitempty" yaml:"cidr,omitempty"`
+	PrefixLength       *int          `json:"prefix_length,omitempty" yaml:"prefix_length,omitempty"`
+	Description        *string       `json:"description,omitempty" yaml:"description,omitempty"`
+	DeletionProtection *bool         `json:"deletion_protection,omitempty" yaml:"deletion_protection,omitempty"`
+	Labels             domain.Labels `json:"labels,omitempty" yaml:"labels,omitempty"`
+	IAM                []*Binding    `json:"iam,omitempty" yaml:"iam,omitempty"`
+	Subnetworks        []*Subnetwork `json:"subnetworks,omitempty" yaml:"subnetworks,omitempty"`
+	line               int
 }
 
 type Subnetwork struct {
@@ -173,6 +175,7 @@ type Item struct {
 	DisplayName, Hyperscaler, Description *string
 	CIDR, Type, Region, CloudRef          *string // Type: stage type, subnet_type or secondary range kind
 	PrefixLength                          *int
+	DeletionProtection                    *bool // orgs, blocks and stages
 	Labels                                domain.Labels
 
 	Role    string   // bindings only
@@ -200,12 +203,12 @@ func (d *Document) Items() []Item {
 	for _, o := range d.Orgs {
 		op := []string{o.Name}
 		out = append(out, Item{Line: o.line, Level: domain.LevelOrg, Path: op, DisplayName: o.DisplayName,
-			Hyperscaler: o.Hyperscaler, Description: o.Description, Labels: o.Labels})
+			Hyperscaler: o.Hyperscaler, Description: o.Description, DeletionProtection: o.DeletionProtection, Labels: o.Labels})
 		bind(op, o.IAM)
 		for _, b := range o.Blocks {
 			bp := sub(op, b.Name)
 			out = append(out, Item{Line: b.line, Level: domain.LevelBlock, Path: bp, CIDR: b.CIDR,
-				Description: b.Description, Labels: b.Labels})
+				Description: b.Description, DeletionProtection: b.DeletionProtection, Labels: b.Labels})
 			bind(bp, b.IAM)
 			for _, s := range b.Stages {
 				// Without a name the type is the name, which is also the default
@@ -216,7 +219,7 @@ func (d *Document) Items() []Item {
 				}
 				sp := sub(bp, name)
 				out = append(out, Item{Line: s.line, Level: domain.LevelStage, Path: sp, CIDR: s.CIDR, Type: typ,
-					PrefixLength: s.PrefixLength, Description: s.Description, Labels: s.Labels})
+					PrefixLength: s.PrefixLength, Description: s.Description, DeletionProtection: s.DeletionProtection, Labels: s.Labels})
 				bind(sp, s.IAM)
 				for _, n := range s.Subnetworks {
 					np := sub(sp, n.Name)

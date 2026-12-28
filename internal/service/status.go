@@ -95,9 +95,9 @@ func buildStatus(vis Visibility, res *domain.EvaluationResult, now time.Time, or
 
 	items := scopeAlerts(vis, res.Alerts, "")
 	if org != "" {
-		items = slices.DeleteFunc(items, func(a domain.Alert) bool { return !alertInOrg(vis, a, org) })
+		items = slices.DeleteFunc(items, func(a domain.Alert) bool { return !alertInOrg(a, org) })
 	}
-	out.Alerts = domain.AlertsSection{Section: head, Items: items}
+	out.Alerts = domain.AlertsSection{Section: head}
 	for _, a := range items {
 		switch {
 		case a.Status != nil: // shown, but not counted as needing attention
@@ -108,18 +108,29 @@ func buildStatus(vis Visibility, res *domain.EvaluationResult, now time.Time, or
 			out.Alerts.Counts.Critical++
 		}
 	}
+	// Silenced ones last; GET /v1/alerts pages through all of them.
+	slices.SortStableFunc(items, func(a, b domain.Alert) int {
+		return cmp.Compare(silenced(a), silenced(b))
+	})
+	out.Alerts.Items = items[:min(len(items), statusAlerts)]
 	return out
 }
 
-// alertInOrg reports whether an already scoped alert concerns org. An
-// overlap counts for both of its orgs, but only a super admin matches on the
-// side the alert does not name: anyone else would learn that a hidden org's
-// block overlaps theirs.
-func alertInOrg(vis Visibility, a domain.Alert, org string) bool {
-	if a.Scope.Path.Org == org {
-		return true
+// statusAlerts is how many alerts the status lists.
+const statusAlerts = 100
+
+func silenced(a domain.Alert) int {
+	if a.Status != nil {
+		return 1
 	}
-	return vis.SuperAdmin() && a.Scope.Other != nil && a.Scope.Other.Org == org
+	return 0
+}
+
+// alertInOrg reports whether an already scoped alert concerns org. An overlap
+// counts for every org the caller sees in it, and only for those: anything
+// else would tell them that a hidden org's block overlaps theirs.
+func alertInOrg(a domain.Alert, org string) bool {
+	return a.Scope.Path.Org == org || slices.ContainsFunc(a.Scope.Nodes, func(n domain.OverlapNode) bool { return n.Path.Org == org })
 }
 
 // orgLines sums each org's block rows per family, for the orgs whose

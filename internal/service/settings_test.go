@@ -9,7 +9,7 @@ import (
 func validSettings() *domain.Settings {
 	return &domain.Settings{
 		UtilizationWarningThreshold: 0.8, UtilizationCriticalThreshold: 0.95,
-		AlertEvalIntervalSeconds: 60, InviteValidHours: 24, AuditRetentionDays: 400,
+		AlertEvalIntervalSeconds: 60, InviteValidHours: 24, SecondaryRangeOverlap: domain.OverlapWarn, AuditRetentionDays: 400,
 		ElasticIndex: "cloudipam-audit", SplunkSourcetype: "cloudipam:audit",
 		LogExportBatchSize: 500, LogExportIntervalSeconds: 10,
 	}

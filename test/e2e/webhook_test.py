@@ -138,6 +138,7 @@ team = {"name": "team", "kind": "email", "recipients": ["ops@acme.test", "refuse
 patch_settings(admin, "email needs recipients", {"webhooks": [{**team, "recipients": []}]}, 422, "VALIDATION_FAILED")
 patch_settings(admin, "a recipient cannot add a header", {"webhooks": [{**team, "recipients": ["a@acme.test\r\nBcc: b@acme.test"]}]}, 422, "VALIDATION_FAILED")
 patch_settings(admin, "email takes no URL variable", {"webhooks": [{**team, "url_env": "IPAM_WEBHOOK_E2E_SLACK_URL"}]}, 422, "VALIDATION_FAILED")
+patch_settings(admin, "only email has a digest", {"webhooks": [{**ok, "digest": True}]}, 422, "VALIDATION_FAILED")
 patch_settings(admin, "add an email target", {"webhooks": [ok, team]})
 check("  it needs no variable of its own", targets(admin)["team"]["status"]["url_configured"] is True, targets(admin)["team"])
 b = expect(admin, "test it", "POST", "/v1/settings/integrations/webhook:team/test")
@@ -153,9 +154,10 @@ patch_settings(admin, "add every kind", {"webhooks": [
      "events": ["node.created", "node.deleted", "alert.firing", "alert.resolved", "overlap.detected"], "enabled": True},
     {"name": "broken", "kind": "slack", "url_env": "IPAM_WEBHOOK_E2E_BAD_URL", "enabled": True},
     team,
+    {**team, "name": "digest", "recipients": ["digest@acme.test"], "digest": True},
 ]})
 t = targets(admin)
-check("targets listed by name", sorted(t) == ["broken", "json", "slack", "team", "teams"], list(t))
+check("targets listed by name", sorted(t) == ["broken", "digest", "json", "slack", "team", "teams"], list(t))
 check("  status shows the variables are set", t["json"]["status"]["url_configured"] and t["json"]["status"]["secret_configured"], t["json"])
 text = json.dumps(admin.call("GET", "/v1/settings")[1])
 check("  no URL or secret in the response", "127.0.0.1" not in text and SECRET not in text, text[:300])
@@ -219,6 +221,15 @@ mails = [s for s, _ in box.to("ops@acme.test")][1:]
 check("the email target got the same alerts, once each, and nothing else", len(mails) == 3 and "Resolved: " in mails[-1]
       and any("overlap" in m.lower() for m in mails), mails)
 check("  with the server's address in the text", BASE in box.to("ops@acme.test")[-1][1], box.to("ops@acme.test")[-1])
+
+# ── a digest holds everything of one evaluation; an import is one transaction, so no evaluation sees half of it
+before = len(box.to("digest@acme.test"))
+s, b = admin.call("POST", "/v1/import", {"version": 1, "orgs": [
+    {"name": n, "hyperscaler": "aws", "blocks": [{"name": f"net{i}", "cidr": f"10.{i}.0.0/16"} for i in (50, 51, 52)]} for n in ("one.acme", "two.acme")]})
+check("import three ranges into two orgs", s == 200 and b["applied"], b)
+check("the digest target gets one mail", wait(lambda: len(box.to("digest@acme.test")) == before + 1, 30), box.to("digest@acme.test")[before:])
+subject, text = box.to("digest@acme.test")[-1]
+check("  about all three", subject == "[cloudipam] 3 events: 3 overlap.detected" and all(f"10.{i}.0.0/16" in text for i in (50, 51, 52)), (subject, text))
 
 # ── audit and metrics
 b = expect(admin, "settings changes are in the audit log", "GET", "/v1/audit?kind=webhook")

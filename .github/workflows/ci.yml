@@ -64,6 +64,21 @@ jobs:
       - if: always()
         run: make down
 
+  # Main calls on a large estate: only after a merge, and it does not hold up the pre-release.
+  load:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+      - run: make test-load
+      - if: always()
+        run: make down
+
   # Playwright UI test: on every push to main and on pull requests that touch the UI.
   ui:
     needs: changes

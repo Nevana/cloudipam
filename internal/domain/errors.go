@@ -16,6 +16,7 @@ const (
 	CodeCIDRNotContained  Code = "CIDR_NOT_CONTAINED"
 	CodeCIDROverlap       Code = "CIDR_OVERLAP"
 	CodeCIDROrphans       Code = "CIDR_WOULD_ORPHAN_CHILDREN"
+	CodeCIDRRecentlyUsed  Code = "CIDR_RECENTLY_USED" // a warning only
 	CodeCapacityExhausted Code = "CAPACITY_EXHAUSTED"
 	CodeReferenceInvalid  Code = "REFERENCE_INVALID"
 	CodeDuplicate         Code = "DUPLICATE"

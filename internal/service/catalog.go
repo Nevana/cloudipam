@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/Nevana/cloudipam/internal/cidr"
 	"github.com/Nevana/cloudipam/internal/domain"
 	"github.com/Nevana/cloudipam/internal/repository/postgres"
 )
@@ -286,7 +287,7 @@ func checkSettingsUpdate(in domain.SettingsUpdate) error {
 		in.AlertEvalIntervalSeconds.Set, in.AlertmanagerURL.Set, in.AuditRetentionDays.Set,
 		in.ElasticURL.Set, in.ElasticIndex.Set, in.ElasticAPIKeyEnv.Set,
 		in.SplunkHECURL.Set, in.SplunkIndex.Set, in.SplunkSourcetype.Set, in.SplunkTokenEnv.Set,
-		in.LogExportBatchSize.Set, in.LogExportIntervalSeconds.Set, in.ProtectNewBlocks.Set, in.TrashRetentionDays.Set, in.RequireMFALocalAdmins.Set, in.CapacityExhaustionAlertDays.Set, in.InviteValidHours.Set, in.WebhookAllowPrivateTargets.Set, in.Webhooks.Set, in.DashboardDefaultLayout.Set)
+		in.LogExportBatchSize.Set, in.LogExportIntervalSeconds.Set, in.ProtectNewBlocks.Set, in.TrashRetentionDays.Set, in.RequireMFALocalAdmins.Set, in.CapacityExhaustionAlertDays.Set, in.InviteValidHours.Set, in.AcceptedOverlapRanges.Set, in.SecondaryRangeOverlap.Set, in.ReuseDelayDays.Set, in.WebhookAllowPrivateTargets.Set, in.Webhooks.Set, in.DashboardDefaultLayout.Set)
 	domain.NotNull(&f, "audit_retention_days", in.AuditRetentionDays)
 	domain.NotNull(&f, "elastic_index", in.ElasticIndex)
 	domain.NotNull(&f, "splunk_sourcetype", in.SplunkSourcetype)
@@ -300,6 +301,9 @@ func checkSettingsUpdate(in domain.SettingsUpdate) error {
 	domain.NotNull(&f, "require_mfa_local_admins", in.RequireMFALocalAdmins)
 	domain.NotNull(&f, "capacity_exhaustion_alert_days", in.CapacityExhaustionAlertDays)
 	domain.NotNull(&f, "invite_valid_hours", in.InviteValidHours)
+	domain.NotNull(&f, "accepted_overlap_ranges", in.AcceptedOverlapRanges)
+	domain.NotNull(&f, "secondary_range_overlap", in.SecondaryRangeOverlap)
+	domain.NotNull(&f, "reuse_delay_days", in.ReuseDelayDays)
 	domain.NotNull(&f, "webhook_allow_private_targets", in.WebhookAllowPrivateTargets)
 	domain.NotNull(&f, "webhooks", in.Webhooks)
 	checkWebhooks(&f, in.Webhooks)
@@ -347,12 +351,37 @@ func mergeSettings(cur *domain.Settings, in domain.SettingsUpdate) {
 	in.RequireMFALocalAdmins.Apply(&cur.RequireMFALocalAdmins)
 	in.CapacityExhaustionAlertDays.Apply(&cur.CapacityExhaustionAlertDays)
 	in.InviteValidHours.Apply(&cur.InviteValidHours)
+	in.AcceptedOverlapRanges.Apply(&cur.AcceptedOverlapRanges)
+	in.SecondaryRangeOverlap.Apply(&cur.SecondaryRangeOverlap)
+	in.ReuseDelayDays.Apply(&cur.ReuseDelayDays)
 	in.WebhookAllowPrivateTargets.Apply(&cur.WebhookAllowPrivateTargets)
 	if in.Webhooks.Set {
 		cur.Webhooks = normWebhooks(in.Webhooks.Value)
 	}
 	if in.DashboardDefaultLayout.Set { // null: Value is nil, the built-in layout
 		cur.DashboardDefaultLayout = in.DashboardDefaultLayout.Value
+	}
+}
+
+const maxAcceptedRanges = 100
+
+func checkAcceptedRanges(f *domain.FieldErrors, ranges []string) {
+	const field = "accepted_overlap_ranges"
+	if len(ranges) > maxAcceptedRanges {
+		f.Add(field, domain.CodeValidation, "at most %d ranges", maxAcceptedRanges)
+	}
+	seen := map[string]bool{}
+	for _, raw := range ranges {
+		p, canonical, err := cidr.Parse(raw)
+		switch {
+		case err != nil:
+			f.Add(field, domain.CodeCIDRInvalid, "%q is not a valid CIDR", raw)
+		case !canonical:
+			f.Add(field, domain.CodeCIDRNotCanonical, "%s has host bits set; did you mean %s?", raw, p)
+		case seen[p.String()]:
+			f.Add(field, domain.CodeValidation, "%s is listed twice", raw)
+		}
+		seen[p.String()] = true
 	}
 }
 
@@ -372,8 +401,13 @@ func validateSettings(cur *domain.Settings) error {
 	f.Range("alert_eval_interval_seconds", cur.AlertEvalIntervalSeconds, 10, 3600)
 	f.Range("audit_retention_days", cur.AuditRetentionDays, 0, 3650)
 	f.Range("trash_retention_days", cur.TrashRetentionDays, 0, 3650)
+	f.Range("reuse_delay_days", cur.ReuseDelayDays, 0, 365)
 	f.Range("capacity_exhaustion_alert_days", cur.CapacityExhaustionAlertDays, 0, 3650)
 	f.Range("invite_valid_hours", cur.InviteValidHours, 1, 720)
+	checkAcceptedRanges(&f, cur.AcceptedOverlapRanges)
+	if m := cur.SecondaryRangeOverlap; m != domain.OverlapWarn && m != domain.OverlapReject {
+		f.Add("secondary_range_overlap", domain.CodeValidation, "must be warn or reject")
+	}
 	if cur.AlertmanagerURL != nil {
 		f.URL("alertmanager_url", *cur.AlertmanagerURL)
 	}

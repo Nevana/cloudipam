@@ -53,8 +53,10 @@ type Webhook struct {
 	URLEnv     string   `json:"url_env"`
 	SecretEnv  *string  `json:"secret_env"`
 	Recipients []string `json:"recipients,omitempty"`
-	Events     []string `json:"events"` // empty: every event
-	Enabled    bool     `json:"enabled"`
+	// Digest sends an email target one mail for all events that came up since the last one.
+	Digest  bool     `json:"digest,omitempty"`
+	Events  []string `json:"events"` // empty: every event
+	Enabled bool     `json:"enabled"`
 	// Status is read-only and ignored on input.
 	Status *WebhookStatus `json:"status,omitempty"`
 }
@@ -132,6 +134,9 @@ func (w Webhook) validateEmail(f *FieldErrors, field string) {
 func (w Webhook) validateURL(f *FieldErrors, field string) {
 	if len(w.Recipients) > 0 {
 		f.Add(field+".recipients", CodeValidation, "only kind email has recipients")
+	}
+	if w.Digest {
+		f.Add(field+".digest", CodeValidation, "only kind email has a digest")
 	}
 	if !webhookEnvRe.MatchString(w.URLEnv) {
 		f.Add(field+".url_env", CodeValidation, "must name an environment variable starting with IPAM_WEBHOOK_, e.g. IPAM_WEBHOOK_SLACK_URL")

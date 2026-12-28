@@ -174,6 +174,14 @@ check("  tree has only org A, not limited", [n["name"] for n in b["nodes"]] == [
 b, _ = expect(ua, "alice lookup in org B space", "GET", "/v1/lookup?q=10.9.1.1")
 check("  no matches leak", b["matches"] == [], b)
 
+b, _ = expect(ua, "alice searches by name", "GET", "/v1/search?q=CORE")
+check("  finds only her org's block", [[n["name"] for n in m["path"]] for m in b["matches"]] == [["a.acme", "core"]] and not b["truncated"], b)
+b, _ = expect(ua, "alice searches org B by CIDR", "GET", "/v1/search?q=10.9.")
+check("  no matches leak, not even as truncated", b["matches"] == [] and b["truncated"] is False, b)
+b, _ = expect(ua, "a hidden match does not count as more", "GET", "/v1/search?q=core&limit=1")
+check("  one result, nothing truncated", len(b["matches"]) == 1 and b["truncated"] is False, b)
+expect(anon, "search needs sign-in", "GET", "/v1/search?q=core", None, 401, "UNAUTHENTICATED")
+
 # ── bob via group netops: allocator on stage prod only
 pol, _ = expect(api, "get prod policy", "GET", f"/v1/iam/policy?resource_kind=stage&resource_id={prod['id']}")
 check("  prod inherits alice's org binding", any(i["from"]["kind"] == "org" for i in pol["inherited"]), pol)
@@ -181,6 +189,10 @@ expect(api, "grant netops allocator on prod", "PUT", "/v1/iam/policy",
        {"resource": {"kind": "stage", "id": prod["id"]}, "etag": pol["etag"],
         "bindings": [{"role": "roles/ipam.allocator", "members": [{"type": "group", "id": netops["id"]}]}]})
 ub = login("bob@acme.test", "bob-password-123")
+b, _ = expect(ub, "bob searches a sibling stage", "GET", "/v1/search?q=dev")
+check("  the stage outside his grant stays hidden", b["matches"] == [], b)
+b, _ = expect(ub, "bob searches in his stage", "GET", "/v1/search?q=web")
+check("  finds the subnetwork", [m["path"][-1]["id"] for m in b["matches"]] == [net["id"]], b)
 b, _ = expect(ub, "bob tree", "GET", "/v1/tree")
 orgnode = b["nodes"][0] if b["nodes"] else {}
 blocknode = (orgnode.get("children") or [{}])[0]
@@ -245,9 +257,8 @@ expect(api, "alert interval 10s", "PATCH", "/v1/settings", {"alert_eval_interval
 expect(api, "fill dev completely", "POST", f"/v1/stages/{dev['id']}/subnetworks", {"name": "dev-all", "subnet_type": "internal", "cidr": "10.0.64.0/18"}, 201)
 expect(api, "org B block overlapping core", "POST", f"/v1/orgs/{orgB['id']}/blocks", {"name": "b-overlap", "cidr": "10.0.200.0/24"}, 201)
 def ready(al):
-    names = {(a["labels"].get("alertname"), a["labels"].get("node"), a["labels"].get("block"), a["labels"].get("other_block")) for a in al}
-    dev_full = any(n[0] == "IpamCapacityCritical" and n[1] == "core/dev" for n in names)
-    overlap = any(n[0] == "IpamCrossOrgOverlap" and "b-overlap" in (n[2], n[3]) for n in names)
+    dev_full = any(a["labels"]["alertname"] == "IpamCapacityCritical" and a["labels"].get("node") == "core/dev" for a in al)
+    overlap = any(a["labels"]["alertname"] == "IpamCrossOrgOverlap" and "b-overlap" in [n["name"] for n in a["nodes"]] for a in al)
     return dev_full and overlap
 for _ in range(80):  # the new interval applies after the current sleep (up to 60 s)
     _, al, _ = api.call("GET", "/v1/alerts")
@@ -262,8 +273,8 @@ check("  bob sees no block or overlap alert",
 b, _ = expect(ua, "alice lists alerts", "GET", "/v1/alerts")
 check("  alice sees the dev alert", any(a["labels"].get("node") == "core/dev" for a in b), json.dumps(b)[:300])
 ov = [a for a in b if a["labels"].get("alertname") == "IpamCrossOrgOverlap"]
-check("  alice sees one redacted overlap", len(ov) == 1 and ov[0]["labels"].get("org") == "a.acme"
-      and ov[0]["labels"].get("other_org") == "another org", json.dumps(ov)[:300])
+check("  alice sees one redacted overlap", len(ov) == 1 and [n["org"] for n in ov[0]["nodes"]] == ["a.acme"]
+      and "another org" in ov[0]["annotations"]["summary"], json.dumps(ov)[:300])
 check("  overlap names nothing of org B", not any(v in json.dumps(ov) for v in ("b.acme", "b-overlap", "10.0.200.0/24")), json.dumps(ov)[:300])
 
 # ── /v1/status is scoped the same way, from the same evaluation
@@ -358,6 +369,60 @@ expect(uc, "an editor of prod may not delete it", "DELETE", f"/v1/alert-silences
 expect(ud, "delete the dev silence", "DELETE", f"/v1/alert-silences/{s_dev['id']}", status=204)
 expect(api, "admin deletes the overlap silence", "DELETE", f"/v1/alert-silences/{s_ov['id']}", status=204)
 expect(ud, "deleted silence is gone", "GET", f"/v1/alert-silences/{s_dev['id']}", status=404, code="NOT_FOUND")
+
+# ── a secondary range over a network of the block that the caller may not see
+dn = api.call("GET", f"/v1/stages/{dev['id']}/subnetworks")[1]["items"][0]
+dp, _ = expect(api, "pod range in dev", "POST", f"/v1/subnetworks/{dn['id']}/secondary-ranges", {"name": "dev-pods", "kind": "pods", "cidr": "100.80.0.0/16"}, 201)
+pn, _ = expect(uc, "carl creates a subnetwork in prod", "POST", f"/v1/stages/{prod['id']}/subnetworks", {"name": "carl-net", "subnet_type": "internal", "prefix_length": 28}, 201)
+hidden = ("dev-pods", "dev-all", "100.80.0.0/16", dn["id"])
+own = {"name": "carl-pods", "kind": "pods", "cidr": "100.80.8.0/24"}
+dry = {"parent": {"kind": "subnetwork", "id": pn["id"]}, "cidr": own["cidr"]}
+b, _ = expect(uc, "carl checks a range over it", "POST", "/v1/validate/cidr", dry)
+check("  valid with a warning that names nothing", b["valid"] and len(b["warnings"]) == 1 and b["conflicts"] == [] and not any(v in json.dumps(b) for v in hidden), b)
+b, _ = expect(ua, "alice checks the same", "POST", "/v1/validate/cidr", dry)
+check("  she sees which one", "core/dev/dev-all/dev-pods" in b["warnings"][0]["message"] and [c["name"] for c in b["conflicts"]] == ["core/dev/dev-all/dev-pods"], b)
+expect(api, "secondary_range_overlap reject", "PATCH", "/v1/settings", {"secondary_range_overlap": "reject"})
+b, _ = expect(uc, "carl is refused", "POST", f"/v1/subnetworks/{pn['id']}/secondary-ranges", own, 409, "CIDR_OVERLAP")
+check("  without a name or range", "may not see" in b["detail"] and not any(v in json.dumps(b) for v in hidden), b)
+expect(api, "secondary_range_overlap warn", "PATCH", "/v1/settings", {"secondary_range_overlap": "warn"})
+expect(uc, "carl creates it", "POST", f"/v1/subnetworks/{pn['id']}/secondary-ranges", own, 201)
+in_block = lambda c, q="": [a for a in c.call("GET", "/v1/alerts" + q)[1] if a["labels"]["alertname"] == "IpamSecondaryRangeOverlap"]
+for _ in range(40):
+    if in_block(ua):
+        break
+    time.sleep(1)
+al = in_block(ua)
+check("alice sees one alert with both ranges", len(al) == 1 and al[0]["labels"].get("cidr") == "100.80.0.0/16" and {n["name"] for n in al[0]["nodes"]} == {"core/dev/dev-all/dev-pods", "core/prod/carl-net/carl-pods"}, al)
+al = in_block(uc)
+check("carl sees his own range only", len(al) == 1 and [n["name"] for n in al[0]["nodes"]] == ["core/prod/carl-net/carl-pods"] and "may not see" in al[0]["annotations"]["summary"] and not any(v in json.dumps(al) for v in hidden), al)
+target = in_block(ud)[0]["target"]
+check("  the silence names block and range", target == {"node": blk["id"], "cidr": "100.80.0.0/16"}, target)
+quiet = {"alertname": "IpamSecondaryRangeOverlap", **target, "reason": "separate networks"}
+expect(uc, "an editor of prod may not silence it", "POST", "/v1/alert-silences", {**quiet, "cidr": own["cidr"]}, 403, "PERMISSION_DENIED")
+expect(ud, "the range is required", "POST", "/v1/alert-silences", {k: v for k, v in quiet.items() if k != "cidr"}, 422, "VALIDATION_FAILED")
+expect(ud, "no other alert takes a range", "POST", "/v1/alert-silences", {**dev_alert, "cidr": own["cidr"]}, 422, "VALIDATION_FAILED")
+sil, _ = expect(ud, "dora silences it", "POST", "/v1/alert-silences", quiet, 201)
+check("  it keeps the range", sil.get("cidr") == "100.80.0.0/16", sil)
+b, _ = expect(uc, "carl lists silences", "GET", "/v1/alert-silences")
+check("  not this one, it names a range he may not see", b["items"] == [], b)
+for _ in range(40):
+    if not in_block(ua):
+        break
+    time.sleep(1)
+check("  silenced for all", not in_block(ua) and in_block(ua, "?silenced=only") and in_block(uc, "?silenced=only"), in_block(ua))
+expect(api, "delete the silence", "DELETE", f"/v1/alert-silences/{sil['id']}", status=204)
+expect(uc, "delete carl's subnetwork", "DELETE", f"/v1/subnetworks/{pn['id']}?recursive=true", status=204)
+dx, _ = expect(api, "a subnetwork in dev", "POST", f"/v1/subnetworks/{dn['id']}/secondary-ranges", {"name": "dev-more", "kind": "pods", "cidr": "100.81.0.0/16"}, 201)
+expect(api, "  deleted with its ranges", "DELETE", f"/v1/subnetworks/{dn['id']}?recursive=true", status=204)
+bin_ = {e["node_id"]: e for e in api.call("GET", "/v1/trash")[1]["items"]}
+seen = [e["node_id"] for e in uc.call("GET", "/v1/trash")[1]["items"]]
+check("  carl sees his deleted subnetwork, not the one in dev", pn["id"] in seen and dn["id"] not in seen, seen)
+expect(uc, "  he may not restore the one in dev", "POST", f"/v1/trash/{bin_[dn['id']]['id']}/restore", status=403, code="PERMISSION_DENIED")
+expect(ua, "  a reader may not restore either", "POST", f"/v1/trash/{bin_[pn['id']]['id']}/restore", status=403, code="PERMISSION_DENIED")
+expect(uc, "  he restores his", "POST", f"/v1/trash/{bin_[pn['id']]['id']}/restore")
+expect(uc, "  and deletes it again", "DELETE", f"/v1/subnetworks/{pn['id']}?recursive=true", status=204)
+expect(api, "  dev comes back", "POST", f"/v1/trash/{bin_[dn['id']]['id']}/restore")
+expect(api, "delete the pod range in dev", "DELETE", f"/v1/secondary-ranges/{dp['id']}", status=204)
 
 # ── delegation: alice owner on block → may grant on dev
 pol, _ = expect(api, "get block policy", "GET", f"/v1/iam/policy?resource_kind=block&resource_id={blk['id']}")

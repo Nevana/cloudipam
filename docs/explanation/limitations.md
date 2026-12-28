@@ -17,13 +17,13 @@ has limits.
   log reaches back). Orgs and subnetworks have none.
 - **Webhooks.** Delivery is at least once. The 24 hour give-up clock restarts
   when the leader changes, and a webhook cannot use an HTTP proxy.
-- **Mail.** Plain text in English, one mail per event, no digest. A password
+- **Mail.** Plain text in English. A password
   reset mail is tried once; if it fails, the user asks again. Invitations go to
   local users only, one at a time. SMTP servers that
   accept only OAuth (XOAUTH2) are not supported.
 - **Log export lag.** The exporter only reads events of transactions older than
   every running one, so a long transaction anywhere on the database server
-  delays export until it ends.
+  delays export until it ends. A large import is such a transaction.
 - **Status lag.** Replicas that do not lead the workers serve a new evaluation
   up to 5 seconds late, and a failover leaves up to about 10 seconds without a
   leader.
@@ -40,9 +40,10 @@ has limits.
   PostgreSQL directly.
 - **Settings take effect late.** A changed alert interval only applies after the
   current evaluation sleep ends.
-- **The Explorer loads the whole estate in one call.** That is fine for
-  thousands of nodes. The API can load one level at a time (`GET
-  /v1/tree?parent=…`), but the Explorer does not use it yet.
+- **Some Explorer actions load the whole estate.** Above 500 blocks the Explorer
+  loads one level at a time, but filtering the tree by name, *Expand all* and
+  following a link to a node that is not loaded load everything for the rest of
+  the session ([Large estates](../reference/web-ui.md#large-estates)).
 
 ## Next steps
 

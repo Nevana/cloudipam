@@ -58,6 +58,22 @@ INSERT INTO subnetworks (id, stage_id, name, subnet_type, cidr) VALUES ('0000000
 SELECT pg_temp.expect('secondary: other subnet primary OK', $q$INSERT INTO secondary_ranges (subnetwork_id, name, kind, cidr) VALUES ('00000000-0000-0000-0000-0000000000d1', 'p2', 'pods', '10.0.32.0/25')$q$, NULL);
 SELECT pg_temp.expect('secondary: reparent onto primary', $q$UPDATE secondary_ranges SET subnetwork_id = '00000000-0000-0000-0000-0000000000d2' WHERE name = 'p2'$q$, 'IP003');
 DELETE FROM secondary_ranges WHERE name IN ('adj', 'p2');
+-- 0035: with 'reject', secondary ranges against the other networks of the block, in both orders
+INSERT INTO stages (id, block_id, stage_type, cidr) VALUES ('00000000-0000-0000-0000-0000000000c9', '00000000-0000-0000-0000-0000000000b1', 'int', '10.0.192.0/20');
+INSERT INTO subnetworks (id, stage_id, name, subnet_type, cidr) VALUES ('00000000-0000-0000-0000-0000000000d9', '00000000-0000-0000-0000-0000000000c9', 'far', 'inbound', '10.0.192.0/24');
+SELECT pg_temp.expect('warn: secondary over a secondary OK', $q$INSERT INTO secondary_ranges (subnetwork_id, name, kind, cidr) VALUES ('00000000-0000-0000-0000-0000000000d9', 'old', 'pods', '100.64.0.0/24')$q$, NULL);
+UPDATE settings SET secondary_range_overlap = 'reject';
+SELECT pg_temp.expect('reject: an old overlap can be edited', $q$UPDATE secondary_ranges SET name = 'older' WHERE name = 'old'$q$, NULL);
+SELECT pg_temp.expect('reject: secondary over a primary', $q$INSERT INTO secondary_ranges (subnetwork_id, name, kind, cidr) VALUES ('00000000-0000-0000-0000-0000000000d9', 'p3', 'pods', '10.0.32.0/25')$q$, 'IP003');
+SELECT pg_temp.expect('reject: secondary over a secondary', $q$INSERT INTO secondary_ranges (subnetwork_id, name, kind, cidr) VALUES ('00000000-0000-0000-0000-0000000000d9', 'p3', 'pods', '100.65.0.0/24')$q$, 'IP003');
+SELECT pg_temp.expect('reject: moved onto a primary', $q$UPDATE secondary_ranges SET cidr = '10.0.32.0/25' WHERE name = 'older'$q$, 'IP003');
+SELECT pg_temp.expect('reject: a free secondary OK', $q$INSERT INTO secondary_ranges (subnetwork_id, name, kind, cidr) VALUES ('00000000-0000-0000-0000-0000000000d9', 'p3', 'pods', '10.0.40.0/24')$q$, NULL);
+SELECT pg_temp.expect('reject: subnetwork over a secondary', $q$INSERT INTO subnetworks (stage_id, name, subnet_type, cidr) VALUES ('00000000-0000-0000-0000-0000000000c1', 'late', 'inbound', '10.0.40.0/28')$q$, 'IP003');
+SELECT pg_temp.expect('reject: subnetwork grows over a secondary', $q$UPDATE subnetworks SET cidr = '10.0.32.0/20' WHERE id = '00000000-0000-0000-0000-0000000000d2'$q$, 'IP003');
+SELECT pg_temp.expect('reject: other block OK', $q$WITH s AS (INSERT INTO stages (block_id, stage_type, cidr) SELECT id, 'dev', '10.0.0.0/16' FROM ip_blocks WHERE org_id = '00000000-0000-0000-0000-000000000002' RETURNING id) INSERT INTO subnetworks (stage_id, name, subnet_type, cidr) SELECT id, 'n', 'inbound', '10.0.40.0/24' FROM s$q$, NULL);
+SELECT pg_temp.expect('settings: secondary_range_overlap value', $q$UPDATE settings SET secondary_range_overlap = 'x'$q$, '23514');
+UPDATE settings SET secondary_range_overlap = 'warn';
+DELETE FROM stages WHERE id = '00000000-0000-0000-0000-0000000000c9' OR block_id IN (SELECT id FROM ip_blocks WHERE org_id = '00000000-0000-0000-0000-000000000002');
 DELETE FROM subnetworks WHERE id = '00000000-0000-0000-0000-0000000000d2';
 -- Orphan protection
 SELECT pg_temp.expect('block shrink orphans stage',      $q$UPDATE ip_blocks SET cidr = '10.0.0.0/18' WHERE id = '00000000-0000-0000-0000-0000000000b1'$q$, 'IP002');
@@ -140,3 +156,22 @@ DELETE FROM ip_blocks WHERE id = '00000000-0000-0000-0000-0000000000b4';
 INSERT INTO ip_blocks (org_id, name, cidr) VALUES ('00000000-0000-0000-0000-000000000004', 'tb2', '10.60.0.0/16');
 SELECT pg_temp.expect('trash: restore over a taken range', format('SELECT ipam.restore_trash(%L)', :'tid'), '23P01');
 SELECT CASE WHEN (SELECT count(*) FROM trash WHERE id = :'tid') = 1 THEN 'PASS trash: a failed restore keeps the entry' ELSE 'FAIL trash: a failed restore keeps the entry' END;
+
+-- 0036: subnetworks in the trash, and the ranges they leave
+INSERT INTO orgs (id, name, hyperscaler) VALUES ('00000000-0000-0000-0000-000000000006', 'released.test', 'aws');
+INSERT INTO ip_blocks (id, org_id, name, cidr) VALUES ('00000000-0000-0000-0000-0000000000b6', '00000000-0000-0000-0000-000000000006', 'rb', '10.61.0.0/16');
+INSERT INTO stages (id, block_id, stage_type, cidr) VALUES ('00000000-0000-0000-0000-0000000000c6', '00000000-0000-0000-0000-0000000000b6', 'shared', '10.61.0.0/18');
+INSERT INTO subnetworks (id, stage_id, name, subnet_type, cidr) VALUES ('00000000-0000-0000-0000-0000000000d6', '00000000-0000-0000-0000-0000000000c6', 'web', 'internal', '10.61.0.0/24');
+INSERT INTO secondary_ranges (subnetwork_id, name, kind, cidr) VALUES ('00000000-0000-0000-0000-0000000000d6', 'pods', 'pods', '100.96.0.0/16');
+SELECT ipam.trash_subtree('subnetwork', '00000000-0000-0000-0000-0000000000d6') AS tid \gset
+DELETE FROM subnetworks WHERE id = '00000000-0000-0000-0000-0000000000d6';
+SELECT CASE WHEN (SELECT cidr FROM released_ranges WHERE subnetwork_id = '00000000-0000-0000-0000-0000000000d6') = '10.61.0.0/24' THEN 'PASS ' ELSE 'FAIL ' END || 'released: a delete records the range';
+SELECT pg_temp.expect('released: the range can be used at once', $q$INSERT INTO subnetworks (id, stage_id, name, subnet_type, cidr) VALUES ('00000000-0000-0000-0000-0000000000d7', '00000000-0000-0000-0000-0000000000c6', 'new', 'internal', '10.61.0.0/25')$q$, NULL);
+SELECT pg_temp.expect('trash: subnetwork over a taken range', format('SELECT ipam.restore_trash(%L)', :'tid'), '23P01');
+DELETE FROM subnetworks WHERE id = '00000000-0000-0000-0000-0000000000d7';
+SELECT pg_temp.expect('trash: restore a subnetwork', format('SELECT ipam.restore_trash(%L)', :'tid'), NULL);
+SELECT CASE WHEN (SELECT count(*) FROM secondary_ranges WHERE subnetwork_id = '00000000-0000-0000-0000-0000000000d6') = 1
+              AND (SELECT array_agg(cidr::text) FROM released_ranges WHERE stage_id = '00000000-0000-0000-0000-0000000000c6') = '{10.61.0.0/25}' THEN 'PASS ' ELSE 'FAIL ' END || 'trash: with its ranges, and it no longer waits';
+SELECT pg_temp.expect('released: a stage delete records nothing', $q$DELETE FROM stages WHERE id = '00000000-0000-0000-0000-0000000000c6'$q$, NULL);
+SELECT CASE WHEN count(*) = 0 THEN 'PASS ' ELSE 'FAIL ' END || 'released: its rows go with the stage' FROM released_ranges WHERE stage_id = '00000000-0000-0000-0000-0000000000c6';
+SELECT pg_temp.expect('settings: reuse_delay_days range', $q$UPDATE settings SET reuse_delay_days = 366$q$, '23514');

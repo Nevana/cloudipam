@@ -43,10 +43,15 @@ func decode(b []byte) (*domain.EvaluationResult, error) {
 		return nil, err
 	}
 	res := s.EvaluationResult
-	res.Alerts = make([]domain.Alert, len(s.Alerts))
-	for i, a := range s.Alerts {
-		res.Alerts[i] = a.Alert
-		res.Alerts[i].Scope = a.Scope
+	res.Alerts = make([]domain.Alert, 0, len(s.Alerts))
+	for _, a := range s.Alerts {
+		// Up to 0.1.0-alpha.5 every pair of blocks was its own alert, without
+		// Nodes. The next evaluation replaces them, without an event for each.
+		if a.Labels["alertname"] == domain.AlertCrossOrgOverlap && a.Scope.Nodes == nil {
+			continue
+		}
+		a.Alert.Scope = a.Scope
+		res.Alerts = append(res.Alerts, a.Alert)
 	}
 	return res, nil
 }

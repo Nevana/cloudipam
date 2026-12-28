@@ -21,6 +21,14 @@ and Alertmanager from `docker-compose.integrations.yml` and checks that each
 integration delivers (slow: Splunk takes minutes to start; it is not part of
 `test-all`).
 
+`make test-load` fills a database with 1,000 blocks, 10,000 stages and 50,000
+subnetworks (`test/e2e/load.sql`), times the tree, status, alerts, lookup,
+search, `next-available`, allocation and the export, prints time and size and
+fails when a call is over its limit. The limits in `test/e2e/load_test.py` are
+about ten times what a small machine needs. Run it after changes to queries, the
+alert evaluation or the tree. CI runs it on every push to `main`, not on pull
+requests, and it is not part of `test-all`.
+
 The same suites by hand:
 
 ```sh
@@ -30,6 +38,7 @@ psql "$DB" -qtA -f test/sql/iam_invariants.sql | grep -E '^(PASS|FAIL)'
 psql "$DB" -qtA -f test/sql/audit_invariants.sql | grep -E '^(PASS|FAIL)'
 psql "$DB" -qtA -f test/sql/capacity_invariants.sql | grep -E '^(PASS|FAIL)'
 PSQL="psql $DB" ./test/sql/super_admin_race.sh         # concurrent demotion of two admins
+PSQL="psql $DB" ./test/sql/secondary_overlap_race.sh  # overlapping networks created at once
 
 # end-to-end, each against a fresh database:
 python3 test/e2e/api_test.py http://localhost:8080 "$ADMIN_PASSWORD"

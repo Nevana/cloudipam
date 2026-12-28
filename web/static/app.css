@@ -417,6 +417,8 @@ a.btn { text-decoration: none; color: inherit; }
 @media (hover: none) { .btn kbd, .search kbd, #sb-right, .m-foot .hint, .help-keys { display: none; } }
 /* Fingers need bigger targets than a mouse pointer (WCAG 2.5.8 asks 24px; 40px is comfortable). */
 @media (pointer: coarse) {
+  .alert-nodes > summary, .alert-nodes a { min-height: 40px; line-height: 40px; }
+  .alert-nodes a { display: inline-block; }
   .btn, .seg-toggle button, .icon.x, .icon.edit, .views a, #alerts-pill, input, select { min-height: 40px; }
   .icon.x, .icon.edit, .status .icon, #health, #user-btn, #view-switch { min-width: 40px; min-height: 40px; }
   /* iOS zooms the page when an input under 16px gets focus. */
@@ -457,6 +459,7 @@ h2 > .btn { margin-left: auto; align-self: center; }
 .map-place-form .err:empty { display: none; }
 /* Free space is an empty, dashed outline: room to fill, not a surface. */
 .map .seg.gap.free { background: transparent; outline: 1px dashed var(--fg-faint); outline-offset: -1px; color: var(--fg-faint); }
+.map .seg.gap.waiting { outline-color: var(--warn); background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--warn) 16%, transparent) 0 4px, transparent 4px 9px); }
 .map .seg.gap.unknown { background: var(--bg-3); color: var(--fg-faint); }
 .map .seg.gap[tabindex="0"] { cursor: copy; }
 .map .seg.gap:hover, .map .seg.gap:focus-visible { box-shadow: inset 0 0 0 1px var(--accent); z-index: 1; }
@@ -467,6 +470,7 @@ h2 > .btn { margin-left: auto; align-self: center; }
 .map-info { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 4px 12px; min-height: 56px; padding: 8px 2px 0; font-size: 12.5px; } /* room for two lines, so hovering never moves the page */
 .map-info .mono { font-size: 12px; }
 .seg-chip { font-size: 11px; font-weight: 600; border-radius: 999px; padding: 0 8px; line-height: 18px; background: var(--bg-3); color: var(--fg-dim); }
+.seg-chip.waiting { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
 .seg-chip.free { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
 
 table { border-collapse: collapse; width: 100%; }
@@ -527,6 +531,10 @@ label.check.switch { display: inline-flex; gap: 6px; align-items: center; cursor
 label.check.switch input { margin: 0; accent-color: var(--accent); }
 .silence-actions { white-space: nowrap; }
 .silence-actions .switch { margin-right: 6px; }
+.alert-nodes { margin-top: 4px; }
+.alert-nodes > summary { cursor: pointer; color: var(--fg-dim); }
+.alert-nodes ul { margin: 4px 0; padding-left: 18px; }
+.btn.more { margin-top: 10px; }
 details.silenced { margin-top: 14px; }
 details.silenced > summary { cursor: pointer; color: var(--fg-dim); }
 .silenced-list { margin: 8px 0; padding-left: 18px; display: grid; gap: 4px; }
@@ -597,6 +605,8 @@ form .m-foot { margin: 8px -20px 0; }
 .verdict { border: 1px solid var(--line-strong); padding: 4px 10px; font-size: 12px; border-radius: var(--radius); background: var(--bg-2); }
 .verdict.ok { border-color: var(--ok); color: var(--ok); }
 .verdict.bad { border-color: var(--crit); }
+.verdict.warn { border-color: var(--warn); }
+.verdict.warn .v-line { color: var(--warn); }
 .verdict .v-line { color: var(--crit); }
 .verdict .v-conf { color: var(--fg-dim); }
 .verdict .v-code { color: var(--fg-faint); font-size: 11px; }
@@ -1336,6 +1346,7 @@ table.plain tbody tr:hover { background: none; }
   /* Dashboard */
   .dash-head { gap: 6px 10px; padding-bottom: 10px; margin-bottom: 12px; }
   .dash-title { flex-basis: 100%; flex-wrap: nowrap; gap: 8px; }
+  .dash-title, .dash-title .org-pick, .dash-title .org-pick select { min-width: 0; } /* a long org name is cut, not the page widened */
   .dash-head h1 { font-size: 20px; }
   .status-fresh { flex: 1; font-size: 12px; }
   /* Keep the pill on one line; in edit mode the buttons wrap below it instead of covering it. */
@@ -1395,6 +1406,7 @@ table.plain tbody tr:hover { background: none; }
 .field label.check { display: flex; gap: 8px; align-items: center; cursor: pointer; padding-top: 5px; }
 .field label.check input[type="checkbox"] { margin: 0; }
 .field .tpl { gap: 14px; padding-top: 5px; font-weight: 600; }
+.imp-job progress { display: block; width: 100%; height: 8px; margin-bottom: 8px; accent-color: var(--accent); }
 .imp-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 18px 0 10px; }
 .imp-head h2 { margin: 0; }
 .imp-head .seg-toggle { margin-left: auto; }

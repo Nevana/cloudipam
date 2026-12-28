@@ -10,4 +10,5 @@ acknowledgement within a few days.
 
 ## Supported versions
 
-Only the latest release and `main` receive security fixes.
+Only the latest release gets security fixes. See
+[Versioning and support](docs/reference/versioning-and-support.md).

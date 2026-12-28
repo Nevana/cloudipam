@@ -104,6 +104,26 @@
       "minimum": 1,
       "maximum": 720
     },
+    "acceptedOverlapRanges": {
+      "type": "array",
+      "maxItems": 100,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9A-Fa-f.:]+/[0-9]{1,3}$"
+      }
+    },
+    "secondaryRangeOverlap": {
+      "enum": [
+        "warn",
+        "reject"
+      ]
+    },
+    "reuseDelayDays": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 365
+    },
     "protectNewBlocks": {
       "type": "boolean"
     },

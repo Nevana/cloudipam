@@ -50,8 +50,9 @@ const nodes = data.subnetworks.find((n) => n.name === 'eks-nodes');
 const paths = [
   '/v1/tree', '/v1/tree?depth=2', '/v1/tree?depth=3', `/v1/tree?parent=stage:${prod.id}`, '/v1/tree?region=westeurope', '/v1/tree?stage_type=dev',
   '/v1/tree?family=ipv6', '/v1/tree?label=team', '/v1/tree?label=team%3Ddata,owner!%3Dx', '/v1/tree?label=owner', '/v1/tree?stage_type=prod&region=eu-central-1',
-  '/v1/orgs', '/v1/status', `/v1/status?org_id=${data.orgs[0].id}`, '/v1/alerts', '/v1/alerts?silenced=only', '/v1/alert-silences', '/v1/trash', '/v1/settings',
+  '/v1/orgs', '/v1/status', `/v1/status?org_id=${data.orgs[0].id}`, '/v1/alerts', '/v1/alerts?silenced=only', '/v1/alerts?silenced=exclude&limit=2&offset=1', '/v1/alert-silences', '/v1/trash', '/v1/settings',
   '/v1/audit?limit=30', '/v1/audit?limit=5&q=eks', `/v1/audit?limit=8&resource_kind=stage&resource_id=${prod.id}`, '/v1/audit?kind=stage&limit=50', '/v1/audit?actor=marco&action=create&limit=50',
+  '/v1/search?q=EKS', '/v1/search?q=prod', '/v1/search?q=a&limit=5', '/v1/search?q=10.20.', '/v1/search?q=nothing-here', '/v1/search?q=',
   '/v1/lookup?q=10.20.1.5', '/v1/lookup?q=100.64.3.1', '/v1/lookup?q=10.20.0.0/20', '/v1/lookup?q=8.8.8.8', '/v1/lookup?q=foo', '/v1/lookup?q=10.80.63.1',
 ];
 for (const [kind, child] of [['orgs', 'blocks'], ['blocks', 'stages'], ['stages', 'subnetworks'], ['subnetworks', 'secondary-ranges'], ['secondary-ranges']]) {
@@ -66,10 +67,10 @@ for (const [kind, child] of [['orgs', 'blocks'], ['blocks', 'stages'], ['stages'
 for (const p of paths) await both(p);
 
 // ── Checking and refusing ──
-for (const cidr of ['10.20.0.0/24', '10.20.32.0/21', '10.99.0.0/24', '10.20.60.1/24', '10.20.60.0/24', '10.20.0.0/18', 'zz', '1.2.3.4', '1.2.3.4/40', '::1/128', '300.1.1.1/24']) {
+for (const cidr of ['10.20.0.0/24', '10.20.32.0/21', '10.99.0.0/24', '10.20.60.1/24', '10.20.60.0/24', '10.20.0.0/18', 'zz', '1.2.3.4', '1.2.3.4/40', '::1/128', '300.1.1.1/24', '100.64.0.0/10']) {
   await both('/v1/validate/cidr', 'POST', { parent: { kind: 'stage', id: prod.id }, cidr });
 }
-for (const cidr of ['10.20.1.0/24', '100.64.0.0/16', '100.99.0.0/16']) await both('/v1/validate/cidr', 'POST', { parent: { kind: 'subnetwork', id: nodes.id }, cidr });
+for (const cidr of ['10.20.1.0/24', '10.20.32.0/21', '10.0.0.0/8', '100.64.0.0/16', '100.99.0.0/16']) await both('/v1/validate/cidr', 'POST', { parent: { kind: 'subnetwork', id: nodes.id }, cidr });
 const subnetworks = `/v1/stages/${prod.id}/subnetworks`, ok = { name: 'x', subnet_type: 'internal' };
 for (const body of [
   { ...ok, name: 'eks-nodes', prefix_length: 24 }, { ...ok, cidr: '10.20.0.0/24' }, { ...ok, prefix_length: 17 }, { ...ok, prefix_length: 19 },
@@ -90,6 +91,19 @@ await write((id) => `/v1/subnetworks/${id}`, 'PATCH', { description: 'hi', cidr:
 await write((id) => `/v1/subnetworks/${id}/secondary-ranges`, 'POST', { name: 'pods', kind: 'pods', cidr: '100.120.0.0/16' });
 await write((id) => `/v1/subnetworks/${id}`, 'DELETE');
 await write((id) => `/v1/subnetworks/${id}?recursive=true`, 'DELETE');
+const trashed = async () => {
+  const [want, got] = [await server('/v1/trash'), await demo('/v1/trash')];
+  compare('the trash', want, got, new Set([...OWN_IDS, 'node_id', 'deleted_at', 'expires_at']));
+  return { server: want[1].items[0]?.id, demo: got[1].items[0]?.id };
+};
+const OWN_TRASH = new Set([...OWN_IDS, 'node_id', 'deleted_at', 'expires_at']);
+let bin = await trashed();
+compare('restore a subnetwork', await server(`/v1/trash/${bin.server}/restore`, 'POST'), await demo(`/v1/trash/${bin.demo}/restore`, 'POST'), OWN_TRASH);
+compare('with its secondary range', await server(`/v1/subnetworks/${ids.server}/secondary-ranges`), await demo(`/v1/subnetworks/${ids.demo}/secondary-ranges`), OWN_IDS);
+await write((id) => `/v1/subnetworks/${id}?recursive=true`, 'DELETE');
+bin = await trashed();
+compare('empty the trash', await server(`/v1/trash/${bin.server}`, 'DELETE'), await demo(`/v1/trash/${bin.demo}`, 'DELETE'));
+bin = await trashed();
 await both(`/v1/stages/${prod.id}`);
 await both('/v1/tree?depth=3');
 

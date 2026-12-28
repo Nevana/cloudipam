@@ -3,7 +3,7 @@
 # bin/ipamd started for it on 127.0.0.1:18080. Used by `make test-e2e` and
 # `make test-ui`; expects the compose `db` service to be running.
 #   ./scripts/e2e.sh api audit transfer logexport webhook ratelimit cli iam managed demo ui
-# (integrations needs the real services: use `make test-integrations`)
+# (integrations needs the real services: use `make test-integrations`; load is `make test-load`)
 # Env: COMPOSE (default "nerdctl compose" if installed, else "docker compose"), IPAM_DB_PASSWORD, IPAM_DB_PORT,
 #      E2E_PORT (18080), E2E_WEBHOOK_PORT (18090), E2E_SMTP_PORT (18025), E2E_IDP_PORT (9999), SHOTS (./shots, UI screenshots), PLAYWRIGHT_MODULE.
 set -euo pipefail
@@ -92,6 +92,10 @@ for suite in "$@"; do
     audit) python3 test/e2e/audit_test.py "$BASE" "$ADMIN_PW" || fail=1 ;;
     transfer) python3 test/e2e/transfer_test.py "$BASE" "$ADMIN_PW" || fail=1 ;;
     cli) python3 test/e2e/cli_test.py "$BASE" "$ADMIN_PW" bin/ipamctl || fail=1 ;;
+    load)
+      $COMPOSE exec -T db psql -v ON_ERROR_STOP=1 -U ipam -d "$DB" -q <test/e2e/load.sql
+      python3 test/e2e/load_test.py "$BASE" "$ADMIN_PW" || fail=1
+      ;;
     ratelimit) python3 test/e2e/ratelimit_test.py "$BASE" "$ADMIN_PW" || fail=1 ;;
     logexport) python3 test/e2e/logexport_test.py "$BASE" "$ADMIN_PW" || fail=1 ;;
     webhook) python3 test/e2e/webhook_test.py "$BASE" "$ADMIN_PW" "$WH_PORT" "$SMTP_PORT" || fail=1 ;;

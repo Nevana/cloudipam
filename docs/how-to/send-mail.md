@@ -105,14 +105,17 @@ therefore use [two-factor sign-in](configure-sign-in.md#two-factor-sign-in).
 
 Add a target of the kind **Email** under Admin → Integrations → **Webhooks and
 email**, enter the recipients and press **Test**. New email targets start with
-the alert events; each event is one mail, and all recipients see each other.
+the alert events, and all recipients see each other. Each event is one mail;
+turn on **Digest** to get one mail for everything new instead. An evaluation of
+the alerts then sends at most one mail to the target, however many alerts it
+starts or ends.
 
 In the deployment, declare it next to the other targets:
 
 ```yaml
 managedSettings:
   webhooks:
-    - {name: netops, kind: email, recipients: [netops@example.com], events: [alert.firing, alert.resolved, overlap.detected], enabled: true}
+    - {name: netops, kind: email, recipients: [netops@example.com], events: [alert.firing, alert.resolved, overlap.detected], digest: true, enabled: true}
 ```
 
 Retries, status and events are those of [webhooks](set-up-webhooks.md). A mail

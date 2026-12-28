@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -13,7 +14,11 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 )
+
+// importPoll is how often import asks for the progress of a background import.
+const importPoll = 2 * time.Second
 
 type cli struct {
 	stdin          io.Reader
@@ -105,25 +110,58 @@ func (c *cli) lookup(args []string) error {
 	if err != nil {
 		return err
 	}
+	return c.print(o.output, body, func() { c.matches(body) })
+}
+
+func (c *cli) search(args []string) error {
+	var o opts
+	var limit int
+	fs := flag.NewFlagSet("search", flag.ContinueOnError)
+	o.bind(fs)
+	fs.IntVar(&limit, "limit", 50, "how many results at most (1 to 500)")
+	pos, err := parse(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(pos) != 1 {
+		return usageError("search takes one text; quote it when it contains spaces")
+	}
+	cl, err := c.client(o)
+	if err != nil {
+		return err
+	}
+	body, err := cl.getJSON("/v1/search", url.Values{"q": {pos[0]}, "limit": {strconv.Itoa(limit)}})
+	if err != nil {
+		return err
+	}
 	return c.print(o.output, body, func() {
-		var res struct {
-			Matches []struct {
-				Path []struct{ Kind, Name, CIDR string } `json:"path"`
-			} `json:"matches"`
-		}
-		_ = json.Unmarshal(body, &res)
-		if len(res.Matches) == 0 {
-			_, _ = fmt.Fprintln(c.stdout, "No match.")
-		}
-		for _, m := range res.Matches {
-			var parts []string
-			for _, n := range m.Path {
-				parts = append(parts, n.Name)
-			}
-			last := m.Path[len(m.Path)-1]
-			_, _ = fmt.Fprintf(c.stdout, "%-16s %s  %s\n", last.Kind, strings.Join(parts, " / "), last.CIDR)
+		c.matches(body)
+		var res struct{ Truncated bool }
+		if _ = json.Unmarshal(body, &res); res.Truncated {
+			_, _ = fmt.Fprintf(c.stderr, "Only the first %d results are shown. Search for more of the name, or raise --limit.\n", limit)
 		}
 	})
+}
+
+// matches prints the paths of a lookup or search result, one per line.
+func (c *cli) matches(body []byte) {
+	var res struct {
+		Matches []struct {
+			Path []struct{ Kind, Name, CIDR string } `json:"path"`
+		} `json:"matches"`
+	}
+	_ = json.Unmarshal(body, &res)
+	if len(res.Matches) == 0 {
+		_, _ = fmt.Fprintln(c.stdout, "No match.")
+	}
+	for _, m := range res.Matches {
+		var parts []string
+		for _, n := range m.Path {
+			parts = append(parts, n.Name)
+		}
+		last := m.Path[len(m.Path)-1]
+		_, _ = fmt.Fprintf(c.stdout, "%-16s %s  %s\n", last.Kind, strings.Join(parts, " / "), last.CIDR)
+	}
 }
 
 func (c *cli) nextAvailable(args []string) error {
@@ -410,6 +448,9 @@ func (c *cli) importFile(args []string) error {
 		q.Set("include_iam", "true")
 	}
 	body, _, err := cl.do(http.MethodPost, "/v1/import", q, data, "application/octet-stream", nil)
+	if err == nil {
+		body, err = c.waitImport(cl, body)
+	}
 	var report struct {
 		Applied bool `json:"applied"`
 		DryRun  bool `json:"dry_run"`
@@ -440,6 +481,43 @@ func (c *cli) importFile(args []string) error {
 		return err
 	}
 	return c.print(o.output, body, func() { _, _ = fmt.Fprintln(c.stdout, "Imported.") })
+}
+
+// waitImport follows an import that the server runs in the background and
+// returns its report. The report of a direct import is returned as it is.
+func (c *cli) waitImport(cl *client, body []byte) ([]byte, error) {
+	var job struct {
+		ID, Status, Error string
+		Total, Done       int
+		Result            json.RawMessage
+	}
+	if json.Unmarshal(body, &job) != nil || job.ID == "" {
+		return body, nil
+	}
+	path, failures := "/v1/import/"+job.ID, 0
+	_, _ = fmt.Fprintf(c.stderr, "Importing %d resources in the background (%s).\n", job.Total, path)
+	for job.Status == "running" {
+		time.Sleep(importPoll)
+		next, err := cl.getJSON(path, nil)
+		if err != nil {
+			if failures++; failures == 5 { // a short network problem does not matter to the job
+				return nil, fmt.Errorf("lost sight of the import, which may still be running; see GET %s: %w", path, err)
+			}
+			continue
+		}
+		failures = 0
+		if err := json.Unmarshal(next, &job); err != nil {
+			return nil, err
+		}
+		_, _ = fmt.Fprintf(c.stderr, "%d of %d\n", job.Done, job.Total)
+	}
+	switch {
+	case job.Error != "":
+		return nil, errors.New(job.Error)
+	case job.Status == "failed":
+		return job.Result, errors.New("the import failed and nothing was written; see the errors above")
+	}
+	return job.Result, nil
 }
 
 func (c *cli) export(args []string) error {

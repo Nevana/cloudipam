@@ -41,6 +41,9 @@
             "pattern": "^[^@\\s]+@[^@\\s]+$"
           }
         },
+        "digest": {
+          "type": "boolean"
+        },
         "events": {
           "type": "array",
           "uniqueItems": true,
@@ -97,7 +100,8 @@
               "url_env"
             ],
             "properties": {
-              "recipients": false
+              "recipients": false,
+              "digest": false
             }
           }
         }
@@ -206,6 +210,26 @@
       "type": "integer",
       "minimum": 1,
       "maximum": 720
+    },
+    "accepted_overlap_ranges": {
+      "type": "array",
+      "maxItems": 100,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9A-Fa-f.:]+/[0-9]{1,3}$"
+      }
+    },
+    "secondary_range_overlap": {
+      "enum": [
+        "warn",
+        "reject"
+      ]
+    },
+    "reuse_delay_days": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 365
     },
     "protect_new_blocks": {
       "type": "boolean"
