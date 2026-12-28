@@ -26,6 +26,10 @@ const sessionCookie = "ipam_session"
 // whether a principal is required.
 func (a *api) authenticate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, orig *http.Request) {
+		if orig.URL.Path == "/metrics" { // its bearer token is IPAM_METRICS_TOKEN, see metricsAuth
+			next.ServeHTTP(w, orig)
+			return
+		}
 		ctx := reqctx.WithCache(orig.Context())
 		r := orig.WithContext(ctx)
 		// ServeMux records the matched pattern on the request it receives;

@@ -41,6 +41,22 @@ update, so a migration must not break the previous MINOR: add tables and
 columns first, and drop or rename them only in a later release
 ([Database migrations](../contributing/development.md#database-migrations)).
 
+## Upgrade to 0.1.0-alpha.6
+
+`IpamCrossOrgOverlap` is now one alert per range instead of one per pair of
+blocks. For an upgrade from 0.1.0-alpha.5 or older this means:
+
+- **Rolling updates:** while a new worker and an old api pod run at the same
+  time, the old pod shows the names and ranges of all orgs in an overlap alert,
+  also to users who may not see those orgs. This ends with the last old api pod.
+  If that matters to you, scale the api Deployment to 0 before the upgrade and
+  back up after it; the api is down in between. An autoscaler pauses while the
+  Deployment is at 0. Upgrades that stop the old version first, such as Docker
+  Compose with one server, are not affected.
+- **Webhooks and mail:** each overlap that is not silenced is reported once
+  more, as the new alert. The old alerts get no `alert.resolved`, so close them
+  by hand if your receiver keeps them open.
+
 ## Rolling back
 
 `ipamd` has no `migrate down` command: it applies migrations forward only and
