@@ -97,7 +97,7 @@ func buildStatus(vis Visibility, res *domain.EvaluationResult, now time.Time, or
 	if org != "" {
 		items = slices.DeleteFunc(items, func(a domain.Alert) bool { return !alertInOrg(a, org) })
 	}
-	out.Alerts = domain.AlertsSection{Section: head, Items: items}
+	out.Alerts = domain.AlertsSection{Section: head}
 	for _, a := range items {
 		switch {
 		case a.Status != nil: // shown, but not counted as needing attention
@@ -108,7 +108,22 @@ func buildStatus(vis Visibility, res *domain.EvaluationResult, now time.Time, or
 			out.Alerts.Counts.Critical++
 		}
 	}
+	// Silenced ones last; GET /v1/alerts pages through all of them.
+	slices.SortStableFunc(items, func(a, b domain.Alert) int {
+		return cmp.Compare(silenced(a), silenced(b))
+	})
+	out.Alerts.Items = items[:min(len(items), statusAlerts)]
 	return out
+}
+
+// statusAlerts is how many alerts the status lists.
+const statusAlerts = 100
+
+func silenced(a domain.Alert) int {
+	if a.Status != nil {
+		return 1
+	}
+	return 0
 }
 
 // alertInOrg reports whether an already scoped alert concerns org. An overlap

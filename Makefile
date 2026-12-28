@@ -320,6 +320,10 @@ test-sql: db-up bin/ipamd ## SQL invariant tests, each on a freshly migrated dat
 test-e2e: db-up bin/ipamd bin/fakeidp bin/ipamctl ## API, audit, import/export, log export, IAM, managed-deployment and demo-mode end-to-end tests, each on a fresh database
 	./scripts/e2e.sh api audit transfer logexport webhook ratelimit cli iam managed demo
 
+.PHONY: test-load
+test-load: db-up bin/ipamd ## Time the main calls on 1,000 blocks, 10,000 stages and 50,000 subnetworks (about two minutes)
+	./scripts/e2e.sh load
+
 .PHONY: test-integrations
 test-integrations: db-up bin/ipamd ## Elastic, Splunk and Alertmanager end-to-end against the real services in Docker (slow: Splunk starts in minutes)
 	@trap '$(COMPOSE_IT) rm -sfv $(IT_SERVICES)' EXIT; $(COMPOSE_IT) up -d $(IT_SERVICES) && ./scripts/e2e.sh integrations
