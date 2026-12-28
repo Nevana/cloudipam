@@ -7,8 +7,9 @@ UI. It is for platform engineers who keep infrastructure in Git.
 Both providers cover the same objects: orgs, blocks, stages, subnetworks,
 secondary ranges, hyperscalers, stage and subnet types, custom roles, role
 bindings, users, groups, service accounts and their tokens, identity providers
-and the global settings. The OpenTofu provider also manages webhooks. Both let the server pick a free range when you give a prefix length. Both
-are alphas: anything may still change before 0.1.0.
+and the global settings. The OpenTofu provider also manages webhooks. Both let
+the server pick a free range when you give a prefix length. Both are alphas:
+anything may still change before 0.1.0.
 
 | | OpenTofu | Crossplane |
 | --- | --- | --- |
