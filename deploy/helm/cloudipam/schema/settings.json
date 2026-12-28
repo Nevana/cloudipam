@@ -119,6 +119,11 @@
         "reject"
       ]
     },
+    "reuseDelayDays": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 365
+    },
     "protectNewBlocks": {
       "type": "boolean"
     },

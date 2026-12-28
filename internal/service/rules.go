@@ -4,7 +4,10 @@ import (
 	"context"
 	"fmt"
 	"net/netip"
+	"slices"
+	"sort"
 	"strings"
+	"time"
 
 	"github.com/Nevana/cloudipam/internal/cidr"
 	"github.com/Nevana/cloudipam/internal/domain"
@@ -117,6 +120,9 @@ func (s *Service) evaluate(ctx context.Context, r *postgres.Repo, t target, fiel
 	if err := s.checkBlock(ctx, r, t, field, p, ignoreID, &v); err != nil {
 		return v, err
 	}
+	if err := s.checkReleased(ctx, r, t, field, p, &v); err != nil {
+		return v, err
+	}
 	if ignoreID != "" {
 		if err := s.checkOwnChildren(ctx, r, t.level, ignoreID, p, field, &v); err != nil {
 			return v, err
@@ -181,6 +187,30 @@ func (s *Service) checkBlock(ctx context.Context, r *postgres.Repo, t target, fi
 	}
 	return nil
 }
+
+// checkReleased warns about a subnetwork on a range that waits out
+// reuse_delay_days.
+func (s *Service) checkReleased(ctx context.Context, r *postgres.Repo, t target, field string, p netip.Prefix, v *verdict) error {
+	if t.level != domain.LevelSubnetwork {
+		return nil
+	}
+	released, err := r.ReleasedRanges(ctx, []string{t.parentID})
+	if err != nil {
+		return err
+	}
+	var hit *domain.WaitingRange
+	for _, w := range released[t.parentID] {
+		if w.CIDR.Overlaps(p) && (hit == nil || w.Until.After(hit.Until)) {
+			hit = &w
+		}
+	}
+	if hit != nil {
+		v.warnings.Add(field, domain.CodeCIDRRecentlyUsed, "%s was in use until recently: auto-allocation leaves %s alone until %s", p, hit.CIDR, day(hit.Until))
+	}
+	return nil
+}
+
+func day(t time.Time) string { return t.UTC().Format(time.DateOnly) }
 
 // checkOwnChildren verifies that a node's children still fit after its CIDR
 // changes to p: blocks and stages must still contain their children, and a
@@ -258,14 +288,42 @@ func (s *Service) freeIn(ctx context.Context, r *postgres.Repo, level domain.Lev
 		}
 		used = append(used, taken...)
 	}
-	free, err := cidr.FreeBlocks(parent, used, bits, count)
+	var waiting []domain.WaitingRange
+	if level == domain.LevelSubnetwork {
+		released, err := r.ReleasedRanges(ctx, []string{parentID})
+		if err != nil {
+			return nil, err
+		}
+		waiting = domain.FreeWaiting(parent, used, released[parentID])
+	}
+	free, err := cidr.FreeBlocks(parent, append(slices.Clone(used), domain.WaitingPrefixes(waiting)...), bits, count)
 	if err != nil {
 		return nil, (&domain.FieldErrors{{Field: "prefix_length", Code: domain.CodeValidation, Message: err.Error()}}).Err()
 	}
 	if len(free) == 0 {
+		if until, ok := fitsAgain(parent, used, waiting, bits); ok {
+			return nil, domain.Errorf(domain.CodeCapacityExhausted,
+				"no free /%d left in %s: %s addresses of deleted subnetworks wait before they are reused (reuse_delay_days). A /%d is free again on %s; to use one now, give its cidr",
+				bits, parent, domain.NewWaiting(waiting).Addresses, bits, day(until))
+		}
 		return nil, domain.Errorf(domain.CodeCapacityExhausted, "no free /%d left in %s", bits, parent)
 	}
 	return free, nil
+}
+
+// fitsAgain returns when a /bits fits into parent again because enough waiting
+// ranges are over. ok is false when even all of them do not make room.
+func fitsAgain(parent netip.Prefix, used []netip.Prefix, waiting []domain.WaitingRange, bits int) (until time.Time, ok bool) {
+	waiting = slices.Clone(waiting)
+	slices.SortFunc(waiting, func(a, b domain.WaitingRange) int { return a.Until.Compare(b.Until) })
+	n := sort.Search(len(waiting), func(i int) bool { // the first i+1 are over
+		free, err := cidr.FreeBlocks(parent, append(slices.Clone(used), domain.WaitingPrefixes(waiting[i+1:])...), bits, 1)
+		return err == nil && len(free) > 0
+	})
+	if n == len(waiting) {
+		return time.Time{}, false
+	}
+	return waiting[n].Until, true
 }
 
 // takenBySecondaries returns the parts of a stage that secondary ranges of the
@@ -280,9 +338,7 @@ func (s *Service) takenBySecondaries(ctx context.Context, r *postgres.Repo, stag
 	}
 	out := make([]netip.Prefix, len(nodes))
 	for i, n := range nodes {
-		if out[i] = n.CIDR; n.CIDR.Bits() < stage.Bits() {
-			out[i] = stage // it covers the whole stage
-		}
+		out[i] = cidr.Clip(n.CIDR, stage)
 	}
 	return out, nil
 }

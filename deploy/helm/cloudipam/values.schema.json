@@ -1098,6 +1098,11 @@
         "require_mfa_local_admins": {
           "type": "boolean"
         },
+        "reuse_delay_days": {
+          "type": "integer",
+          "maximum": 365,
+          "minimum": 0
+        },
         "secondary_range_overlap": {
           "enum": [
             "warn",
@@ -1385,6 +1390,11 @@
         },
         "requireMfaLocalAdmins": {
           "type": "boolean"
+        },
+        "reuseDelayDays": {
+          "type": "integer",
+          "maximum": 365,
+          "minimum": 0
         },
         "secondaryRangeOverlap": {
           "enum": [

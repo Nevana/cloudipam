@@ -459,6 +459,7 @@ h2 > .btn { margin-left: auto; align-self: center; }
 .map-place-form .err:empty { display: none; }
 /* Free space is an empty, dashed outline: room to fill, not a surface. */
 .map .seg.gap.free { background: transparent; outline: 1px dashed var(--fg-faint); outline-offset: -1px; color: var(--fg-faint); }
+.map .seg.gap.waiting { outline-color: var(--warn); background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--warn) 16%, transparent) 0 4px, transparent 4px 9px); }
 .map .seg.gap.unknown { background: var(--bg-3); color: var(--fg-faint); }
 .map .seg.gap[tabindex="0"] { cursor: copy; }
 .map .seg.gap:hover, .map .seg.gap:focus-visible { box-shadow: inset 0 0 0 1px var(--accent); z-index: 1; }
@@ -469,6 +470,7 @@ h2 > .btn { margin-left: auto; align-self: center; }
 .map-info { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 4px 12px; min-height: 56px; padding: 8px 2px 0; font-size: 12.5px; } /* room for two lines, so hovering never moves the page */
 .map-info .mono { font-size: 12px; }
 .seg-chip { font-size: 11px; font-weight: 600; border-radius: 999px; padding: 0 8px; line-height: 18px; background: var(--bg-3); color: var(--fg-dim); }
+.seg-chip.waiting { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
 .seg-chip.free { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
 
 table { border-collapse: collapse; width: 100%; }

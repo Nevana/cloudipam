@@ -340,9 +340,27 @@
     if (kind === 'subnetwork') touchHistory(x[key]);
     return view(kind, x);
   }
+  const trash = []; // newest first; the visitor may only delete subnetworks and secondary ranges
+  function toTrash(x) {
+    const at = new Date(), below = kids('subnetwork', x.id);
+    trash.unshift({ rows: [['subnetwork', x], ...below.map((r) => ['secondary_range', r])], entry: {
+      id: crypto.randomUUID(), kind: 'subnetwork', node_id: x.id, parent_id: x.stage_id, parent: chain('stage', find('stage', x.stage_id)).map(([, n]) => n.name).join(' / '),
+      name: x.name, cidr: x.cidr, deleted_at: at.toISOString(), deleted_by: D.get['/v1/auth/session'].user.email,
+      expires_at: new Date(+at + D.get['/v1/settings'].trash_retention_days * 864e5).toISOString() } });
+  }
+  function restore(t) {
+    const [, x] = t.rows[0], hit = kids('stage', x.stage_id).find((n) => n.name === x.name || overlaps(net(n.cidr), net(x.cidr)));
+    if (hit?.name === x.name) throw new Problem(409, 'DUPLICATE', 'Resource already exists', `subnetwork ${x.name} cannot be restored: Key (stage_id, name)=(${x.stage_id}, ${x.name}) already exists.`);
+    if (hit) throw new Problem(409, 'CIDR_OVERLAP', TITLES.CIDR_OVERLAP[1], 'the range was allocated again');
+    trash.splice(trash.indexOf(t), 1);
+    t.rows.forEach(([kind, y]) => { list(kind).push(y); record('create', kind, y); });
+    touchHistory(x.stage_id);
+    return t.entry;
+  }
   function remove(kind, x, recursive) {
     const below = kids(kind, x.id);
     if (below.length && !recursive) throw new Problem(409, 'HAS_CHILDREN', 'Resource still has children', `${kind} has ${below.length} ${CHILD[kind]} child(ren); pass recursive=true to delete the whole subtree`);
+    if (kind === 'subnetwork') toTrash(x);
     record('delete', kind, x);
     below.forEach((c) => remove(CHILD[kind], c, true));
     D[KIND_LIST[kind]] = list(kind).filter((y) => y !== x);
@@ -396,6 +414,13 @@
       }
       throw notInDemo();
     }
+    const [, trashId, back] = /^\/v1\/trash\/([^/]+)(\/restore)?$/.exec(p) || [];
+    if (trashId) {
+      const t = trash.find((e) => e.entry.id === trashId);
+      if (!t) throw new Problem(404, 'NOT_FOUND', 'Resource not found', `trash entry ${trashId} not found`);
+      if (method === 'POST' && back) return [200, restore(t)];
+      if (method === 'DELETE' && !back) { trash.splice(trash.indexOf(t), 1); return [204]; }
+    }
     if (method !== 'GET') throw notInDemo();
     if (p === '/v1/tree') {
       const parent = q.get('parent');
@@ -439,7 +464,7 @@
         { 'X-Total-Count': String(all.length), 'X-Critical-Count': String(all.filter((a) => a.labels.severity === 'critical').length) }];
     }
     if (p === '/v1/status') return [200, status(q.get('org_id'))];
-    if (p === '/v1/trash') return [200, { items: [] }];
+    if (p === '/v1/trash') return [200, { items: trash.map((t) => t.entry) }];
     if (p === '/v1/iam/policy' && q.get('resource_kind') !== 'root') {
       const x = find(q.get('resource_kind'), q.get('resource_id'));
       if (!x) throw notFound('resource');

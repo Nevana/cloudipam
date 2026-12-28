@@ -91,6 +91,19 @@ await write((id) => `/v1/subnetworks/${id}`, 'PATCH', { description: 'hi', cidr:
 await write((id) => `/v1/subnetworks/${id}/secondary-ranges`, 'POST', { name: 'pods', kind: 'pods', cidr: '100.120.0.0/16' });
 await write((id) => `/v1/subnetworks/${id}`, 'DELETE');
 await write((id) => `/v1/subnetworks/${id}?recursive=true`, 'DELETE');
+const trashed = async () => {
+  const [want, got] = [await server('/v1/trash'), await demo('/v1/trash')];
+  compare('the trash', want, got, new Set([...OWN_IDS, 'node_id', 'deleted_at', 'expires_at']));
+  return { server: want[1].items[0]?.id, demo: got[1].items[0]?.id };
+};
+const OWN_TRASH = new Set([...OWN_IDS, 'node_id', 'deleted_at', 'expires_at']);
+let bin = await trashed();
+compare('restore a subnetwork', await server(`/v1/trash/${bin.server}/restore`, 'POST'), await demo(`/v1/trash/${bin.demo}/restore`, 'POST'), OWN_TRASH);
+compare('with its secondary range', await server(`/v1/subnetworks/${ids.server}/secondary-ranges`), await demo(`/v1/subnetworks/${ids.demo}/secondary-ranges`), OWN_IDS);
+await write((id) => `/v1/subnetworks/${id}?recursive=true`, 'DELETE');
+bin = await trashed();
+compare('empty the trash', await server(`/v1/trash/${bin.server}`, 'DELETE'), await demo(`/v1/trash/${bin.demo}`, 'DELETE'));
+bin = await trashed();
 await both(`/v1/stages/${prod.id}`);
 await both('/v1/tree?depth=3');
 

@@ -326,9 +326,15 @@ func (r *Repo) fillStageCapacity(ctx context.Context, stages []*domain.Stage) er
 	if err != nil {
 		return err
 	}
+	released, err := r.ReleasedRanges(ctx, ids)
+	if err != nil {
+		return err
+	}
 	for _, s := range stages {
-		c := domain.NewCapacity(s.CIDR, prefixes(kids[s.ID]))
+		used := prefixes(kids[s.ID])
+		c := domain.NewCapacity(s.CIDR, used)
 		c.Forecast = fc[s.ID]
+		c.Waiting = domain.NewWaiting(domain.FreeWaiting(s.CIDR, used, released[s.ID]))
 		s.Capacity = &c
 	}
 	return nil

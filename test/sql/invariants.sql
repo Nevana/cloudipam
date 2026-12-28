@@ -156,3 +156,22 @@ DELETE FROM ip_blocks WHERE id = '00000000-0000-0000-0000-0000000000b4';
 INSERT INTO ip_blocks (org_id, name, cidr) VALUES ('00000000-0000-0000-0000-000000000004', 'tb2', '10.60.0.0/16');
 SELECT pg_temp.expect('trash: restore over a taken range', format('SELECT ipam.restore_trash(%L)', :'tid'), '23P01');
 SELECT CASE WHEN (SELECT count(*) FROM trash WHERE id = :'tid') = 1 THEN 'PASS trash: a failed restore keeps the entry' ELSE 'FAIL trash: a failed restore keeps the entry' END;
+
+-- 0036: subnetworks in the trash, and the ranges they leave
+INSERT INTO orgs (id, name, hyperscaler) VALUES ('00000000-0000-0000-0000-000000000006', 'released.test', 'aws');
+INSERT INTO ip_blocks (id, org_id, name, cidr) VALUES ('00000000-0000-0000-0000-0000000000b6', '00000000-0000-0000-0000-000000000006', 'rb', '10.61.0.0/16');
+INSERT INTO stages (id, block_id, stage_type, cidr) VALUES ('00000000-0000-0000-0000-0000000000c6', '00000000-0000-0000-0000-0000000000b6', 'shared', '10.61.0.0/18');
+INSERT INTO subnetworks (id, stage_id, name, subnet_type, cidr) VALUES ('00000000-0000-0000-0000-0000000000d6', '00000000-0000-0000-0000-0000000000c6', 'web', 'internal', '10.61.0.0/24');
+INSERT INTO secondary_ranges (subnetwork_id, name, kind, cidr) VALUES ('00000000-0000-0000-0000-0000000000d6', 'pods', 'pods', '100.96.0.0/16');
+SELECT ipam.trash_subtree('subnetwork', '00000000-0000-0000-0000-0000000000d6') AS tid \gset
+DELETE FROM subnetworks WHERE id = '00000000-0000-0000-0000-0000000000d6';
+SELECT CASE WHEN (SELECT cidr FROM released_ranges WHERE subnetwork_id = '00000000-0000-0000-0000-0000000000d6') = '10.61.0.0/24' THEN 'PASS ' ELSE 'FAIL ' END || 'released: a delete records the range';
+SELECT pg_temp.expect('released: the range can be used at once', $q$INSERT INTO subnetworks (id, stage_id, name, subnet_type, cidr) VALUES ('00000000-0000-0000-0000-0000000000d7', '00000000-0000-0000-0000-0000000000c6', 'new', 'internal', '10.61.0.0/25')$q$, NULL);
+SELECT pg_temp.expect('trash: subnetwork over a taken range', format('SELECT ipam.restore_trash(%L)', :'tid'), '23P01');
+DELETE FROM subnetworks WHERE id = '00000000-0000-0000-0000-0000000000d7';
+SELECT pg_temp.expect('trash: restore a subnetwork', format('SELECT ipam.restore_trash(%L)', :'tid'), NULL);
+SELECT CASE WHEN (SELECT count(*) FROM secondary_ranges WHERE subnetwork_id = '00000000-0000-0000-0000-0000000000d6') = 1
+              AND (SELECT array_agg(cidr::text) FROM released_ranges WHERE stage_id = '00000000-0000-0000-0000-0000000000c6') = '{10.61.0.0/25}' THEN 'PASS ' ELSE 'FAIL ' END || 'trash: with its ranges, and it no longer waits';
+SELECT pg_temp.expect('released: a stage delete records nothing', $q$DELETE FROM stages WHERE id = '00000000-0000-0000-0000-0000000000c6'$q$, NULL);
+SELECT CASE WHEN count(*) = 0 THEN 'PASS ' ELSE 'FAIL ' END || 'released: its rows go with the stage' FROM released_ranges WHERE stage_id = '00000000-0000-0000-0000-0000000000c6';
+SELECT pg_temp.expect('settings: reuse_delay_days range', $q$UPDATE settings SET reuse_delay_days = 366$q$, '23514');

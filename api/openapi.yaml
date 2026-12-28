@@ -866,11 +866,11 @@ paths:
     get:
       tags: [orgs]
       operationId: listTrash
-      summary: Deleted orgs, blocks and stages that can still be restored
+      summary: Deleted orgs, blocks, stages and subnetworks that can still be restored
       description: |
-        Deleting an org, block or stage keeps a copy of its subtree for `trash_retention_days`
+        Deleting an org, block, stage or subnetwork keeps a copy of its subtree for `trash_retention_days`
         (setting, default 30; 0 keeps nothing). You see the entries you could restore: super admins see all,
-        others those they may create below the parent.
+        others those they may create below the parent. At most the newest 500.
       responses:
         '200':
           description: Newest first
@@ -3455,6 +3455,25 @@ components:
           oneOf:
             - $ref: '#/components/schemas/Forecast'
             - type: 'null'
+        waiting:
+          type: object
+          description: |
+            Set on a stage while ranges of deleted subnetworks wait out
+            `reuse_delay_days`. They count as `available`, also in
+            `largest_free_prefix`, but auto-allocation skips them.
+          required: [addresses, ranges]
+          properties:
+            addresses: { $ref: '#/components/schemas/AddressCount' }
+            ranges:
+              type: array
+              maxItems: 500
+              description: By address, without the parts that are in use again.
+              items:
+                type: object
+                required: [cidr, until]
+                properties:
+                  cidr:  { $ref: '#/components/schemas/Cidr' }
+                  until: { $ref: '#/components/schemas/Timestamp' }
 
     Forecast:
       type: object
@@ -3684,7 +3703,7 @@ components:
           minimum: 0
           maximum: 3650
           default: 30
-          description: Days a deleted org, block or stage can be restored. 0 deletes at once, without a trash.
+          description: Days a deleted org, block, stage or subnetwork can be restored. 0 deletes at once, without a trash.
         require_mfa_local_admins:
           type: boolean
           default: false
@@ -3721,6 +3740,15 @@ components:
             direction. `warn` allows it and raises `IpamSecondaryRangeOverlap`;
             `reject` refuses the write with `409 CIDR_OVERLAP`. Overlaps that
             exist already stay and keep their alert.
+        reuse_delay_days:
+          type: integer
+          minimum: 0
+          maximum: 365
+          default: 0
+          description: |
+            Days the range of a deleted subnetwork waits before auto-allocation
+            and `next-available` hand it out again. An explicit `cidr` may use
+            it at once. 0 is off.
         webhook_allow_private_targets:
           type: boolean
           default: false
@@ -4235,7 +4263,7 @@ components:
           items: { $ref: '#/components/schemas/FieldError' }
         warnings:
           type: array
-          description: What the write allows but you should know, such as a secondary range that overlaps another subnetwork of the block.
+          description: What the write allows but you should know, such as a secondary range that overlaps another subnetwork of the block (`CIDR_OVERLAP`) or the range of a subnetwork deleted less than `reuse_delay_days` ago (`CIDR_RECENTLY_USED`).
           items: { $ref: '#/components/schemas/FieldError' }
         conflicts:
           type: array
@@ -4253,6 +4281,7 @@ components:
         - CIDR_NOT_CONTAINED
         - CIDR_OVERLAP
         - CIDR_WOULD_ORPHAN_CHILDREN
+        - CIDR_RECENTLY_USED
         - CAPACITY_EXHAUSTED
         - REFERENCE_INVALID
         - DUPLICATE
@@ -4500,7 +4529,8 @@ components:
                     silenced: { type: integer, description: Alerts a silence hides; listed in `items`, not counted above. }
                 items:
                   type: array
-                  description: Exactly what `GET /v1/alerts?silenced=include` returns to you.
+                  maxItems: 100
+                  description: The first 100 of what `GET /v1/alerts?silenced=include` returns to you, silenced ones last.
                   items: { $ref: '#/components/schemas/AlertmanagerAlert' }
         links:
           type: object
@@ -4533,12 +4563,13 @@ components:
         name: { type: string, readOnly: true }
     TrashEntry:
       type: object
-      required: [id, kind, node_id, parent_id, name, cidr, deleted_at, deleted_by, expires_at]
+      required: [id, kind, node_id, parent_id, parent, name, cidr, deleted_at, deleted_by, expires_at]
       properties:
         id:         { $ref: '#/components/schemas/Uuid' }
-        kind:       { type: string, enum: [org, block, stage] }
+        kind:       { type: string, enum: [org, block, stage, subnetwork] }
         node_id:    { $ref: '#/components/schemas/Uuid', description: Id the node has again after a restore. }
-        parent_id:  { type: [string, 'null'], format: uuid, description: The org or block it comes back under; null for an org. }
+        parent_id:  { type: [string, 'null'], format: uuid, description: 'The org, block or stage it comes back under; null for an org.' }
+        parent:     { type: [string, 'null'], description: 'Names from the org down to the parent; null for an org or when the parent is gone.', example: corp.internal / core-eu-1 / prod }
         name:       { type: string }
         cidr:       { type: [string, 'null'] }
         deleted_at: { $ref: '#/components/schemas/Timestamp' }

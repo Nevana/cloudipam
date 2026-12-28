@@ -93,6 +93,8 @@ type Settings struct {
 	AcceptedOverlapRanges []string `json:"accepted_overlap_ranges"`
 	// SecondaryRangeOverlap is OverlapWarn or OverlapReject.
 	SecondaryRangeOverlap string `json:"secondary_range_overlap"`
+	// ReuseDelayDays keeps auto-allocation off the ranges of deleted subnetworks.
+	ReuseDelayDays int `json:"reuse_delay_days"`
 	// WebhookAllowPrivateTargets lets webhooks reach private, loopback and link-local addresses.
 	WebhookAllowPrivateTargets bool      `json:"webhook_allow_private_targets"`
 	Webhooks                   []Webhook `json:"webhooks"`
@@ -141,9 +143,10 @@ func (s *Settings) ClientView() *SettingsClientView {
 // TrashEntry is a deleted org, block or stage (with its subtree) that can still be restored.
 type TrashEntry struct {
 	ID        string    `json:"id"`
-	Kind      string    `json:"kind"` // org, block or stage
+	Kind      string    `json:"kind"` // org, block, stage or subnetwork
 	NodeID    string    `json:"node_id"`
 	ParentID  *string   `json:"parent_id"`
+	Parent    *string   `json:"parent"` // names from the org down; nil for an org or when the parent is gone
 	Name      string    `json:"name"`
 	CIDR      *string   `json:"cidr"`
 	DeletedAt time.Time `json:"deleted_at"`
@@ -235,6 +238,62 @@ type Capacity struct {
 	LargestFreePrefix NullableInt `json:"largest_free_prefix,omitzero"`
 	// Forecast is set on blocks and stages with enough history.
 	Forecast *Forecast `json:"forecast,omitempty"`
+	// Waiting is set on stages with ranges that wait out reuse_delay_days.
+	// They count as available.
+	Waiting *Waiting `json:"waiting,omitempty"`
+}
+
+// Waiting sums up the ranges of deleted subnetworks that auto-allocation
+// leaves alone for now.
+type Waiting struct {
+	Addresses string         `json:"addresses"`
+	Ranges    []WaitingRange `json:"ranges"` // the first MaxWaitingRanges
+}
+
+type WaitingRange struct {
+	CIDR  netip.Prefix `json:"cidr"`
+	Until time.Time    `json:"until"`
+}
+
+const MaxWaitingRanges = 500
+
+// FreeWaiting returns the parts of released that lie inside parent and that no
+// child uses again, by address. Where released ranges overlap, the later end
+// counts.
+func FreeWaiting(parent netip.Prefix, children []netip.Prefix, released []WaitingRange) []WaitingRange {
+	released = slices.Clone(released)
+	slices.SortStableFunc(released, func(a, b WaitingRange) int { return b.Until.Compare(a.Until) })
+	taken := slices.Clone(children)
+	var out []WaitingRange
+	for _, r := range released {
+		if r.CIDR = cidr.Clip(r.CIDR, parent); !r.CIDR.IsValid() {
+			continue
+		}
+		for _, p := range cidr.Subtract(r.CIDR, taken) {
+			out = append(out, WaitingRange{CIDR: p, Until: r.Until})
+			taken = append(taken, p)
+		}
+	}
+	slices.SortFunc(out, func(a, b WaitingRange) int { return a.CIDR.Addr().Compare(b.CIDR.Addr()) })
+	return out
+}
+
+// NewWaiting sums up FreeWaiting, nil when nothing waits.
+func NewWaiting(ranges []WaitingRange) *Waiting {
+	if len(ranges) == 0 {
+		return nil
+	}
+	sum := cidr.SumSizes(WaitingPrefixes(ranges))
+	return &Waiting{Addresses: sum.String(), Ranges: ranges[:min(len(ranges), MaxWaitingRanges)]}
+}
+
+// WaitingPrefixes returns the CIDRs of ranges.
+func WaitingPrefixes(ranges []WaitingRange) []netip.Prefix {
+	out := make([]netip.Prefix, len(ranges))
+	for i, r := range ranges {
+		out[i] = r.CIDR
+	}
+	return out
 }
 
 // Forecast is a linear fit over the last 90 days of one block or stage.

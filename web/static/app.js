@@ -900,7 +900,12 @@ function allocMap(node, d) {
   const range = (c) => `${fmtAddr(c.n, c.bits)} – ${fmtAddr(c.n + sizeOf(c) - 1n, c.bits)}`;
   const share = (c) => { const v = pos(sizeOf(c)); return v >= 1 ? `${v.toFixed(0)}%` : v >= 0.1 ? `${v.toFixed(1)}%` : '<0.1%'; };
   const items = node.children.filter((c) => c.cidr).map((c) => ({ node: c, ...parseCidr(c.cidr) })).sort((a, b) => (a.n < b.n ? -1 : 1));
-  const segs = [...items, ...freeRanges(p, items).map((g) => ({ gap: true, ...g }))].sort((a, b) => (a.n < b.n ? -1 : 1));
+  // Ranges of deleted subnetworks that auto-allocation leaves alone for now are free, but marked.
+  const waiting = (d.capacity?.waiting?.ranges || []).map((w) => ({ gap: true, until: w.until, ...parseCidr(w.cidr) }));
+  const byStart = (a, b) => (a.n < b.n ? -1 : 1);
+  const segs = [...items, ...waiting, ...freeRanges(p, [...items, ...waiting].sort(byStart)).map((g) => ({ gap: true, ...g }))].sort(byStart);
+  const gapOf = (x) => (x.until ? 'waiting' : gapKind);
+  const waitDay = (x) => new Date(x.until).toLocaleDateString();
   const canCreate = can(perm(childKind, 'create'));
 
   const info = h('div', { class: 'map-info', 'aria-live': 'polite' });
@@ -909,14 +914,16 @@ function allocMap(node, d) {
   const overview = () => paint(
     h('span', { class: 'mono' }, cidrText(d.cidr)), h('span', { class: 'faint mono' }, range(p)),
     h('span', null, `${fmtCount(total.toString())} addresses`),
-    h('span', { class: 'faint' }, `${plural(items.length, childLabel)}${gapKind === 'free' ? ` · ${fmtCount(free.toString())} free in ${plural(segs.length - items.length, 'range')}` : ''}`));
+    h('span', { class: 'faint' }, `${plural(items.length, childLabel)}${gapKind === 'free' ? ` · ${fmtCount(free.toString())} free in ${plural(segs.length - items.length, 'range')}` : ''}`),
+    d.capacity?.waiting ? h('span', { class: 'faint' }, `${fmtCount(d.capacity.waiting.addresses)} of them wait after a delete`) : null);
   const describe = (x) => {
     const cidr = `${fmtAddr(x.n, x.bits)}/${x.len}`;
     if (x.gap) {
       paint(
-        h('span', { class: `seg-chip ${gapKind}` }, gapKind === 'free' ? 'Free' : 'Not visible'),
+        h('span', { class: `seg-chip ${gapOf(x)}` }, x.until ? 'Waiting' : gapKind === 'free' ? 'Free' : 'Not visible'),
         h('span', { class: 'mono' }, cidr), h('span', { class: 'faint mono' }, range(x)),
         h('span', null, `${fmtCount(sizeOf(x).toString())} addresses · ${share(x)} of ${d.cidr}`),
+        x.until ? h('span', { class: 'faint' }, `a deleted subnetwork used it; auto-allocation skips it until ${waitDay(x)}`) : null,
         gapKind === 'free' && canCreate ? h('span', { class: 'faint' }, `click to add a ${childLabel} here`)
           : gapKind === 'unknown' ? h('span', { class: 'faint' }, 'your access starts below this level') : null);
       return;
@@ -990,11 +997,11 @@ function allocMap(node, d) {
       const open = openOf(x);
       const u = x.node?.capacity?.utilization;
       return h('div', {
-        class: x.gap ? `seg gap ${gapKind}` : `seg item ${sevOf(u, x.node.kind)}`,
+        class: x.gap ? `seg gap ${gapKind}${x.until ? ' waiting' : ''}` : `seg item ${sevOf(u, x.node.kind)}`,
         style: { left: `${left}%`, width: `${width}%` },
         tabIndex: open || !x.gap ? 0 : -1,
         role: open ? 'button' : null,
-        'aria-label': x.gap ? `${gapKind} ${fmtAddr(x.n, x.bits)}/${x.len}${open ? ': create here' : ''}` : `${x.node.name} ${x.node.cidr}`,
+        'aria-label': x.gap ? `${gapOf(x)} ${fmtAddr(x.n, x.bits)}/${x.len}${open ? ': create here' : ''}` : `${x.node.name} ${x.node.cidr}`,
         onmouseenter: () => describe(x), onfocus: () => describe(x),
         onclick: open, onkeydown: (e) => { if ((e.key === 'Enter' || e.key === ' ') && open) { e.preventDefault(); e.stopPropagation(); open(); } },
       }, x.gap ? (width > 14 ? h('span', { class: 'sl' }, `/${x.len}`) : null)
@@ -1002,8 +1009,8 @@ function allocMap(node, d) {
     }));
   overview();
   // On a phone the thin segments are hard to hit; "List" shows the same ranges as rows.
-  const list = h('div', { class: 'map-rows' }, segs.map((x) => h('button', { class: `map-row ${x.gap ? `gap ${gapKind}` : 'item'}`, type: 'button', disabled: !openOf(x) && x.gap, onclick: openOf(x) },
-    h('b', null, x.gap ? gapKind : x.node.name), h('span', { class: 'mono' }, x.gap ? `${fmtAddr(x.n, x.bits)}/${x.len}` : x.node.cidr),
+  const list = h('div', { class: 'map-rows' }, segs.map((x) => h('button', { class: `map-row ${x.gap ? `gap ${gapKind}${x.until ? ' waiting' : ''}` : 'item'}`, type: 'button', disabled: !openOf(x) && x.gap, onclick: openOf(x) },
+    h('b', null, x.until ? `waiting until ${waitDay(x)}` : x.gap ? gapKind : x.node.name), h('span', { class: 'mono' }, x.gap ? `${fmtAddr(x.n, x.bits)}/${x.len}` : x.node.cidr),
     h('span', { class: 'faint' }, x.gap ? share(x) : `${share(x)}${x.node.capacity ? ` · ${pct(x.node.capacity.utilization)}` : ''}`))));
   const alloc = h('div', { class: 'alloc' }, bar, list, info, place);
   const toggle = h('button', { class: 'btn small map-toggle', type: 'button', 'aria-pressed': 'false',
@@ -1290,7 +1297,7 @@ function cidrControl(f) {
     if (v.valid && v.warnings.length) {
       verdict.className = 'verdict warn';
       verdict.replaceChildren(`✓ ${v.canonical_cidr} · ${fmtCount(v.total_addresses)} addresses`,
-        ...v.warnings.map((x) => h('div', { class: 'v-line' }, `! ${x.message}. Fine in separate networks; it raises an alert.`)));
+        ...v.warnings.map((x) => h('div', { class: 'v-line' }, `! ${x.message}.${x.code === 'CIDR_OVERLAP' ? ' Fine in separate networks; it raises an alert.' : ''}`)));
       return;
     }
     if (v.valid) {
@@ -1967,8 +1974,8 @@ function paintAlerts(crit, n) {
   $('.bell-n', pill).hidden = !n;
   pill.setAttribute('aria-label', n ? `${n} alert${n > 1 ? 's' : ''}` : 'No alerts');
   pill.dataset.tip = n
-    ? `${crit} critical, ${n - crit} warning: blocks or stages over their threshold, or blocks overlapping another org. Click for the list.`
-    : 'No active alerts: nothing you can see is over its threshold or overlaps another org.';
+    ? `${crit} critical, ${n - crit} warning: blocks or stages over their threshold, or networks that overlap. Click for the list.`
+    : 'No active alerts: nothing you can see is over its threshold or overlaps.';
   if (n) pill.dataset.tip += ' Silenced alerts are not counted.';
 }
 
@@ -2411,6 +2418,7 @@ function settingsView() {
     interval: h('input', { type: 'number', min: 10, max: 3600, value: s.alert_eval_interval_seconds }),
     retention: h('input', { type: 'number', min: 0, max: 3650, value: s.audit_retention_days }),
     trash: h('input', { type: 'number', min: 0, max: 3650, value: s.trash_retention_days }),
+    reuse: h('input', { type: 'number', min: 0, max: 365, value: s.reuse_delay_days }),
     protect: h('input', { type: 'checkbox', checked: s.protect_new_blocks }),
     mfa: h('input', { type: 'checkbox', checked: s.require_mfa_local_admins }),
     capacity: h('input', { type: 'number', min: 0, max: 3650, value: s.capacity_exhaustion_alert_days }),
@@ -2418,7 +2426,7 @@ function settingsView() {
     secondary: h('select', null, [['warn', 'Allow and alert'], ['reject', 'Refuse']].map(([v, t]) => h('option', { value: v, selected: v === s.secondary_range_overlap }, t))),
     accepted: h('textarea', { rows: 3, spellcheck: 'false', placeholder: '172.31.0.0/16' }, (s.accepted_overlap_ranges || []).join('\n')),
   };
-  const fieldOf = { warn: 'utilization_warning_threshold', crit: 'utilization_critical_threshold', interval: 'alert_eval_interval_seconds', retention: 'audit_retention_days', trash: 'trash_retention_days', protect: 'protect_new_blocks', mfa: 'require_mfa_local_admins', capacity: 'capacity_exhaustion_alert_days', invite: 'invite_valid_hours', accepted: 'accepted_overlap_ranges', secondary: 'secondary_range_overlap' };
+  const fieldOf = { warn: 'utilization_warning_threshold', crit: 'utilization_critical_threshold', interval: 'alert_eval_interval_seconds', retention: 'audit_retention_days', trash: 'trash_retention_days', protect: 'protect_new_blocks', mfa: 'require_mfa_local_admins', capacity: 'capacity_exhaustion_alert_days', invite: 'invite_valid_hours', accepted: 'accepted_overlap_ranges', secondary: 'secondary_range_overlap', reuse: 'reuse_delay_days' };
   for (const [key, el] of Object.entries(f)) { el.name = key; el.readOnly = isManaged(fieldOf[key]); if (el.type === 'checkbox' || el.tagName === 'SELECT') el.disabled = el.readOnly; }
   const err = h('div');
   const row = (label, el, help) => h('div', { class: 'field' }, labelFor(el, label), h('div', { class: 'ctl' }, el, h('div', { class: 'help' }, managedHelp(el.readOnly, help))));
@@ -2440,6 +2448,7 @@ function settingsView() {
           invite_valid_hours: Number(f.invite.value),
           accepted_overlap_ranges: f.accepted.value.split(/[\s,;]+/).filter(Boolean),
           secondary_range_overlap: f.secondary.value,
+          reuse_delay_days: Number(f.reuse.value),
         }, { rev: s.revision });
         await loadCatalogs();
         toast('Global settings saved');
@@ -2459,7 +2468,8 @@ function settingsView() {
   h('div', { class: 'field' }, labelFor(f.protect, 'Protect new blocks'), h('div', { class: 'ctl' }, h('label', { class: 'check' }, f.protect, 'on'), h('div', { class: 'help' }, managedHelp(f.protect.disabled, 'new blocks refuse deletion until protection is turned off; a create can override it')))),
   h('div', { class: 'field' }, labelFor(f.mfa, 'Require MFA'), h('div', { class: 'ctl' }, h('label', { class: 'check' }, f.mfa, 'on'), h('div', { class: 'help' }, managedHelp(f.mfa.disabled, 'local super admins must set up an authenticator before they can use anything else')))),
   row('Invitations valid', f.invite, 'hours a new user has to set a password with the mailed link, 1 to 720'),
-  row('Keep deleted', f.trash, 'days a deleted org, block or stage can be restored from the Trash in Activity; 0 deletes at once'),
+  row('Keep deleted', f.trash, 'days a deleted org, block, stage or subnetwork can be restored from the Trash in Activity; 0 deletes at once'),
+  row('Reuse after', f.reuse, 'days before auto-allocation hands out the range of a deleted subnetwork again, so old firewall rules and DNS records do not hit a new network; 0 = at once'),
   row('Keep history', f.retention, 'days to keep audit events; 0 keeps them forever. Waits for every enabled log export (Integrations)'),
   defaultDashboardRow(err),
   h('div', { class: 'd-actions' }, h('button', { class: 'btn primary', type: 'submit', disabled: Object.values(f).every((el) => el.readOnly || el.disabled) }, 'Save')));
@@ -3685,7 +3695,7 @@ function renderActivityFilters() {
   ].filter(Boolean));
 }
 
-// openTrash lists deleted orgs, blocks and stages that can still be restored.
+// openTrash lists deleted orgs, blocks, stages and subnetworks that can still be restored.
 async function openTrash() {
   const list = h('div');
   const paint = async () => {
@@ -3700,7 +3710,7 @@ async function openTrash() {
       h('thead', null, h('tr', null, ['Deleted', 'Name', 'Range', 'By', 'Kept until', ''].map((t) => h('th', null, t)))),
       h('tbody', null, items.map((t) => h('tr', null,
         h('td', { class: 'dim' }, h('span', { class: 'badge muted' }, t.kind)),
-        h('td', null, h('b', null, t.name)),
+        h('td', null, h('b', null, t.name), t.parent ? h('div', { class: 'faint' }, t.parent) : null),
         h('td', { class: 'mono' }, t.cidr || '—'),
         h('td', { class: 'dim' }, `${t.deleted_by} · ${ago(t.deleted_at)}`),
         h('td', { class: 'dim' }, new Date(t.expires_at).toLocaleDateString()),
@@ -3711,7 +3721,7 @@ async function openTrash() {
   };
   await paint(); // the list is read before the dialog opens
   openModal({ side: true, wide: true, title: 'Trash',
-    body: [h('p', { class: 'dim', style: { marginTop: 0 } }, 'Deleted orgs, blocks and stages come back with everything below them. A restore fails if the range was allocated again meanwhile.'), list] });
+    body: [h('p', { class: 'dim', style: { marginTop: 0 } }, 'Deleted orgs, blocks, stages and subnetworks come back with everything below them. A restore fails if the range was allocated again meanwhile.'), list] });
 }
 
 let activitySeq = 0;
@@ -4563,7 +4573,8 @@ function statusAlerts(sec) {
       h('span', { class: a.labels.severity === 'critical' ? 'crit' : 'warn' }, a.labels.severity),
       h('span', { class: 'name dim', title: a.annotations.summary }, a.annotations.summary),
       h('span', { class: 'faint' }, ago(a.startsAt))))
-      : h('div', { class: 'faint' }, 'No active alerts.'));
+      : h('div', { class: 'faint' }, 'No active alerts.'),
+    sec.counts.critical + sec.counts.warning > items.length ? h('button', { class: 'btn small', type: 'button', onclick: openAlerts }, 'Show all alerts') : null);
 }
 
 function statusClosest(cap) {

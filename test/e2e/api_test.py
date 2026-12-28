@@ -414,6 +414,52 @@ expect("  retention out of range", "PATCH", "/v1/settings", {"trash_retention_da
 expect("  retention back to 30", "PATCH", "/v1/settings", {"trash_retention_days": 30}, 200)
 expect("  clean up the org", "DELETE", f"/v1/orgs/{to['id']}?recursive=true", status=204)
 
+# ── Deleted subnetworks: restore, and wait before the range is reused
+ro, _ = expect("reuse: org", "POST", "/v1/orgs", {"name": "reuse.test", "hyperscaler": "aws"}, 201)
+rb, _ = expect("  block", "POST", f"/v1/orgs/{ro['id']}/blocks", {"name": "rb", "cidr": "10.51.0.0/16", "deletion_protection": False}, 201)
+rs, _ = expect("  stage", "POST", f"/v1/blocks/{rb['id']}/stages", {"stage_type": "dev", "cidr": "10.51.0.0/24"}, 201)
+rsubs = f"/v1/stages/{rs['id']}/subnetworks"
+new = lambda name, **range_: {"name": name, "subnet_type": "internal", **range_}
+ra, _ = expect("  subnetwork", "POST", rsubs, new("ra", prefix_length=26, labels={"team": "x"}), 201)
+rr, _ = expect("  with a secondary range", "POST", f"/v1/subnetworks/{ra['id']}/secondary-ranges", {"name": "pods", "kind": "pods", "cidr": "100.90.0.0/16"}, 201)
+expect("  delete it", "DELETE", f"/v1/subnetworks/{ra['id']}?recursive=true", status=204)
+in_trash = lambda node: next((e for e in call("GET", "/v1/trash")[1]["items"] if e["node_id"] == node), None)
+e = in_trash(ra["id"])
+check("  the trash lists it with its parent", e and e["kind"] == "subnetwork" and e["parent"] == "reuse.test / rb / dev" and e["parent_id"] == rs["id"], e)
+expect("  restore", "POST", f"/v1/trash/{e['id']}/restore")
+s, back, _ = call("GET", f"/v1/subnetworks/{ra['id']}")
+check("  same id, labels and revision", s == 200 and back["labels"] == {"team": "x"} and back["revision"] == ra["revision"], back)
+check("  and its secondary range", [x["id"] for x in call("GET", f"/v1/subnetworks/{ra['id']}/secondary-ranges")[1]["items"]] == [rr["id"]])
+expect("  delete it again", "DELETE", f"/v1/subnetworks/{ra['id']}?recursive=true", status=204)
+check("  without a delay the range is free at once", call("GET", f"/v1/stages/{rs['id']}/next-available?prefix_length=26")[1]["candidates"] == ["10.51.0.0/26"])
+expect("  delay out of range", "PATCH", "/v1/settings", {"reuse_delay_days": 366}, 422, "VALIDATION_FAILED")
+expect("  delay 30 days", "PATCH", "/v1/settings", {"reuse_delay_days": 30, "trash_retention_days": 0})
+expect("  purge it from the trash", "DELETE", f"/v1/trash/{in_trash(ra['id'])['id']}", status=204)
+check("  next-available skips it", call("GET", f"/v1/stages/{rs['id']}/next-available?prefix_length=26&count=4")[1]["candidates"] == ["10.51.0.64/26", "10.51.0.128/26", "10.51.0.192/26"])
+rc, _ = expect("  auto-allocation too", "POST", rsubs, new("rc", prefix_length=26), 201)
+check("  10.51.0.64/26", rc["cidr"] == "10.51.0.64/26", rc)
+expect("  delete with the trash off", "DELETE", f"/v1/subnetworks/{rc['id']}", status=204)
+cap = call("GET", f"/v1/stages/{rs['id']}")[1]["capacity"]
+check("  capacity counts both as free and lists them", cap["available"] == "256" and cap["largest_free_prefix"] == 24 and cap["waiting"]["addresses"] == "128"
+      and [w["cidr"] for w in cap["waiting"]["ranges"]] == ["10.51.0.0/26", "10.51.0.64/26"], cap)
+b, _ = expect("  a /25 still fits", "GET", f"/v1/stages/{rs['id']}/next-available?prefix_length=25&count=2")
+check("  one, not two", b["candidates"] == ["10.51.0.128/25"], b)
+b, _ = expect("  a /24 does not", "POST", rsubs, new("rd", prefix_length=24), 409, "CAPACITY_EXHAUSTED")
+until = cap["waiting"]["ranges"][1]["until"][:10]
+check("  the error says how much waits and until when", "128 addresses" in b["detail"] and until in b["detail"], b)
+expect("  what never fits says nothing of it", "POST", f"/v1/blocks/{rb['id']}/stages", {"stage_type": "int", "prefix_length": 16}, 409, "CAPACITY_EXHAUSTED")
+b = dry("stage", rs["id"], "10.51.0.0/27")
+check("  the dry run accepts the range with a hint", b["valid"] and [w["code"] for w in b["warnings"]] == ["CIDR_RECENTLY_USED"], b)
+re_, _ = expect("  an explicit CIDR may use it", "POST", rsubs, new("re", cidr="10.51.0.0/27"), 201)
+cap = call("GET", f"/v1/stages/{rs['id']}")[1]["capacity"]
+check("  the rest still waits", cap["waiting"]["addresses"] == "96" and cap["waiting"]["ranges"][0]["cidr"] == "10.51.0.32/27", cap)
+expect("  settings back", "PATCH", "/v1/settings", {"reuse_delay_days": 0, "trash_retention_days": 30})
+check("  nothing waits", "waiting" not in call("GET", f"/v1/stages/{rs['id']}")[1]["capacity"])
+expect("  delete the subnetwork", "DELETE", f"/v1/subnetworks/{re_['id']}", status=204)
+expect("  its range is taken again", "POST", rsubs, new("rf", cidr="10.51.0.0/28"), 201)
+expect("  so a restore is refused", "POST", f"/v1/trash/{in_trash(re_['id'])['id']}/restore", status=409, code="CIDR_OVERLAP")
+expect("  clean up", "DELETE", f"/v1/orgs/{ro['id']}?recursive=true", status=204)
+
 s, spec, _ = call("GET", "/openapi.yaml")
 check("openapi served", s == 200)
 s, spec_json, _ = call("GET", "/openapi.json")

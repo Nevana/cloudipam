@@ -1504,7 +1504,7 @@ async function openStatus(p) {
       const org = await post('/v1/orgs', { name: `shared-${n}.acme`, hyperscaler: 'aws' });
       await post(`/v1/orgs/${org.id}/blocks`, { name: 'default', cidr: '172.31.0.0/16' });
     }
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 90; i++) { // the evaluation before may still sleep for the old interval
       const hit = (await (await fetch('/v1/alerts')).json()).filter((a) => a.labels.cidr === '172.31.0.0/16' && a.nodes);
       if (hit.length) return hit;
       await new Promise((r) => setTimeout(r, 1000));
@@ -1553,6 +1553,30 @@ async function openStatus(p) {
   await p2.waitForSelector('.toast:has-text("Global settings saved")');
   const refused = await typeRange();
   check('  and refuses it once the setting says so', refused[0] === 'verdict bad' && refused[1].includes('core/dev/web'), refused.join(' | '));
+
+  // ── a deleted subnetwork: its range waits and is marked, and the trash brings it back
+  const gkeStage = await p2.evaluate(async (id) => {
+    const net = await (await fetch(`/v1/subnetworks/${id}`)).json();
+    await fetch('/v1/settings', { method: 'PATCH', headers: { 'Content-Type': 'application/merge-patch+json' }, body: JSON.stringify({ reuse_delay_days: 30 }) });
+    await fetch(`/v1/subnetworks/${id}?recursive=true`, { method: 'DELETE' });
+    return net.stage_id;
+  }, gkeId);
+  await p2.goto(`${BASE}/explorer/stage/${gkeStage}`);
+  await p2.waitForSelector('.map .seg.gap.waiting');
+  await p2.hover('.map .seg.gap.waiting');
+  const waitText = await p2.locator('.map-info').textContent();
+  check('the allocation bar marks the waiting range', (await p2.locator('.map .seg.gap.waiting').count()) === 1 && waitText.includes('10.200.1.0/24') && waitText.includes('auto-allocation skips it until'), waitText);
+  await p2.screenshot({ path: `${OUT}/21-waiting.png` });
+  await p2.goto(BASE + '/activity');
+  await p2.click('#activity-filters button:has-text("Trash")');
+  const gone = p2.locator('dialog[open] tr:has-text("pods.acme / core / dev")');
+  await gone.waitFor();
+  check('the trash names the subnetwork and its stage', (await gone.textContent()).includes('gke'));
+  await gone.locator('button:has-text("Restore")').click();
+  await gone.waitFor({ state: 'detached' });
+  await p2.goto(`${BASE}/explorer/stage/${gkeStage}`);
+  await p2.waitForSelector('.map .seg.item >> nth=1');
+  check('restored, nothing waits any more', (await p2.locator('.map .seg.gap.waiting').count()) === 0);
 
   // ── every view on a phone, a small phone and a landscape phone, with touch
   await phoneChecks({ browser, BASE, OUT, check, email: ADMIN_EMAIL, password: ADMIN_PASSWORD });

@@ -412,6 +412,16 @@ for _ in range(40):
 check("  silenced for all", not in_block(ua) and in_block(ua, "?silenced=only") and in_block(uc, "?silenced=only"), in_block(ua))
 expect(api, "delete the silence", "DELETE", f"/v1/alert-silences/{sil['id']}", status=204)
 expect(uc, "delete carl's subnetwork", "DELETE", f"/v1/subnetworks/{pn['id']}?recursive=true", status=204)
+dx, _ = expect(api, "a subnetwork in dev", "POST", f"/v1/subnetworks/{dn['id']}/secondary-ranges", {"name": "dev-more", "kind": "pods", "cidr": "100.81.0.0/16"}, 201)
+expect(api, "  deleted with its ranges", "DELETE", f"/v1/subnetworks/{dn['id']}?recursive=true", status=204)
+bin_ = {e["node_id"]: e for e in api.call("GET", "/v1/trash")[1]["items"]}
+seen = [e["node_id"] for e in uc.call("GET", "/v1/trash")[1]["items"]]
+check("  carl sees his deleted subnetwork, not the one in dev", pn["id"] in seen and dn["id"] not in seen, seen)
+expect(uc, "  he may not restore the one in dev", "POST", f"/v1/trash/{bin_[dn['id']]['id']}/restore", status=403, code="PERMISSION_DENIED")
+expect(ua, "  a reader may not restore either", "POST", f"/v1/trash/{bin_[pn['id']]['id']}/restore", status=403, code="PERMISSION_DENIED")
+expect(uc, "  he restores his", "POST", f"/v1/trash/{bin_[pn['id']]['id']}/restore")
+expect(uc, "  and deletes it again", "DELETE", f"/v1/subnetworks/{pn['id']}?recursive=true", status=204)
+expect(api, "  dev comes back", "POST", f"/v1/trash/{bin_[dn['id']]['id']}/restore")
 expect(api, "delete the pod range in dev", "DELETE", f"/v1/secondary-ranges/{dp['id']}", status=204)
 
 # ── delegation: alice owner on block → may grant on dev

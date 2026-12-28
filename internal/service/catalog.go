@@ -287,7 +287,7 @@ func checkSettingsUpdate(in domain.SettingsUpdate) error {
 		in.AlertEvalIntervalSeconds.Set, in.AlertmanagerURL.Set, in.AuditRetentionDays.Set,
 		in.ElasticURL.Set, in.ElasticIndex.Set, in.ElasticAPIKeyEnv.Set,
 		in.SplunkHECURL.Set, in.SplunkIndex.Set, in.SplunkSourcetype.Set, in.SplunkTokenEnv.Set,
-		in.LogExportBatchSize.Set, in.LogExportIntervalSeconds.Set, in.ProtectNewBlocks.Set, in.TrashRetentionDays.Set, in.RequireMFALocalAdmins.Set, in.CapacityExhaustionAlertDays.Set, in.InviteValidHours.Set, in.AcceptedOverlapRanges.Set, in.SecondaryRangeOverlap.Set, in.WebhookAllowPrivateTargets.Set, in.Webhooks.Set, in.DashboardDefaultLayout.Set)
+		in.LogExportBatchSize.Set, in.LogExportIntervalSeconds.Set, in.ProtectNewBlocks.Set, in.TrashRetentionDays.Set, in.RequireMFALocalAdmins.Set, in.CapacityExhaustionAlertDays.Set, in.InviteValidHours.Set, in.AcceptedOverlapRanges.Set, in.SecondaryRangeOverlap.Set, in.ReuseDelayDays.Set, in.WebhookAllowPrivateTargets.Set, in.Webhooks.Set, in.DashboardDefaultLayout.Set)
 	domain.NotNull(&f, "audit_retention_days", in.AuditRetentionDays)
 	domain.NotNull(&f, "elastic_index", in.ElasticIndex)
 	domain.NotNull(&f, "splunk_sourcetype", in.SplunkSourcetype)
@@ -303,6 +303,7 @@ func checkSettingsUpdate(in domain.SettingsUpdate) error {
 	domain.NotNull(&f, "invite_valid_hours", in.InviteValidHours)
 	domain.NotNull(&f, "accepted_overlap_ranges", in.AcceptedOverlapRanges)
 	domain.NotNull(&f, "secondary_range_overlap", in.SecondaryRangeOverlap)
+	domain.NotNull(&f, "reuse_delay_days", in.ReuseDelayDays)
 	domain.NotNull(&f, "webhook_allow_private_targets", in.WebhookAllowPrivateTargets)
 	domain.NotNull(&f, "webhooks", in.Webhooks)
 	checkWebhooks(&f, in.Webhooks)
@@ -352,6 +353,7 @@ func mergeSettings(cur *domain.Settings, in domain.SettingsUpdate) {
 	in.InviteValidHours.Apply(&cur.InviteValidHours)
 	in.AcceptedOverlapRanges.Apply(&cur.AcceptedOverlapRanges)
 	in.SecondaryRangeOverlap.Apply(&cur.SecondaryRangeOverlap)
+	in.ReuseDelayDays.Apply(&cur.ReuseDelayDays)
 	in.WebhookAllowPrivateTargets.Apply(&cur.WebhookAllowPrivateTargets)
 	if in.Webhooks.Set {
 		cur.Webhooks = normWebhooks(in.Webhooks.Value)
@@ -399,6 +401,7 @@ func validateSettings(cur *domain.Settings) error {
 	f.Range("alert_eval_interval_seconds", cur.AlertEvalIntervalSeconds, 10, 3600)
 	f.Range("audit_retention_days", cur.AuditRetentionDays, 0, 3650)
 	f.Range("trash_retention_days", cur.TrashRetentionDays, 0, 3650)
+	f.Range("reuse_delay_days", cur.ReuseDelayDays, 0, 365)
 	f.Range("capacity_exhaustion_alert_days", cur.CapacityExhaustionAlertDays, 0, 3650)
 	f.Range("invite_valid_hours", cur.InviteValidHours, 1, 720)
 	checkAcceptedRanges(&f, cur.AcceptedOverlapRanges)

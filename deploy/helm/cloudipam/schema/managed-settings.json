@@ -226,6 +226,11 @@
         "reject"
       ]
     },
+    "reuse_delay_days": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 365
+    },
     "protect_new_blocks": {
       "type": "boolean"
     },

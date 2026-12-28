@@ -113,7 +113,7 @@ func (s *Service) deleteNode(ctx context.Context, level, childLevel domain.Level
 					"%s has %d %s child(ren); pass recursive=true to delete the whole subtree", level, n, childLevel)
 			}
 		}
-		if level == domain.LevelOrg || level == domain.LevelBlock || level == domain.LevelStage {
+		if level != domain.LevelSecondaryRange {
 			if err := r.TrashSubtree(ctx, level, id); err != nil {
 				return err
 			}
