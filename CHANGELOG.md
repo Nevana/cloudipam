@@ -17,6 +17,10 @@ The release workflow publishes the section of a version as its release notes.
 
 ## [Unreleased]
 
+### Added
+
+- **SBOM as a download.** The GitHub release has the software bill of materials of the image as an SPDX file for each platform, so you no longer need `docker buildx` to read it. See [Verify a release](https://github.com/Nevana/cloudipam/blob/main/docs/how-to/verify-a-release.md). ([#67](https://github.com/Nevana/cloudipam/pull/67))
+
 ### Fixed
 
 - `/metrics` accepts the token set in `IPAM_METRICS_TOKEN` (Helm: `metrics.tokenSecret`) on every server. Before, only workers did; all others answered `401`, so Prometheus could not scrape them. ([#68](https://github.com/Nevana/cloudipam/pull/68))
