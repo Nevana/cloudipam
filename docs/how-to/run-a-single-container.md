@@ -21,7 +21,7 @@ docker run --rm -p 8080:8080 \
   -e IPAM_DATABASE_URL='postgres://ipam:<password>@db.example.internal:5432/ipam?sslmode=require' \
   -e IPAM_PUBLIC_URL=http://localhost:8080 \
   -e IPAM_BOOTSTRAP_ADMIN_PASSWORD='<first password>' \
-  ghcr.io/nevana/cloudipam:0.1.0-alpha.1
+  ghcr.io/nevana/cloudipam:0.1.0-alpha.6
 ```
 
 Open <http://localhost:8080> and sign in as `admin@cloudipam.local` (or set

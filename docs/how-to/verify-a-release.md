@@ -17,13 +17,13 @@ chart with that version as `version` and `appVersion`, pushes it to
 through the workflow's GitHub identity). Verify before you deploy:
 
 ```sh
-cosign verify ghcr.io/nevana/cloudipam:0.1.0-alpha.1 \
+cosign verify ghcr.io/nevana/cloudipam:0.1.0-alpha.6 \
   --certificate-identity-regexp '^https://github.com/Nevana/cloudipam/.github/workflows/release.yml@refs/tags/[0-9]' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
-cosign verify ghcr.io/nevana/charts/cloudipam:0.1.0-alpha.1 \
+cosign verify ghcr.io/nevana/charts/cloudipam:0.1.0-alpha.6 \
   --certificate-identity-regexp '^https://github.com/Nevana/cloudipam/.github/workflows/release.yml@refs/tags/[0-9]' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
-helm install ipam oci://ghcr.io/nevana/charts/cloudipam --version 0.1.0-alpha.1 ...
+helm install ipam oci://ghcr.io/nevana/charts/cloudipam --version 0.1.0-alpha.6 ...
 ```
 
 An unsigned or tampered tag makes `cosign verify` exit non-zero; do not deploy it.
@@ -31,7 +31,7 @@ An unsigned or tampered tag makes `cosign verify` exit non-zero; do not deploy i
 The image carries an SPDX SBOM for each platform. Read it, or scan it:
 
 ```sh
-docker buildx imagetools inspect ghcr.io/nevana/cloudipam:0.1.0-alpha.1 --format '{{ json .SBOM }}' > sbom.json
+docker buildx imagetools inspect ghcr.io/nevana/cloudipam:0.1.0-alpha.6 --format '{{ json .SBOM }}' > sbom.json
 grype sbom:sbom.json   # or: trivy sbom sbom.json
 ```
 
