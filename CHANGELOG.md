@@ -17,6 +17,10 @@ The release workflow publishes the section of a version as its release notes.
 
 ## [Unreleased]
 
+### Added
+
+- **SBOM as a download.** The GitHub release has the software bill of materials of the image as an SPDX file for each platform, so you no longer need `docker buildx` to read it. See [Verify a release](https://github.com/Nevana/cloudipam/blob/main/docs/how-to/verify-a-release.md).
+
 ## [0.1.0-alpha.6] - 2026-12-28
 
 cloudipam finds more overlaps, brings deleted subnetworks back and copes with large estates. If you use the alert `IpamCrossOrgOverlap` in Alertmanager or webhooks, read the breaking change before the upgrade.
